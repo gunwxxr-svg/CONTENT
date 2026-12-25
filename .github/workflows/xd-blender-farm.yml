@@ -1,0 +1,318 @@
+name: X D Films — Blender MPFB2 Render Farm (Parallel)
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: "Content branch"
+        type: string
+        default: "x-d-films"
+      episode_dir:
+        description: "Episode directory inside branch"
+        type: string
+        default: "episodes/ep01_broken_bone"
+      builder_script:
+        description: "Blender Python builder script"
+        type: string
+        default: "episodes/ep01_broken_bone/blender/build_ep01.py"
+      blender_version:
+        description: "Blender version (5.2.6 cached with MPFB2)"
+        type: string
+        default: "5.2.6"
+      tts_model:
+        description: "FREE Fish Audio model (strictly free only)"
+        type: choice
+        default: "s3-pro-free"
+        options:
+          - s3-pro-free
+          - s2.1-pro-free
+      fps:
+        description: "Native Blender render FPS (stitched & upscaled cleanly)"
+        type: string
+        default: "15"
+      res_x:
+        description: "Native render width"
+        type: string
+        default: "540"
+      res_y:
+        description: "Native render height"
+        type: string
+        default: "960"
+      samples:
+        description: "EEVEE samples per frame"
+        type: string
+        default: "4"
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      total_frames: ${{ steps.meta.outputs.total_frames }}
+
+    steps:
+      - name: Checkout branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch }}
+
+      - name: Install headless Blender GL libs, ffmpeg, xvfb, fonts
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            curl xz-utils ffmpeg xvfb python3-pip fonts-dejavu-core \
+            libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 \
+            libsm6 libice6 libfontconfig1 libgl1 libegl1 libgl1-mesa-dri
+          python3 -m pip install --break-system-packages -q edge-tts
+
+      - name: Build CC0 Foley SFX pack
+        run: |
+          mkdir -p out/sfx
+          python3 scripts/build_sfx_pack.py --out out/sfx
+
+      - name: Build per-beat FREE Fish Audio VO (FISH_VOICE_ID) + timing.json + SFX mix
+        env:
+          FISH_AUDIO_API_KEY: ${{ secrets.FISH_AUDIO_API_KEY }}
+          FISH_VOICE_ID: ${{ secrets.FISH_VOICE_ID }}
+          EP_DIR: ${{ inputs.episode_dir }}
+          TTS_MODEL: ${{ inputs.tts_model }}
+        run: |
+          python3 "$EP_DIR/build_audio.py" \
+            --lines "$EP_DIR/lines.json" \
+            --sfx-dir out/sfx \
+            --out-dir out/ep/audio \
+            --model "$TTS_MODEL"
+          cat out/ep/audio/timing.json
+
+      - name: Cache Blender binary
+        id: cache-blender
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/blender-${{ inputs.blender_version }}
+          key: blender-linux-x64-${{ inputs.blender_version }}
+
+      - name: Download Blender binary
+        if: steps.cache-blender.outputs.cache-hit != 'true'
+        env:
+          VER: ${{ inputs.blender_version }}
+        run: |
+          MAJOR_MINOR="$(echo "$VER" | cut -d. -f1,2)"
+          curl -fL --retry 3 -o "$RUNNER_TEMP/blender.tar.xz" \
+            "https://download.blender.org/release/Blender${MAJOR_MINOR}/blender-${VER}-linux-x64.tar.xz"
+          mkdir -p "$HOME/.local/blender-${VER}"
+          tar -xf "$RUNNER_TEMP/blender.tar.xz" -C "$HOME/.local/blender-${VER}" --strip-components=1
+          rm -f "$RUNNER_TEMP/blender.tar.xz"
+
+      - name: Cache MPFB2 + MakeHuman CC0 packs
+        id: cache-mpfb
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.config/blender
+            ~/.cache/mpfb_packs
+          key: mpfb2-v2.0.18-blender-${{ inputs.blender_version }}-core
+
+      - name: Install MPFB2 extension and MakeHuman CC0 packs
+        if: steps.cache-mpfb.outputs.cache-hit != 'true'
+        env:
+          VER: ${{ inputs.blender_version }}
+        run: |
+          MAJOR_MINOR="$(echo "$VER" | cut -d. -f1,2)"
+          python3 scripts/install_mpfb_packs.py \
+            --blender "$HOME/.local/blender-${VER}/blender" \
+            --version "$MAJOR_MINOR" \
+            --profile core
+
+      - name: Build master .blend file with real MPFB2 humans
+        env:
+          VER: ${{ inputs.blender_version }}
+          SCRIPT: ${{ inputs.builder_script }}
+          FPS: ${{ inputs.fps }}
+          RES_X: ${{ inputs.res_x }}
+          RES_Y: ${{ inputs.res_y }}
+          SAMPLES: ${{ inputs.samples }}
+        run: |
+          mkdir -p out/ep/blender
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a "$HOME/.local/blender-${VER}/blender" -b \
+            --python-exit-code 1 \
+            --python "$SCRIPT" -- \
+            --timing "$GITHUB_WORKSPACE/out/ep/audio/timing.json" \
+            --mode blend_only \
+            --out "$GITHUB_WORKSPACE/out/ep/blender" \
+            --fps "$FPS" \
+            --res-x "$RES_X" \
+            --res-y "$RES_Y" \
+            --samples "$SAMPLES"
+          ls -lh out/ep/blender/ep01_broken_bone.blend
+
+      - name: Compute total frame count
+        id: meta
+        env:
+          FPS: ${{ inputs.fps }}
+        run: |
+          TF=$(python3 -c "import json,os; d=json.load(open('out/ep/audio/timing.json'))['duration']; print(max(24, int(round(d * int(os.environ['FPS'])))))")
+          echo "total_frames=$TF" >> "$GITHUB_OUTPUT"
+          echo "Total frames: $TF"
+
+      - name: Upload blend + audio bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: ep-blend-bundle-${{ github.run_id }}
+          path: out/ep
+          retention-days: 3
+
+  render:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+
+    steps:
+      - name: Checkout branch (for render_shard.py)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch }}
+
+      - name: Install headless Blender GL libs & xvfb
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            curl xz-utils xvfb \
+            libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 \
+            libsm6 libice6 libfontconfig1 libgl1 libegl1 libgl1-mesa-dri
+
+      - name: Cache Blender binary
+        id: cache-blender
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/blender-${{ inputs.blender_version }}
+          key: blender-linux-x64-${{ inputs.blender_version }}
+
+      - name: Download Blender binary (fallback)
+        if: steps.cache-blender.outputs.cache-hit != 'true'
+        env:
+          VER: ${{ inputs.blender_version }}
+        run: |
+          MAJOR_MINOR="$(echo "$VER" | cut -d. -f1,2)"
+          curl -fL --retry 3 -o "$RUNNER_TEMP/blender.tar.xz" \
+            "https://download.blender.org/release/Blender${MAJOR_MINOR}/blender-${VER}-linux-x64.tar.xz"
+          mkdir -p "$HOME/.local/blender-${VER}"
+          tar -xf "$RUNNER_TEMP/blender.tar.xz" -C "$HOME/.local/blender-${VER}" --strip-components=1
+          rm -f "$RUNNER_TEMP/blender.tar.xz"
+
+      - name: Download blend bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: ep-blend-bundle-${{ github.run_id }}
+          path: bundle
+
+      - name: Render shard frames
+        env:
+          VER: ${{ inputs.blender_version }}
+          SHARD: ${{ matrix.shard }}
+          TOTAL: ${{ needs.prepare.outputs.total_frames }}
+          EP_DIR: ${{ inputs.episode_dir }}
+          RES_X: ${{ inputs.res_x }}
+          RES_Y: ${{ inputs.res_y }}
+          SAMPLES: ${{ inputs.samples }}
+        run: |
+          NUM_SHARDS=10
+          CHUNK=$(( (TOTAL + NUM_SHARDS - 1) / NUM_SHARDS ))
+          START=$(( SHARD * CHUNK + 1 ))
+          END=$(( START + CHUNK - 1 ))
+          if [ "$END" -gt "$TOTAL" ]; then END="$TOTAL"; fi
+          echo "Shard $SHARD rendering f${START}..f${END} of $TOTAL"
+          mkdir -p chunk_out
+          PADDED=$(printf "%02d" "$SHARD")
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a "$HOME/.local/blender-${VER}/blender" -b \
+            bundle/blender/ep01_broken_bone.blend \
+            --python-exit-code 1 \
+            --python "$EP_DIR/blender/render_shard.py" -- \
+            --start "$START" --end "$END" \
+            --out "chunk_out/chunk_${PADDED}.mp4" \
+            --res-x "$RES_X" --res-y "$RES_Y" --samples "$SAMPLES"
+          ls -lh chunk_out/
+
+      - name: Upload shard video
+        uses: actions/upload-artifact@v4
+        with:
+          name: ep-chunk-${{ github.run_id }}-${{ matrix.shard }}
+          path: chunk_out/chunk_*.mp4
+          retention-days: 3
+
+  stitch:
+    needs: [prepare, render]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout branch (for burn_captions.py)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch }}
+
+      - name: Install ffmpeg & DejaVu fonts
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends ffmpeg fonts-dejavu-core
+
+      - name: Download blend bundle (audio + timing.json)
+        uses: actions/download-artifact@v4
+        with:
+          name: ep-blend-bundle-${{ github.run_id }}
+          path: bundle
+
+      - name: Download all 10 rendered shards
+        uses: actions/download-artifact@v4
+        with:
+          pattern: ep-chunk-${{ github.run_id }}-*
+          merge-multiple: true
+          path: chunks
+
+      - name: Stitch shards + upscale 1080x1920 + burn ASS captions + mux VO/SFX
+        env:
+          EP_DIR: ${{ inputs.episode_dir }}
+        run: |
+          ls -lh chunks/
+          for f in $(ls chunks/chunk_*.mp4 | sort); do
+            echo "file '$(pwd)/$f'" >> concat.txt
+          done
+          cat concat.txt
+          ffmpeg -y -v error -f concat -safe 0 -i concat.txt -c copy stitched_silent.mp4
+
+          python3 "$EP_DIR/blender/burn_captions.py" \
+            --timing bundle/audio/timing.json \
+            --out captions.ass \
+            --w 1080 --h 1920
+
+          mkdir -p final_out
+          cp bundle/audio/timing.json final_out/
+          cp bundle/audio/final_mix.m4a final_out/
+          ffmpeg -y -v error \
+            -i stitched_silent.mp4 \
+            -i bundle/audio/final_mix.m4a \
+            -map 0:v -map 1:a \
+            -vf "fps=24,scale=1080:1920:flags=lanczos,ass=captions.ass" \
+            -c:v libx264 -preset medium -crf 18 -pix_fmt yuv420p \
+            -c:a aac -b:a 192k -shortest -movflags +faststart \
+            final_out/ep01_blender_1080x1920.mp4
+
+          # Also generate final contact sheet of the finished captioned MP4
+          DUR=$(ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 final_out/ep01_blender_1080x1920.mp4)
+          FPS_CS=$(python3 -c "print(max(12 / max(float('$DUR'), 1.0), 0.1))")
+          ffmpeg -y -v error -i final_out/ep01_blender_1080x1920.mp4 \
+            -vf "fps=${FPS_CS},scale=270:-1,tile=4x3:margin=4:padding=4:color=0x0b1524" \
+            -frames:v 1 -q:v 2 final_out/final_contact_sheet.jpg || true
+
+          ls -lh final_out/
+          ffprobe -v error -show_entries format=duration,size -show_entries stream=codec_name,width,height,r_frame_rate -of default=noprint_wrappers=1 final_out/ep01_blender_1080x1920.mp4
+
+      - name: Upload final Blender 1080x1920 MP4
+        uses: actions/upload-artifact@v4
+        with:
+          name: xd-blender-final-${{ github.run_id }}
+          path: final_out
+          retention-days: 14
