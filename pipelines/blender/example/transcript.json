@@ -1,0 +1,722 @@
+[
+  {
+    "id": "w0",
+    "text": "He",
+    "start": 0,
+    "end": 0.16
+  },
+  {
+    "id": "w1",
+    "text": "stood",
+    "start": 0.16,
+    "end": 0.4
+  },
+  {
+    "id": "w2",
+    "text": "on",
+    "start": 0.4,
+    "end": 0.48
+  },
+  {
+    "id": "w3",
+    "text": "the",
+    "start": 0.48,
+    "end": 0.56
+  },
+  {
+    "id": "w4",
+    "text": "gallows",
+    "start": 0.56,
+    "end": 1.2
+  },
+  {
+    "id": "w5",
+    "text": "for",
+    "start": 1.2,
+    "end": 1.28
+  },
+  {
+    "id": "w6",
+    "text": "murdering",
+    "start": 1.28,
+    "end": 1.68
+  },
+  {
+    "id": "w7",
+    "text": "his",
+    "start": 1.68,
+    "end": 1.84
+  },
+  {
+    "id": "w8",
+    "text": "best",
+    "start": 1.84,
+    "end": 2.16
+  },
+  {
+    "id": "w9",
+    "text": "friend,",
+    "start": 2.16,
+    "end": 2.72
+  },
+  {
+    "id": "w10",
+    "text": "but",
+    "start": 2.72,
+    "end": 2.88
+  },
+  {
+    "id": "w11",
+    "text": "he",
+    "start": 2.88,
+    "end": 3.12
+  },
+  {
+    "id": "w12",
+    "text": "swore",
+    "start": 3.12,
+    "end": 3.6
+  },
+  {
+    "id": "w13",
+    "text": "he",
+    "start": 3.6,
+    "end": 3.76
+  },
+  {
+    "id": "w14",
+    "text": "never",
+    "start": 3.76,
+    "end": 4
+  },
+  {
+    "id": "w15",
+    "text": "touched",
+    "start": 4,
+    "end": 4.48
+  },
+  {
+    "id": "w16",
+    "text": "him.",
+    "start": 4.48,
+    "end": 4.96
+  },
+  {
+    "id": "w17",
+    "text": "You",
+    "start": 4.96,
+    "end": 5.2
+  },
+  {
+    "id": "w18",
+    "text": "see,",
+    "start": 5.2,
+    "end": 5.6
+  },
+  {
+    "id": "w19",
+    "text": "fifteen",
+    "start": 5.6,
+    "end": 5.92
+  },
+  {
+    "id": "w20",
+    "text": "years",
+    "start": 6.08,
+    "end": 6.32
+  },
+  {
+    "id": "w21",
+    "text": "earlier,",
+    "start": 6.32,
+    "end": 6.88
+  },
+  {
+    "id": "w22",
+    "text": "the",
+    "start": 6.88,
+    "end": 7.04
+  },
+  {
+    "id": "w23",
+    "text": "two",
+    "start": 7.04,
+    "end": 7.28
+  },
+  {
+    "id": "w24",
+    "text": "men",
+    "start": 7.28,
+    "end": 7.52
+  },
+  {
+    "id": "w25",
+    "text": "rode",
+    "start": 7.52,
+    "end": 7.84
+  },
+  {
+    "id": "w26",
+    "text": "off",
+    "start": 7.84,
+    "end": 8
+  },
+  {
+    "id": "w27",
+    "text": "together",
+    "start": 8,
+    "end": 8.4
+  },
+  {
+    "id": "w28",
+    "text": "to",
+    "start": 8.4,
+    "end": 8.48
+  },
+  {
+    "id": "w29",
+    "text": "find",
+    "start": 8.48,
+    "end": 8.72
+  },
+  {
+    "id": "w30",
+    "text": "work",
+    "start": 8.72,
+    "end": 8.96
+  },
+  {
+    "id": "w31",
+    "text": "on",
+    "start": 8.96,
+    "end": 9.12
+  },
+  {
+    "id": "w32",
+    "text": "the",
+    "start": 9.12,
+    "end": 9.2
+  },
+  {
+    "id": "w33",
+    "text": "railroad,",
+    "start": 9.2,
+    "end": 10
+  },
+  {
+    "id": "w34",
+    "text": "but",
+    "start": 10,
+    "end": 10.16
+  },
+  {
+    "id": "w35",
+    "text": "only",
+    "start": 10.16,
+    "end": 10.4
+  },
+  {
+    "id": "w36",
+    "text": "one",
+    "start": 10.4,
+    "end": 10.72
+  },
+  {
+    "id": "w37",
+    "text": "came",
+    "start": 10.72,
+    "end": 11.04
+  },
+  {
+    "id": "w38",
+    "text": "back,",
+    "start": 11.04,
+    "end": 11.44
+  },
+  {
+    "id": "w39",
+    "text": "driving",
+    "start": 11.44,
+    "end": 11.84
+  },
+  {
+    "id": "w40",
+    "text": "his",
+    "start": 11.84,
+    "end": 12
+  },
+  {
+    "id": "w41",
+    "text": "friend's",
+    "start": 12,
+    "end": 12.48
+  },
+  {
+    "id": "w42",
+    "text": "horses.",
+    "start": 12.48,
+    "end": 13.12
+  },
+  {
+    "id": "w43",
+    "text": "Then",
+    "start": 13.12,
+    "end": 13.44
+  },
+  {
+    "id": "w44",
+    "text": "a",
+    "start": 13.44,
+    "end": 13.52
+  },
+  {
+    "id": "w45",
+    "text": "body",
+    "start": 13.52,
+    "end": 13.92
+  },
+  {
+    "id": "w46",
+    "text": "turned",
+    "start": 13.92,
+    "end": 14.24
+  },
+  {
+    "id": "w47",
+    "text": "up,",
+    "start": 14.24,
+    "end": 14.56
+  },
+  {
+    "id": "w48",
+    "text": "wearing",
+    "start": 14.56,
+    "end": 14.96
+  },
+  {
+    "id": "w49",
+    "text": "his",
+    "start": 14.96,
+    "end": 15.12
+  },
+  {
+    "id": "w50",
+    "text": "friends'",
+    "start": 15.12,
+    "end": 15.6
+  },
+  {
+    "id": "w51",
+    "text": "clothes.",
+    "start": 15.6,
+    "end": 16.16
+  },
+  {
+    "id": "w52",
+    "text": "So",
+    "start": 16.16,
+    "end": 16.4
+  },
+  {
+    "id": "w53",
+    "text": "he",
+    "start": 16.4,
+    "end": 16.48
+  },
+  {
+    "id": "w54",
+    "text": "was",
+    "start": 16.48,
+    "end": 16.64
+  },
+  {
+    "id": "w55",
+    "text": "arrested",
+    "start": 16.64,
+    "end": 17.12
+  },
+  {
+    "id": "w56",
+    "text": "and",
+    "start": 17.12,
+    "end": 17.36
+  },
+  {
+    "id": "w57",
+    "text": "sentenced",
+    "start": 17.36,
+    "end": 17.76
+  },
+  {
+    "id": "w58",
+    "text": "to",
+    "start": 17.76,
+    "end": 17.92
+  },
+  {
+    "id": "w59",
+    "text": "hang.",
+    "start": 17.92,
+    "end": 18.4
+  },
+  {
+    "id": "w60",
+    "text": "He",
+    "start": 18.4,
+    "end": 18.56
+  },
+  {
+    "id": "w61",
+    "text": "begged",
+    "start": 18.56,
+    "end": 18.96
+  },
+  {
+    "id": "w62",
+    "text": "them",
+    "start": 18.96,
+    "end": 19.12
+  },
+  {
+    "id": "w63",
+    "text": "to",
+    "start": 19.12,
+    "end": 19.28
+  },
+  {
+    "id": "w64",
+    "text": "keep",
+    "start": 19.28,
+    "end": 19.52
+  },
+  {
+    "id": "w65",
+    "text": "looking,",
+    "start": 19.52,
+    "end": 20.08
+  },
+  {
+    "id": "w66",
+    "text": "but",
+    "start": 20.08,
+    "end": 20.32
+  },
+  {
+    "id": "w67",
+    "text": "the",
+    "start": 20.32,
+    "end": 20.4
+  },
+  {
+    "id": "w68",
+    "text": "trapdoor",
+    "start": 20.4,
+    "end": 21.12
+  },
+  {
+    "id": "w69",
+    "text": "opened.",
+    "start": 21.12,
+    "end": 21.68
+  },
+  {
+    "id": "w70",
+    "text": "Now,",
+    "start": 21.68,
+    "end": 22
+  },
+  {
+    "id": "w71",
+    "text": "four",
+    "start": 22,
+    "end": 22.32
+  },
+  {
+    "id": "w72",
+    "text": "years",
+    "start": 22.32,
+    "end": 22.56
+  },
+  {
+    "id": "w73",
+    "text": "later,",
+    "start": 22.56,
+    "end": 22.96
+  },
+  {
+    "id": "w74",
+    "text": "according",
+    "start": 22.96,
+    "end": 23.36
+  },
+  {
+    "id": "w75",
+    "text": "to",
+    "start": 23.36,
+    "end": 23.44
+  },
+  {
+    "id": "w76",
+    "text": "the",
+    "start": 23.44,
+    "end": 23.6
+  },
+  {
+    "id": "w77",
+    "text": "story,",
+    "start": 23.6,
+    "end": 24.16
+  },
+  {
+    "id": "w78",
+    "text": "a",
+    "start": 24.16,
+    "end": 24.24
+  },
+  {
+    "id": "w79",
+    "text": "stranger",
+    "start": 24.24,
+    "end": 24.72
+  },
+  {
+    "id": "w80",
+    "text": "walked",
+    "start": 24.72,
+    "end": 25.04
+  },
+  {
+    "id": "w81",
+    "text": "into",
+    "start": 25.04,
+    "end": 25.28
+  },
+  {
+    "id": "w82",
+    "text": "town",
+    "start": 25.28,
+    "end": 25.6
+  },
+  {
+    "id": "w83",
+    "text": "asking",
+    "start": 25.6,
+    "end": 26
+  },
+  {
+    "id": "w84",
+    "text": "for",
+    "start": 26,
+    "end": 26.24
+  },
+  {
+    "id": "w85",
+    "text": "him.",
+    "start": 26.24,
+    "end": 26.72
+  },
+  {
+    "id": "w86",
+    "text": "It",
+    "start": 26.72,
+    "end": 26.88
+  },
+  {
+    "id": "w87",
+    "text": "was",
+    "start": 26.88,
+    "end": 27.04
+  },
+  {
+    "id": "w88",
+    "text": "his",
+    "start": 27.04,
+    "end": 27.28
+  },
+  {
+    "id": "w89",
+    "text": "best",
+    "start": 27.28,
+    "end": 27.52
+  },
+  {
+    "id": "w90",
+    "text": "friend.",
+    "start": 27.52,
+    "end": 28.16
+  },
+  {
+    "id": "w91",
+    "text": "He",
+    "start": 28.16,
+    "end": 28.32
+  },
+  {
+    "id": "w92",
+    "text": "had",
+    "start": 28.32,
+    "end": 28.48
+  },
+  {
+    "id": "w93",
+    "text": "run",
+    "start": 28.48,
+    "end": 28.72
+  },
+  {
+    "id": "w94",
+    "text": "off",
+    "start": 28.72,
+    "end": 28.96
+  },
+  {
+    "id": "w95",
+    "text": "to",
+    "start": 28.96,
+    "end": 29.12
+  },
+  {
+    "id": "w96",
+    "text": "escape",
+    "start": 29.12,
+    "end": 29.52
+  },
+  {
+    "id": "w97",
+    "text": "a",
+    "start": 29.52,
+    "end": 29.68
+  },
+  {
+    "id": "w98",
+    "text": "wedding,",
+    "start": 29.68,
+    "end": 30.24
+  },
+  {
+    "id": "w99",
+    "text": "and",
+    "start": 30.24,
+    "end": 30.48
+  },
+  {
+    "id": "w100",
+    "text": "never",
+    "start": 30.48,
+    "end": 30.72
+  },
+  {
+    "id": "w101",
+    "text": "knew",
+    "start": 30.72,
+    "end": 30.96
+  },
+  {
+    "id": "w102",
+    "text": "anyone",
+    "start": 30.96,
+    "end": 31.28
+  },
+  {
+    "id": "w103",
+    "text": "had",
+    "start": 31.28,
+    "end": 31.44
+  },
+  {
+    "id": "w104",
+    "text": "died",
+    "start": 31.44,
+    "end": 31.76
+  },
+  {
+    "id": "w105",
+    "text": "for",
+    "start": 31.76,
+    "end": 32
+  },
+  {
+    "id": "w106",
+    "text": "him.",
+    "start": 32,
+    "end": 32.4
+  },
+  {
+    "id": "w107",
+    "text": "And",
+    "start": 32.4,
+    "end": 32.64
+  },
+  {
+    "id": "w108",
+    "text": "the",
+    "start": 32.64,
+    "end": 32.8
+  },
+  {
+    "id": "w109",
+    "text": "state",
+    "start": 32.8,
+    "end": 33.12
+  },
+  {
+    "id": "w110",
+    "text": "did",
+    "start": 33.12,
+    "end": 33.28
+  },
+  {
+    "id": "w111",
+    "text": "pardon",
+    "start": 33.28,
+    "end": 33.68
+  },
+  {
+    "id": "w112",
+    "text": "the",
+    "start": 33.68,
+    "end": 33.76
+  },
+  {
+    "id": "w113",
+    "text": "hangman.",
+    "start": 33.76,
+    "end": 34.88
+  },
+  {
+    "id": "w114",
+    "text": "Exactly",
+    "start": 34.88,
+    "end": 35.44
+  },
+  {
+    "id": "w115",
+    "text": "one",
+    "start": 35.44,
+    "end": 35.76
+  },
+  {
+    "id": "w116",
+    "text": "hundred",
+    "start": 35.76,
+    "end": 36.08
+  },
+  {
+    "id": "w117",
+    "text": "years",
+    "start": 36.08,
+    "end": 36.32
+  },
+  {
+    "id": "w118",
+    "text": "too",
+    "start": 36.32,
+    "end": 36.56
+  },
+  {
+    "id": "w119",
+    "text": "late.",
+    "start": 36.56,
+    "end": 36.96
+  }
+]

@@ -1,0 +1,135 @@
+[
+  {
+    "file": "VID-20261225-WA0004.mp4",
+    "duration_sec": 30.2,
+    "width": 720,
+    "height": 1280,
+    "fps": 29.97,
+    "video_codec": "h264",
+    "audio_codec": "aac",
+    "audio_rate": "44100",
+    "size_mb": 3.75,
+    "scene_cuts_gt_030": 1,
+    "avg_shot_sec": 15.1,
+    "sheet": "frame_analysis/sheets/VID-20261225-WA0004_sheet.jpg",
+    "samples": [
+      "frame_analysis/samples/VID-20261225-WA0004_15pct.jpg",
+      "frame_analysis/samples/VID-20261225-WA0004_50pct.jpg",
+      "frame_analysis/samples/VID-20261225-WA0004_85pct.jpg"
+    ]
+  },
+  {
+    "file": "VID-20261225-WA0005.mp4",
+    "duration_sec": 35.93,
+    "width": 720,
+    "height": 1280,
+    "fps": 29.97,
+    "video_codec": "h264",
+    "audio_codec": "aac",
+    "audio_rate": "44100",
+    "size_mb": 5.16,
+    "scene_cuts_gt_030": 0,
+    "avg_shot_sec": 35.93,
+    "sheet": "frame_analysis/sheets/VID-20261225-WA0005_sheet.jpg",
+    "samples": [
+      "frame_analysis/samples/VID-20261225-WA0005_15pct.jpg",
+      "frame_analysis/samples/VID-20261225-WA0005_50pct.jpg",
+      "frame_analysis/samples/VID-20261225-WA0005_85pct.jpg"
+    ]
+  },
+  {
+    "file": "VID-20261225-WA0006.mp4",
+    "duration_sec": 26.79,
+    "width": 720,
+    "height": 1280,
+    "fps": 29.97,
+    "video_codec": "h264",
+    "audio_codec": "aac",
+    "audio_rate": "44100",
+    "size_mb": 3.43,
+    "scene_cuts_gt_030": 2,
+    "avg_shot_sec": 8.93,
+    "sheet": "frame_analysis/sheets/VID-20261225-WA0006_sheet.jpg",
+    "samples": [
+      "frame_analysis/samples/VID-20261225-WA0006_15pct.jpg",
+      "frame_analysis/samples/VID-20261225-WA0006_50pct.jpg",
+      "frame_analysis/samples/VID-20261225-WA0006_85pct.jpg"
+    ]
+  },
+  {
+    "file": "VID-20261225-WA0007.mp4",
+    "duration_sec": 36.7,
+    "width": 720,
+    "height": 1280,
+    "fps": 29.97,
+    "video_codec": "h264",
+    "audio_codec": "aac",
+    "audio_rate": "44100",
+    "size_mb": 5.32,
+    "scene_cuts_gt_030": 0,
+    "avg_shot_sec": 36.7,
+    "sheet": "frame_analysis/sheets/VID-20261225-WA0007_sheet.jpg",
+    "samples": [
+      "frame_analysis/samples/VID-20261225-WA0007_15pct.jpg",
+      "frame_analysis/samples/VID-20261225-WA0007_50pct.jpg",
+      "frame_analysis/samples/VID-20261225-WA0007_85pct.jpg"
+    ]
+  },
+  {
+    "file": "VID-20261225-WA0008.mp4",
+    "duration_sec": 37.27,
+    "width": 720,
+    "height": 1280,
+    "fps": 29.97,
+    "video_codec": "h264",
+    "audio_codec": "aac",
+    "audio_rate": "44100",
+    "size_mb": 5.19,
+    "scene_cuts_gt_030": 1,
+    "avg_shot_sec": 18.64,
+    "sheet": "frame_analysis/sheets/VID-20261225-WA0008_sheet.jpg",
+    "samples": [
+      "frame_analysis/samples/VID-20261225-WA0008_15pct.jpg",
+      "frame_analysis/samples/VID-20261225-WA0008_50pct.jpg",
+      "frame_analysis/samples/VID-20261225-WA0008_85pct.jpg"
+    ]
+  },
+  {
+    "file": "VID-20261225-WA0009.mp4",
+    "duration_sec": 34.77,
+    "width": 480,
+    "height": 864,
+    "fps": 29.97,
+    "video_codec": "h264",
+    "audio_codec": "aac",
+    "audio_rate": "44100",
+    "size_mb": 6.95,
+    "scene_cuts_gt_030": 0,
+    "avg_shot_sec": 34.77,
+    "sheet": "frame_analysis/sheets/VID-20261225-WA0009_sheet.jpg",
+    "samples": [
+      "frame_analysis/samples/VID-20261225-WA0009_15pct.jpg",
+      "frame_analysis/samples/VID-20261225-WA0009_50pct.jpg",
+      "frame_analysis/samples/VID-20261225-WA0009_85pct.jpg"
+    ]
+  },
+  {
+    "file": "VID-20261225-WA0010.mp4",
+    "duration_sec": 52.75,
+    "width": 720,
+    "height": 1280,
+    "fps": 29.97,
+    "video_codec": "h264",
+    "audio_codec": "aac",
+    "audio_rate": "44100",
+    "size_mb": 6.69,
+    "scene_cuts_gt_030": 0,
+    "avg_shot_sec": 52.75,
+    "sheet": "frame_analysis/sheets/VID-20261225-WA0010_sheet.jpg",
+    "samples": [
+      "frame_analysis/samples/VID-20261225-WA0010_15pct.jpg",
+      "frame_analysis/samples/VID-20261225-WA0010_50pct.jpg",
+      "frame_analysis/samples/VID-20261225-WA0010_85pct.jpg"
+    ]
+  }
+]
