@@ -3,12 +3,16 @@ name: Extract Reference Video Frames
 on:
   workflow_dispatch:
     inputs:
-      branch:
-        description: "Branch containing reference videos"
+      release_tag:
+        description: "GitHub Release tag containing video assets (preferred, zero git bloat)"
         type: string
-        default: "ref-analysis"
+        default: "ref-analysis-temp"
+      branch:
+        description: "Fallback branch if release_tag is empty"
+        type: string
+        default: "main"
       video_dir:
-        description: "Directory inside repo containing video files"
+        description: "Directory inside repo (used only when release_tag is empty)"
         type: string
         default: "ref_videos"
       frames_per_sheet:
@@ -20,25 +24,48 @@ on:
         type: string
         default: "5"
 
+permissions:
+  contents: read
+
 jobs:
   analyze:
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
     steps:
-      - name: Checkout target branch
+      - name: Checkout branch (if not using release_tag)
+        if: inputs.release_tag == ''
         uses: actions/checkout@v4
         with:
           ref: ${{ inputs.branch }}
 
-      - name: Install ffmpeg and jq
+      - name: Install ffmpeg, jq, curl, python3
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends ffmpeg jq python3
+          sudo apt-get install -y -qq --no-install-recommends ffmpeg jq curl python3
+
+      - name: Download video assets from GitHub Release
+        if: inputs.release_tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+          REPO: ${{ github.repository }}
+        run: |
+          mkdir -p ref_videos
+          ASSETS_JSON="$(curl -sfL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${REPO}/releases/tags/${TAG}")"
+          echo "$ASSETS_JSON" | jq -r '.assets[] | select(.name | test("\\.(mp4|mov|mkv)$"; "i")) | "\(.id)\t\(.name)"' | while IFS=$'\t' read -r ASSET_ID NAME; do
+            echo "Downloading $NAME ($ASSET_ID)..."
+            curl -sfL --retry 3 \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Accept: application/octet-stream" \
+              -o "ref_videos/${NAME}" \
+              "https://api.github.com/repos/${REPO}/releases/assets/${ASSET_ID}"
+          done
+          ls -lh ref_videos/
 
       - name: Probe videos and generate contact sheets + keyframes
         env:
-          VIDEO_DIR: ${{ inputs.video_dir }}
+          VIDEO_DIR: ${{ inputs.release_tag != '' && 'ref_videos' || inputs.video_dir }}
           FRAMES: ${{ inputs.frames_per_sheet }}
           COLS: ${{ inputs.cols }}
         run: |
@@ -93,15 +120,15 @@ jobs:
                   "-q:v", "3", sheet_path
               ])
 
-              # Also detect scene changes count using ffmpeg scdet/select
+              # Scene change count (ffmpeg scene metric > 0.30)
               sc_out = subprocess.run([
                   "ffmpeg", "-v", "info", "-i", vp,
-                  "-vf", "select='gt(scene,0.32)',showinfo",
+                  "-vf", "select='gt(scene,0.30)',showinfo",
                   "-f", "null", "-"
               ], capture_output=True, text=True)
               cuts = sum(1 for line in sc_out.stderr.splitlines() if "pts_time:" in line)
 
-              # 3 sample frames at 15%, 50%, 85%
+              # 3 high-res sample frames at 15%, 50%, 85%
               sample_paths = []
               for pct in (0.15, 0.50, 0.85):
                   ts = max(0.0, min(dur - 0.1, dur * pct))
@@ -122,13 +149,13 @@ jobs:
                   "audio_codec": astream.get("codec_name", ""),
                   "audio_rate": astream.get("sample_rate", ""),
                   "size_mb": round(os.path.getsize(vp) / (1024 * 1024), 2),
-                  "scene_cuts_gt_032": cuts,
+                  "scene_cuts_gt_030": cuts,
                   "avg_shot_sec": round(dur / max(cuts + 1, 1), 2),
                   "sheet": sheet_path,
                   "samples": sample_paths,
               }
               report.append(entry)
-              print(f"OK {base}: {w}x{h} {fps_val}fps {dur:.1f}s cuts={cuts}")
+              print(f"OK {base}: {w}x{h} {fps_val}fps {dur:.1f}s cuts={cuts} avg={entry['avg_shot_sec']}s")
 
           with open("frame_analysis/report.json", "w") as f:
               json.dump(report, f, indent=2)
@@ -136,13 +163,13 @@ jobs:
           lines = [
               "# Reference Video Analysis Report",
               "",
-              "| Video | Res | FPS | Duration | Cuts (>0.32) | Avg Shot | Audio | Size |",
+              "| Video | Res | FPS | Duration | Cuts (>0.30) | Avg Shot | Audio | Size |",
               "| --- | --- | --- | --- | --- | --- | --- | --- |",
           ]
           for r in report:
               lines.append(
                   f"| `{r['file']}` | {r['width']}x{r['height']} | {r['fps']} | "
-                  f"{r['duration_sec']}s | {r['scene_cuts_gt_032']} | {r['avg_shot_sec']}s | "
+                  f"{r['duration_sec']}s | {r['scene_cuts_gt_030']} | {r['avg_shot_sec']}s | "
                   f"{r['audio_codec']} {r['audio_rate']}Hz | {r['size_mb']} MB |"
               )
           with open("frame_analysis/report.md", "w") as f:

@@ -1,0 +1,95 @@
+name: X D Films — Three.js Render
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: "Branch containing Three.js project"
+        type: string
+        default: "x-d-films"
+      project_dir:
+        description: "Project folder with render.mjs"
+        type: string
+        default: "pipelines/threejs/engine"
+      mode:
+        description: "stills or video"
+        type: choice
+        default: "stills"
+        options:
+          - stills
+          - video
+      stills_times:
+        description: "Comma-separated timestamps in seconds (for mode=stills)"
+        type: string
+        default: "1.5,5.0,10.0,15.0,22.0"
+      fps:
+        description: "FPS for video render"
+        type: string
+        default: "30"
+      from_sec:
+        description: "Start time (seconds) for video render"
+        type: string
+        default: "0"
+      to_sec:
+        description: "End time (seconds) for video render (blank = full duration)"
+        type: string
+        default: ""
+
+jobs:
+  render-threejs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout target branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install ffmpeg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends ffmpeg
+
+      - name: Install Three.js kit packages and Playwright Chromium
+        run: |
+          cd pipelines/threejs/kit
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+
+      - name: Link node_modules into project and render
+        env:
+          PROJECT_DIR: ${{ inputs.project_dir }}
+          MODE: ${{ inputs.mode }}
+          STILLS_TIMES: ${{ inputs.stills_times }}
+          FPS: ${{ inputs.fps }}
+          FROM_SEC: ${{ inputs.from_sec }}
+          TO_SEC: ${{ inputs.to_sec }}
+          GL: swiftshader
+        run: |
+          ln -sfn "$(pwd)/pipelines/threejs/kit/node_modules" "$PROJECT_DIR/node_modules"
+          mkdir -p renders
+          cd "$PROJECT_DIR"
+          if [ "$MODE" = "stills" ]; then
+            node render.mjs stills "$STILLS_TIMES" "$GITHUB_WORKSPACE/renders"
+          else
+            if [ -n "$TO_SEC" ]; then
+              node render.mjs video "$GITHUB_WORKSPACE/renders/silent.mp4" "$FPS" "$FROM_SEC" "$TO_SEC"
+            else
+              node render.mjs video "$GITHUB_WORKSPACE/renders/silent.mp4" "$FPS" "$FROM_SEC"
+            fi
+          fi
+
+      - name: Upload renders artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xd-threejs-${{ inputs.mode }}-${{ github.run_id }}
+          path: renders
+          if-no-files-found: warn
+          retention-days: 14
