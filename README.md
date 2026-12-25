@@ -1,21 +1,10 @@
-# CONTENT
+# RevangerX
 
-Multi-page content repository for YouTube and Instagram channels. Each page has its own dedicated branch.
+- **Branch:** `revangerx`
+- **Style / Niche:** Motivational content (gym, aura, testosterone booster)
+- **Platforms:** YouTube, Instagram (ready)
+- **Stage:** Planning
 
-## Pages & Branches
+## Planning Notes
 
-| Page | Branch | Style / Niche | Platforms | Status |
-| --- | --- | --- | --- | --- |
-| **Hardtorelate** | `hardtorelate` | NOTYOURTYPE-type animation | YouTube, Instagram | Planning |
-| **ZulunX** | `zulunx` | Gaming content + live Google Snake | YouTube, Instagram | Planning |
-| **ExoticMxsic** | `exoticmxsic` | Music clips (3D & 2D clips of singers) | YouTube, Instagram | Planning |
-| **Relatedfiles** | `relatedfiles` | Documentaries (thewillnespower / Professor How style shorts) | YouTube, Instagram | Planning |
-| **X CRAFTZ** | `x-craftz` | Ricks-clip style storytelling | YouTube, Instagram | Planning |
-| **X D Films** | `x-d-films` | Zack D Films style 3D content | YouTube, Instagram | Planning |
-| **RevangerX** | `revangerx` | Motivational content (gym, aura, testosterone booster) | YouTube, Instagram | Planning |
-
-## Workflow
-
-1. Switch to the page branch: `git checkout <branch-name>`
-2. Plan scripts, assets, and production pipeline for that page.
-3. Keep `main` for the shared index / overview.
+_To be planned: format, workflow, tools, posting schedule, and folder structure._
