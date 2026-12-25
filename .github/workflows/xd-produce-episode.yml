@@ -30,11 +30,11 @@ on:
         type: string
         default: "pipelines/blender/template/lines.json"
       tts_model:
-        description: "TTS model (s3-pro, s2.1-pro-free, or edge-tts-free)"
+        description: "TTS model (FREE ONLY: s3-pro-free default, s2.1-pro-free backup, or edge-tts-free)"
         type: choice
-        default: "s3-pro"
+        default: "s3-pro-free"
         options:
-          - s3-pro
+          - s3-pro-free
           - s2.1-pro-free
           - edge-tts-free
       script_path:
