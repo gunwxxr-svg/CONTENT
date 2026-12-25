@@ -559,7 +559,8 @@ macro_dome = bpy.context.active_object
 macro_dome.name = "MacroBackdropDome"
 dome_mat = make_mat("MacroDomeMat", (0.015, 0.045, 0.095), rough=1.0, emission=(0.015, 0.055, 0.12), em_strength=1.0)
 macro_dome.data.materials.append(dome_mat)
-macro_dome.visible_shadow = False
+# Keep shadows ON so ONLY soft controlled macro lights hit the bone inside the crisp dark-blue dome
+macro_dome.visible_shadow = True
 # Flip normals inward so interior of sphere renders cleanly
 bm = bmesh.new()
 bm.from_mesh(macro_dome.data)
@@ -567,9 +568,9 @@ bmesh.ops.reverse_faces(bm, faces=bm.faces)
 bm.to_mesh(macro_dome.data)
 bm.free()
 
-# Dedicated macro lights sitting INSIDE the dome so bone, blood & collagen POP brightly!
-macro_key = add_area("MacroKey", (-0.18, -0.52, 1.32), HERO_POS, 12.0, 0.35, (1.0, 0.96, 0.90))
-macro_rim = add_area("MacroRim", (0.34, 0.16, 1.24), HERO_POS, 9.5, 0.30, (0.55, 0.85, 1.0))
+# Dedicated soft macro lights sitting INSIDE the dome (balanced 1/r^2 exposure!)
+macro_key = add_area("MacroKey", (-0.18, -0.52, 1.32), HERO_POS, 1.35, 0.45, (1.0, 0.96, 0.90))
+macro_rim = add_area("MacroRim", (0.34, 0.16, 1.24), HERO_POS, 0.95, 0.38, (0.55, 0.85, 1.0))
 
 def make_bone_half(name, side):
     """Creates horizontal radius bone half with BAKED mesh rotation so object keyframes never twist it vertical!"""
@@ -744,9 +745,9 @@ for mo in (macro_dome, macro_key, macro_rim):
     key_vis(mo, F(f2_s - 0.15), True)
     key_vis(mo, F(f5_s - 0.05), False)
 
-# Hide X-ray/cutaway bone overlay cleanly after cast lifts off so Patient's real healed arm flexes clearly!
+# Hide X-ray/cutaway bone & green aura cleanly after cast lifts off so Patient's real healed arm flexes clearly!
 key_vis(bone_L, 1, True); key_vis(bone_R, 1, True); key_vis(ulna, 1, True); key_vis(healed_bridge, 1, False)
-for hb in (bone_L, bone_R, ulna):
+for hb in (bone_L, bone_R, ulna, heal_aura):
     key_vis(hb, F(f5_s + 2.6), False)
 key_vis(healed_bridge, F(f5_s + 2.6), False)
 
@@ -899,6 +900,12 @@ key_cam(f5_s + 1.5, (-0.16, -2.35, 1.36), (0.12, 0.20, 1.16), lens=36)
 key_cam(f5_e, (-0.12, -2.50, 1.38), (0.12, 0.22, 1.18), lens=36)
 
 os.makedirs(ARGS.out, exist_ok=True)
+# CRITICAL: Pack ALL MPFB2 skin, hair, eye & clothes textures into the .blend so parallel render shards have ZERO pink missing textures!
+try:
+    bpy.ops.file.pack_all()
+    print("[PACK] Packed all external MPFB2 textures into .blend", flush=True)
+except Exception as e:
+    print(f"[PACK] Warning: {e}", flush=True)
 blend_path = os.path.join(ARGS.out, "ep01_broken_bone.blend")
 bpy.ops.wm.save_as_mainfile(filepath=blend_path)
 print(f"[SAVED] {blend_path} ({TOTAL_FRAMES} frames @ {FPS}fps)", flush=True)
