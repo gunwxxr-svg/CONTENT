@@ -11,7 +11,7 @@ import {
 } from './bone_geo.js';
 
 const W = 720, H = 1280;
-const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(1);
 renderer.setSize(W, H);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -121,11 +121,14 @@ const callusObj = makeCallusAndCollagen();
 
 armRig.add(leftBone, rightBone, ulna, xraySleeve, plasterCast, handL, handR, callusObj.group);
 
-// Subtle crack highlight ring (healed green ring for Week 6 payoff!)
+// Soft glowing healed aura cuff (Week 6 payoff — reads cleanly from any camera angle!)
 const healedRingMat = new THREE.MeshBasicMaterial({
-  color: 0x4dff9b, transparent: true, opacity: 0.0, side: THREE.DoubleSide,
+  color: 0x4dff9b, transparent: true, opacity: 0.0, depthWrite: false, side: THREE.DoubleSide,
 });
-const healedRing = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.032, 12, 48).rotateY(Math.PI / 2), healedRingMat);
+const healedRing = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.42, 0.42, 1.35, 36, 1, true).rotateZ(-Math.PI / 2),
+  healedRingMat
+);
 armRig.add(healedRing);
 
 // Red blood pooling & clotting droplets inside fracture gap
@@ -187,7 +190,7 @@ armRig.add(immuneGroup);
 // New bone osteoblast cells + golden mineral calcium crystals
 const mineralGroup = new THREE.Group();
 const minMat = new THREE.MeshStandardMaterial({
-  color: 0xffe484, emissive: 0xffaa1f, emissiveIntensity: 1.1, roughness: 0.2, metalness: 0.3,
+  color: 0xffe07d, emissive: 0xc97b0a, emissiveIntensity: 0.55, roughness: 0.25, metalness: 0.35,
 });
 const minerals = [];
 for (let i = 0; i < 42; i++) {
@@ -282,34 +285,31 @@ window.renderAt = (t) => {
     handR.rotation.z = Math.PI;
   }
 
-  // 3. Plaster cast wrap (u0 0.65..1 -> u1 0..0.35), cutaway during macro, split removal (u5)
+  // 3. Plaster cast wrap (u0 0.65..1 -> u1 0..0.32), cleanly vanish for macro, split lift-off (u5)
   const wrapP = invLerp(0.66, 1.0, u0) * 0.65 + invLerp(0.0, 0.32, u1) * 0.35;
-  const castRemoveP = smooth(invLerp(0.22, 0.78, u5));
-  const castFade = smooth(invLerp(0.35, 0.78, u1)) * (1 - smooth(invLerp(0.0, 0.30, u5)));
+  const castRemoveP = smooth(invLerp(0.20, 0.72, u5));
+  const castFadeOut = smooth(invLerp(0.32, 0.62, u1)) * (1 - smooth(invLerp(0.0, 0.22, u5)));
+  const castOpacity = clamp((1 - castFadeOut) * (1 - invLerp(0.55, 0.98, castRemoveP)));
 
   plasterCast.userData.bands.forEach((b, i) => {
     const threshold = i / plasterCast.userData.bands.length;
-    b.visible = wrapP > threshold && wrapP < 0.98 && castRemoveP < 0.05;
+    b.visible = wrapP > threshold && wrapP < 0.98 && castFadeOut < 0.05 && castRemoveP < 0.05;
   });
-  const solidCastOn = wrapP >= 0.95 || u1 > 0.25;
+  const solidCastOn = (wrapP >= 0.95 || u1 > 0.25) && castOpacity > 0.02;
   plasterCast.userData.upper.visible = solidCastOn;
   plasterCast.userData.lower.visible = solidCastOn;
-  plasterCast.userData.upper.traverse(o => {
-    if (o.isMesh) {
-      o.material.transparent = castFade > 0.01 || castRemoveP > 0.7;
-      o.material.opacity = clamp((1 - castFade * 0.92) * (1 - invLerp(0.65, 1.0, castRemoveP)));
-    }
-  });
-  plasterCast.userData.lower.traverse(o => {
-    if (o.isMesh) {
-      o.material.transparent = castFade > 0.01 || castRemoveP > 0.7;
-      o.material.opacity = clamp((1 - castFade * 0.92) * (1 - invLerp(0.65, 1.0, castRemoveP)));
-    }
-  });
-  plasterCast.userData.upper.position.set(0, castRemoveP * 1.45, castRemoveP * 0.3);
-  plasterCast.userData.upper.rotation.x = castRemoveP * 0.25;
-  plasterCast.userData.lower.position.set(0, -castRemoveP * 1.45, -castRemoveP * 0.2);
-  plasterCast.userData.lower.rotation.x = -castRemoveP * 0.25;
+  if (solidCastOn) {
+    plasterCast.userData.upper.traverse(o => {
+      if (o.isMesh) o.material.opacity = castOpacity;
+    });
+    plasterCast.userData.lower.traverse(o => {
+      if (o.isMesh) o.material.opacity = castOpacity;
+    });
+  }
+  plasterCast.userData.upper.position.set(0, castRemoveP * 2.8, castRemoveP * 0.45);
+  plasterCast.userData.upper.rotation.x = castRemoveP * 0.32;
+  plasterCast.userData.lower.position.set(0, -castRemoveP * 2.8, -castRemoveP * 0.35);
+  plasterCast.userData.lower.rotation.x = -castRemoveP * 0.32;
 
   // 4. Translucent X-ray arm sleeve + glowing cutaway window
   const windowOpen = smooth(invLerp(0.32, 0.85, u1)) * (1 - smooth(invLerp(0.35, 0.85, u5)));
@@ -402,10 +402,10 @@ window.renderAt = (t) => {
     });
   }
 
-  // 9. Week 6 healed payoff ring glow
-  const healGlow = Math.sin(smooth(invLerp(0.42, 0.92, u5)) * Math.PI * 0.85);
-  healedRingMat.opacity = healGlow * 0.85;
-  healedRing.scale.setScalar(lerp(0.75, 1.25, invLerp(0.42, 0.92, u5)));
+  // 9. Week 6 healed payoff aura glow
+  const healGlow = Math.sin(smooth(invLerp(0.45, 0.92, u5)) * Math.PI * 0.9);
+  healedRingMat.opacity = healGlow * 0.32;
+  healedRing.scale.set(lerp(0.6, 1.15, invLerp(0.45, 0.92, u5)), lerp(0.92, 1.18, invLerp(0.45, 0.92, u5)), lerp(0.92, 1.18, invLerp(0.45, 0.92, u5)));
 
   // Gentle ambient rotation & dust drift
   armRig.rotation.y = Math.sin(t * 0.28) * 0.06;
@@ -460,8 +460,8 @@ window.renderAt = (t) => {
   camera.lookAt(lookAt);
   camera.updateProjectionMatrix();
 
-  // Dynamic bloom intensity (stronger during glowing cells/minerals)
-  bloom.strength = 0.28 + immAmt * 0.22 + minAmt * 0.24 + healGlow * 0.25;
+  // Dynamic bloom intensity (crisp, never washes out ivory bone)
+  bloom.strength = 0.20 + immAmt * 0.14 + minAmt * 0.10 + healGlow * 0.12;
   grade.uniforms.uTime.value = t;
 
   // Stage badge & progress bar (upper third, non-intrusive)

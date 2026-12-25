@@ -87,15 +87,22 @@ def main() -> None:
         mp3_path = os.path.join(args.out_dir, f"seg_{idx:02d}.mp3")
         wav_path = os.path.join(args.out_dir, f"seg_{idx:02d}.wav")
         used = generate_segment(line, mp3_path, args.model, voice_id, api_key)
-        # Trim leading/trailing dead silence lightly and standardize to 44.1kHz mono WAV
+        # Trim ONLY true leading/trailing silence (areverse trick NEVER cuts mid-sentence pauses!)
         subprocess.check_call([
             "ffmpeg", "-y", "-v", "error", "-i", mp3_path,
-            "-af", "silenceremove=start_periods=1:start_threshold=-42dB:stop_periods=1:stop_threshold=-42dB",
+            "-af", (
+                "silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.04,"
+                "areverse,"
+                "silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.06,"
+                "areverse"
+            ),
             "-ar", "44100", "-ac", "1", wav_path,
         ])
         dur = ffprobe_duration(wav_path)
-        if dur < 0.25:
-            # Safety fallback if silenceremove clipped aggressively
+        min_expected = max(0.8, len(line.split()) * 0.20)
+        if dur < min_expected:
+            # Safety fallback: use full untrimmed Fish Audio segment
+            print(f"  WARN trimmed dur {dur:.2f}s < {min_expected:.2f}s, using full mp3", flush=True)
             subprocess.check_call([
                 "ffmpeg", "-y", "-v", "error", "-i", mp3_path,
                 "-ar", "44100", "-ac", "1", wav_path,

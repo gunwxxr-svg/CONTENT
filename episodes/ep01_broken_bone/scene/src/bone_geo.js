@@ -213,30 +213,31 @@ export function makeXrayArmSleeve() {
 // Plaster medical cast: spiral wrap bands + split upper/lower shells for clean removal
 export function makePlasterCast(castTex) {
   const g = new THREE.Group();
-  const mat = new THREE.MeshStandardMaterial({
-    map: castTex, color: 0xf4f7fa, roughness: 0.92, metalness: 0.0,
-    bumpMap: castTex, bumpScale: 0.035,
-  });
+  const baseMatProps = {
+    map: castTex, color: 0xf4f7fa, roughness: 0.90, metalness: 0.0,
+    bumpMap: castTex, bumpScale: 0.032,
+    transparent: true, opacity: 1.0,
+  };
 
   // Two split halves (upper = +Y, lower = -Y) for clean Week 6 saw-cut & lift-off!
   const mkHalf = (isUpper) => {
     const thetaStart = isUpper ? Math.PI / 2 : -Math.PI / 2;
     const hg = new THREE.Group();
+    const outerMat = new THREE.MeshStandardMaterial({ ...baseMatProps, side: THREE.DoubleSide });
     const outer = new THREE.Mesh(
       new THREE.CylinderGeometry(0.96, 0.90, 3.6, 36, 1, true, thetaStart, Math.PI)
         .rotateZ(-Math.PI / 2),
-      mat.clone()
+      outerMat
     );
-    outer.material.side = THREE.DoubleSide;
     outer.castShadow = true; outer.receiveShadow = true;
     hg.add(outer);
 
     // Subtle wrapped ridge rings matching each half-shell
     for (let i = -3; i <= 3; i++) {
-      const ringGeo = new THREE.TorusGeometry(0.935 - i * 0.008, 0.042, 8, 28, Math.PI);
+      const ringGeo = new THREE.TorusGeometry(0.935 - i * 0.008, 0.036, 8, 28, Math.PI);
       if (!isUpper) ringGeo.rotateZ(Math.PI);
       ringGeo.rotateY(Math.PI / 2);
-      const ring = new THREE.Mesh(ringGeo, mat.clone());
+      const ring = new THREE.Mesh(ringGeo, new THREE.MeshStandardMaterial({ ...baseMatProps }));
       ring.position.x = i * 0.48;
       hg.add(ring);
     }
@@ -254,7 +255,7 @@ export function makePlasterCast(castTex) {
     const r = 0.93 - (i / 11) * 0.05;
     const b = new THREE.Mesh(
       new THREE.TorusGeometry(r, 0.125, 10, 32).rotateY(Math.PI / 2),
-      mat.clone()
+      new THREE.MeshStandardMaterial({ ...baseMatProps })
     );
     b.position.x = x;
     b.scale.set(1, 0.95, 0.9);
@@ -267,30 +268,29 @@ export function makePlasterCast(castTex) {
   return g;
 }
 
-// Simple sculpted blue surgical-gloved doctor hands that align the fracture
+// Smooth rounded blue surgical-gloved doctor hands that align the fracture
 export function makeGlovedHand(side /* -1 left, +1 right */) {
   const g = new THREE.Group();
   const gloveMat = new THREE.MeshStandardMaterial({
-    color: 0x2d8fd8, roughness: 0.36, metalness: 0.04,
+    color: 0x2692df, roughness: 0.34, metalness: 0.04,
   });
-  const palm = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.62, 0.18), gloveMat);
-  palm.position.set(0, 0, 0.95);
-  palm.scale.set(1, 1, 1);
-  // Soften silhouette with rounded spheres
-  const knuckle = new THREE.Mesh(new THREE.CapsuleGeometry(0.18, 0.36, 6, 12), gloveMat);
-  knuckle.rotation.z = Math.PI / 2;
-  knuckle.position.set(0, 0.25, 0.88);
-  g.add(palm, knuckle);
+  // Smooth rounded palm (no boxy corners!)
+  const palm = new THREE.Mesh(new THREE.SphereGeometry(0.32, 18, 14), gloveMat);
+  palm.scale.set(1.0, 1.05, 0.55);
+  palm.position.set(0, 0.08, 0.88);
+  const cuff = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 0.35, 8, 14), gloveMat);
+  cuff.position.set(0, -0.35, 0.88);
+  g.add(palm, cuff);
 
   for (let i = 0; i < 4; i++) {
-    const finger = new THREE.Mesh(new THREE.CapsuleGeometry(0.068, 0.34, 6, 10), gloveMat);
-    finger.rotation.x = Math.PI / 2 + 0.32;
-    finger.position.set(-0.18 + i * 0.12, 0.44, 0.68);
+    const finger = new THREE.Mesh(new THREE.CapsuleGeometry(0.068, 0.36, 6, 10), gloveMat);
+    finger.rotation.x = Math.PI / 2 + 0.35;
+    finger.position.set(-0.18 + i * 0.12, 0.36, 0.66);
     g.add(finger);
   }
-  const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.28, 6, 10), gloveMat);
-  thumb.rotation.set(0.4, 0, side * -0.7);
-  thumb.position.set(side * -0.32, -0.05, 0.72);
+  const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.072, 0.28, 6, 10), gloveMat);
+  thumb.rotation.set(0.42, 0, side * -0.75);
+  thumb.position.set(side * -0.31, -0.02, 0.72);
   g.add(thumb);
   return g;
 }
