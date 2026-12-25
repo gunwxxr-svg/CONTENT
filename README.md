@@ -20,8 +20,11 @@ x-d-films/
 │   ├── blender-skills/       # 30 curated Blender specialist skills (director, lighting, camera, animation, rigging, VFX, QA, etc.)
 │   └── reel-pack/            # Curated 8-layer pipeline docs + 24 Blender reel/QA skills & scripts
 ├── scripts/
+│   ├── fish_tts.py           # Fish Audio API TTS (s3-pro / s2.1-pro-free) with free edge-tts fallback
 │   ├── free_tts.py           # Free edge-tts drop-in voiceover generator (no paid API key required)
-│   └── setup_mpfb_guide.md   # Setup notes for MPFB human packs (~900 MB)
+│   ├── build_sfx_pack.py     # Generates 10 CC0 Foley SFX WAVs via ffmpeg (zero downloads)
+│   ├── install_mpfb_packs.py # Automated MPFB2 v2.0.18 + MakeHuman CC0 packs installer for CI
+│   └── setup_mpfb_guide.md   # Setup notes for MPFB packs, SFX, Fish Audio secrets & episode inputs
 └── references/
     └── video_analysis/       # Real ffprobe report, 7 contact sheets, and ZACK_D_STYLE_SPEC.md
 ```
@@ -35,22 +38,16 @@ x-d-films/
 
 ## GitHub Actions Workflows (Triggered from `main`)
 
-1. **`Headless Blender Render`** (`blender-render.yml`) — Select `branch: x-d-films`, `blender_version: 5.3.1` (or `5.2.6`), and your script/blend path.
-2. **`X D Films — Three.js Render`** (`xd-threejs-render.yml`) — Renders `stills` or `video` directly from `pipelines/threejs/engine` (or your episode folder) using Playwright Chromium + `ffmpeg`.
-3. **`Extract Reference Video Frames`** (`extract-frames.yml`) — Reusable `ffmpeg`/`ffprobe` analyzer to extract contact sheets + cut stats from any reference videos uploaded to a GitHub Release tag.
+1. **`X D Films — Full Production Pipeline`** (`xd-produce-episode.yml`) — **All-in-one CI runner**: builds CC0 Foley SFX pack, generates VO via Fish Audio (`s3-pro` / `s2.1-pro-free`, auto-fallback to `edge-tts`), caches & installs **MPFB2 + MakeHuman CC0 packs**, verifies Blender 5.2/5.3, and renders via `blender-mpfb` or `threejs`.
+2. **`Headless Blender Render`** (`blender-render.yml`) — Standalone Blender `5.3.1` / `5.2.6` render runner.
+3. **`X D Films — Three.js Render`** (`xd-threejs-render.yml`) — Fast CPU Three.js stills/video renderer.
+4. **`Extract Reference Video Frames`** (`extract-frames.yml`) — Reusable `ffmpeg`/`ffprobe` analyzer.
 
-## Real Reference Analysis & Exact Production Rules
+## Setup Gaps Checklist (Status)
 
-Read [`references/video_analysis/ZACK_D_STYLE_SPEC.md`](references/video_analysis/ZACK_D_STYLE_SPEC.md) before designing any new episode. Key takeaways from all 7 shorts:
-- **0–2 hard cuts per video** — rely on whip-pans, push-ins, motion blur, and flashback dissolves.
-- **2D graphic textures on 3D hero props** (phone UI, badges, slips, monitors, warning signs, notes).
-- **Exaggerated readable expressions** + **glowing outline highlights / floating numbers / red 3D map pins**.
-- **27–53s runtime**, `30 fps`, `aac 44100 Hz`, centered white bold 1–4 word captions in the lower third.
-
-## Setup Gaps Checklist (Before Full Photoreal Quality)
-
-- [ ] **MPFB + MakeHuman asset packs (~900 MB)** — see [`scripts/setup_mpfb_guide.md`](scripts/setup_mpfb_guide.md) (required for realistic humans in `pipelines/blender/`).
-- [ ] **Voiceover:** Free via `scripts/free_tts.py` (`edge-tts`) or Kokoro TTS, OR set `ELEVENLABS_API_KEY` for `pipelines/blender/template/tts.py` & `bgm.py`.
-- [ ] **Foley SFX pack:** Add a reusable folder of whoosh/click/fire/roar/ambient SFX to fix the choppy BGM joins and add punch.
-- [ ] **Rigged animal/hero-prop library:** `pipelines/blender/template/assets/` only ships 1 CC0 horse — source CC0 rigged animals/props (Quaternius / Sketchfab) per episode type.
-- [ ] **GPU render host** for heavy fur/grass/volume Cycles renders (GitHub `ubuntu-latest` is CPU-only).
+- [x] **MPFB2 + MakeHuman CC0 asset packs** — automated via `scripts/install_mpfb_packs.py` (cached on GitHub Actions; `core` ~653 MB / `full` ~746 MB).
+- [x] **Foley SFX pack** — automated CC0 generator via `scripts/build_sfx_pack.py` (10 core WAV SFX, extendable via `assets/sfx/`).
+- [x] **Voiceover pipeline** — `scripts/fish_tts.py` (`s3-pro` / `s2.1-pro-free`) + free `edge-tts` fallback.
+- [ ] **GitHub Secrets (User to add):** `FISH_AUDIO_API_KEY` (+ optional `FISH_VOICE_ID` for your chosen/licensed voice).
+- [ ] **Episode-specific rigged animals / custom hero props** — `pipelines/blender/template/assets/` ships 1 CC0 horse; add CC0 `.glb`/`.blend` models per story type (wildlife, vehicles, medical props, etc.).
+- [ ] **Optional background music loops** (`assets/music/`) — or `ELEVENLABS_API_KEY` if using `template/bgm.py`.

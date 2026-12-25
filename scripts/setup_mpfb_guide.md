@@ -1,28 +1,34 @@
-# MPFB + Asset Packs Setup (For Realistic Zack D Films Humans)
+# MPFB2 + MakeHuman Asset Packs & Foley SFX — Automated CI Setup
 
-`pipelines/blender/` (`story-short-3d`) uses **MPFB (MakeHuman Plugin For Blender)** to generate clothed, riggable 3D human characters with face shape keys. Because the asset packs are ~900 MB, they are not committed to Git.
+## What Is Automated Now
 
-## What You Need
+No manual downloading needed for characters or core Foley SFX!
 
-1. **Blender 5.2+ or 5.3+** (already supported in `.github/workflows/blender-render.yml`).
-2. **MPFB extension** installed inside Blender (`Edit -> Preferences -> Get Extensions -> MPFB` or downloaded `.zip` installed via CLI).
-3. **MakeHuman / MPFB Asset Packs** (~900 MB total):
-   - System assets (`makehuman_system_assets`)
-   - Clothing packs: shirts, pants, shoes, suits, hats, dress
-   - Unzipped into MPFB's user data directory (e.g., `~/.config/blender/<ver>/extensions/user_default/mpfb/data/`).
+1. **MPFB2 Extension (`v2.0.18`) + MakeHuman CC0 Asset Packs**
+   - Installer script: [`scripts/install_mpfb_packs.py`](install_mpfb_packs.py)
+   - Official verified sources: `extensions.blender.org` + `files.makehumancommunity.org`
+   - Cached automatically on GitHub Actions (`~/.config/blender/<ver>/extensions/user_default/mpfb` & `~/.cache/mpfb_packs`) so packs download **once** and stay fast on future runs!
+   - Profiles:
+     - `core`: `makehuman_system_assets`, `faceunits01` (ARKit facial expressions), `hair01`, `shirts01`, `pants01`, `shoes01`, `poses01`
+     - `full`: adds `suits01`, `hats01`, `dress01`, `poses02`
 
-## Recommended Setup Strategy
+2. **Foley SFX Pack (CC0 Procedural)**
+   - Generator script: [`scripts/build_sfx_pack.py`](build_sfx_pack.py)
+   - Creates 10 crisp 44.1 kHz WAV SFX directly via `ffmpeg`:
+     `whoosh_whip`, `pop_ui`, `click_switch`, `impact_thud`, `riser_tension`, `fire_crackle`, `heartbeat`, `ding_reveal`, `paper_rustle`, `room_tone`
+   - Drop any custom `.wav`/`.mp3` into `assets/sfx/` anytime to extend or override.
 
-- **Fast / Zero-Setup Path (No MPFB needed):** Use `pipelines/threejs/` (`zach-d-films` engine) — procedural cartoon humans + props render directly in headless Chrome on CPU (`xd-threejs-render.yml`).
-- **Photoreal / Zack D Exact Path (MPFB + Blender):**
-  1. Download & unzip MPFB + asset packs **once** into Google Drive (for Google Colab / Kaggle GPU rendering) OR a local PC.
-  2. Never pass `--factory-startup` when running `build_scenes.py` (MPFB must load).
-  3. On GitHub Actions, cache MPFB data only if you have a self-hosted runner or store a zipped pack on a private release/storage bucket — downloading 900 MB every free CPU run slows down CI and still lacks GPU acceleration for heavy Cycles/fur shots.
+3. **Voiceover (Fish Audio + Free Fallback)**
+   - Generator script: [`scripts/fish_tts.py`](fish_tts.py)
+   - Add GitHub Actions Repository Secrets (Settings → Secrets and variables → Actions):
+     - `FISH_AUDIO_API_KEY` — your Fish Audio API key
+     - `FISH_VOICE_ID` *(optional)* — your chosen/licensed narrator `reference_id` from Fish Audio Voice Library (do NOT clone/use another creator's voice without permission)
+   - Default model: `s3-pro` (auto-retries `s2.1-pro-free` if quota/plan rejects, and falls back to free `edge-tts` if `--fallback-free` is enabled).
 
-## Voice & Captions Options
+## What You Still Provide Per Episode
 
-- **Paid (Template Default):** Set `ELEVENLABS_API_KEY` as a repo secret / `.env.local` for `pipelines/blender/template/tts.py` and `bgm.py`.
-- **Free ($0):**
-  - `python3 scripts/free_tts.py --lines lines.json --out audio/vo.mp3` (`edge-tts`)
-  - Or Kokoro TTS via `pipelines/threejs` (`am_michael`, `am_adam`, `bm_george`, `af_heart`).
-  - Word timings: `npx hyperframes transcribe audio/vo.mp3 --engine parakeet --json -d audio` OR `pipelines/threejs/kit/words.py`.
+Just send:
+1. **Your script** (or topic idea) — formatted into `lines.json` (~70–120 words for 30–45s).
+2. **`FISH_AUDIO_API_KEY`** (and optional `FISH_VOICE_ID`) saved in **GitHub Repository Secrets** (never pasted in chat or committed to git).
+3. *(Optional)* Any special **episode-specific 3D `.glb`/`.blend` animal/creature/vehicle models** (e.g., lioness, dragon, custom car) if not already in `assets/`.
+4. *(Optional)* Any **background music loop** you like (`assets/music/`) — otherwise the pipeline runs with VO + procedural SFX / room tone (or ElevenLabs BGM if `ELEVENLABS_API_KEY` is set).
