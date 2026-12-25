@@ -1,0 +1,124 @@
+name: X D Films — Render Episode (Full MP4)
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: "Content branch"
+        type: string
+        default: "x-d-films"
+      episode_dir:
+        description: "Episode directory inside branch"
+        type: string
+        default: "episodes/ep01_broken_bone"
+      tts_model:
+        description: "FREE Fish Audio model (strictly free only)"
+        type: choice
+        default: "s3-pro-free"
+        options:
+          - s3-pro-free
+          - s2.1-pro-free
+      fps:
+        description: "Output FPS"
+        type: string
+        default: "30"
+      mode:
+        description: "stills = fast contact sheet only; full = stills + contact sheet + 1080x1920 final MP4"
+        type: choice
+        default: "full"
+        options:
+          - stills
+          - full
+
+jobs:
+  build-episode:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install ffmpeg and edge-tts fallback
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends ffmpeg python3-pip
+          python3 -m pip install --break-system-packages -q edge-tts
+
+      - name: Build CC0 Foley SFX pack
+        run: |
+          mkdir -p out/sfx
+          python3 scripts/build_sfx_pack.py --out out/sfx
+
+      - name: Build per-beat FREE Fish Audio VO + exact timing.json + SFX mix
+        env:
+          FISH_AUDIO_API_KEY: ${{ secrets.FISH_AUDIO_API_KEY }}
+          FISH_VOICE_ID: ${{ secrets.FISH_VOICE_ID }}
+          EP_DIR: ${{ inputs.episode_dir }}
+          TTS_MODEL: ${{ inputs.tts_model }}
+        run: |
+          python3 "$EP_DIR/build_audio.py" \
+            --lines "$EP_DIR/lines.json" \
+            --sfx-dir out/sfx \
+            --out-dir out/ep/audio \
+            --model "$TTS_MODEL"
+          cat out/ep/audio/timing.json
+
+      - name: Install Three.js kit packages & Playwright Chromium
+        run: |
+          cd pipelines/threejs/kit
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+
+      - name: Render episode stills & contact sheet
+        env:
+          EP_DIR: ${{ inputs.episode_dir }}
+          GL: swiftshader
+        run: |
+          ln -sfn "$GITHUB_WORKSPACE/pipelines/threejs/kit/node_modules" "$EP_DIR/scene/node_modules"
+          mkdir -p out/ep/stills
+          cd "$EP_DIR/scene"
+          node render.mjs stills "$GITHUB_WORKSPACE/out/ep/stills" "$GITHUB_WORKSPACE/out/ep/audio/timing.json"
+          cd "$GITHUB_WORKSPACE"
+          # Stitch crisp contact sheet of all beats
+          ffmpeg -y -v error -pattern_type glob -i "out/ep/stills/still_*.png" \
+            -vf "scale=270:-1,tile=4x4:margin=4:padding=4:color=0x0b1524" \
+            -frames:v 1 -q:v 2 out/ep/contact_sheet.jpg || true
+
+      - name: Render full video & mux final 1080x1920 MP4
+        if: inputs.mode == 'full'
+        env:
+          EP_DIR: ${{ inputs.episode_dir }}
+          FPS: ${{ inputs.fps }}
+          GL: swiftshader
+        run: |
+          mkdir -p out/ep/video
+          cd "$EP_DIR/scene"
+          node render.mjs video "$GITHUB_WORKSPACE/out/ep/video/silent.mp4" "$GITHUB_WORKSPACE/out/ep/audio/timing.json" "$FPS"
+          cd "$GITHUB_WORKSPACE"
+          ffmpeg -y -v error \
+            -i out/ep/video/silent.mp4 \
+            -i out/ep/audio/final_mix.m4a \
+            -map 0:v -map 1:a \
+            -vf "scale=1080:1920:flags=lanczos" \
+            -c:v libx264 -preset medium -crf 18 -pix_fmt yuv420p \
+            -c:a aac -b:a 192k -shortest -movflags +faststart \
+            out/ep/ep_final_1080x1920.mp4
+          ls -lh out/ep/ep_final_1080x1920.mp4
+          ffprobe -v error -show_entries format=duration,size -show_entries stream=codec_name,width,height,r_frame_rate -of default=noprint_wrappers=1 out/ep/ep_final_1080x1920.mp4
+
+      - name: Upload episode artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xd-episode-${{ github.run_id }}
+          path: out/ep
+          if-no-files-found: warn
+          retention-days: 14
