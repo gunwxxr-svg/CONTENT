@@ -1,17 +1,15 @@
-"""Episode 01 — How a Broken Bone Heals (REAL Blender 5.2.6 + MPFB2 Zack D Films Pipeline).
+"""Episode 01 — How a Broken Bone Heals (REAL Blender 5.2.6 + MPFB2 Zack D Films Pipeline v2).
 
-Builds the full Zack D story arc in ONE continuous 3D world:
-  1. Lit modern orthopedic clinic room (walls, floor, exam table, overhead LED lights, X-ray lightbox)
-  2. Two real MPFB2 humans (Patient seated on exam table + Doctor in white coat/gloves)
-  3. Opening: patient holds injured arm (wincing) -> bone snap X-ray flash + shake -> doctor aligns -> cast wraps
-  4. Camera DIVES INTO the patient's arm -> X-ray window opens -> microscopic fracture healing cutaway
-     (blood pool/clot -> cyan-outlined immune cells clearing debris -> golden collagen -> blue cartilage ->
-      mineral osteoblasts sweeping left-to-right into solid ivory bone)
-  5. Camera PULLS BACK OUT to the clinic room -> cast splits & lifts off -> patient smiles & flexes healed arm!
-
-Usage:
-  blender -b --python-exit-code 1 --python episodes/ep01_broken_bone/blender/build_ep01.py -- \
-    --timing out/ep01/audio/timing.json --mode stills --out out/ep01/stills
+Upgrades over v1 (verified from Blender contact sheet):
+  1. Bone halves apply rotation to mesh BEFORE flaring/keyframing -> stay 100% horizontal along forearm.
+  2. Proven rest-axis quaternion posing (from story-short-3d/acting.py) -> natural seated Patient
+     (knees together, right arm forward) & natural standing Doctor (arms down reaching to cast, NO T-pose!).
+  3. High-smooth shaded blood clot, cyan immune cells, collagen, cartilage, minerals.
+  4. Flat UV-mapped glowing medical X-ray lightbox plane facing camera directly on clinic back wall.
+  5. Crisp Zack D Films contrast lighting (Standard transform, warm key vs cool cyan rim, deep crimson shirt).
+  6. Darker macro cutaway backdrop sphere during Beats 2-4 so blood/immune/collagen/minerals POP cleanly,
+     with clean pull-back reveal into the full lit clinic room for the Week 6 Patient flex & Doctor nod payoff!
+  7. Fixed Blender 5.2 ffmpeg property (`constant_rate_factor` + `media_type = 'VIDEO'`).
 """
 import argparse
 import glob
@@ -22,7 +20,7 @@ import random
 import sys
 import bpy
 import bmesh
-from mathutils import Vector, Euler, Matrix
+from mathutils import Vector, Euler, Quaternion, Matrix
 
 # ---------------------------------------------------------------------------
 # Parse CLI args after `--`
@@ -36,7 +34,7 @@ def parse_args():
     p.add_argument("--fps", type=int, default=24)
     p.add_argument("--res-x", type=int, default=540)
     p.add_argument("--res-y", type=int, default=960)
-    p.add_argument("--samples", type=int, default=24)
+    p.add_argument("--samples", type=int, default=16)
     return p.parse_args(argv)
 
 ARGS = parse_args()
@@ -45,6 +43,7 @@ SEGS = TIMING["segments"]
 DUR = float(TIMING["duration"])
 FPS = ARGS.fps
 TOTAL_FRAMES = max(24, int(round(DUR * FPS)))
+X_AXIS = Vector((1, 0, 0))
 
 def F(sec):
     return max(1, min(TOTAL_FRAMES, int(round(sec * FPS)) + 1))
@@ -54,9 +53,10 @@ def seg_range(idx):
     return float(s["start"]), float(s["end"])
 
 # ---------------------------------------------------------------------------
-# Import MPFB2 cleanly (supports user_default on Linux CI and blender_org)
+# Import MPFB2 cleanly (user_default on Linux CI, blender_org on macOS)
 # ---------------------------------------------------------------------------
 MPFB_MOD = None
+MPFB_NAME = None
 for mod_name in ("bl_ext.user_default.mpfb", "bl_ext.blender_org.mpfb", "mpfb"):
     try:
         MPFB_MOD = __import__(mod_name, fromlist=["services"])
@@ -67,22 +67,19 @@ for mod_name in ("bl_ext.user_default.mpfb", "bl_ext.blender_org.mpfb", "mpfb"):
         pass
 
 if MPFB_MOD is None:
-    print("[MPFB] WARNING: MPFB module not found! Checking enabled addons...", flush=True)
-    print([k for k in bpy.context.preferences.addons.keys()], flush=True)
+    raise RuntimeError("MPFB2 extension not found in headless Blender!")
 
 def mpfb_data_dir():
     ver = f"{bpy.app.version[0]}.{bpy.app.version[1]}"
-    candidates = [
+    for c in (
         os.path.expanduser(f"~/.config/blender/{ver}/extensions/user_default/mpfb/data"),
         os.path.expanduser(f"~/.config/blender/{ver}/extensions/blender_org/mpfb/data"),
-    ]
-    for c in candidates:
+    ):
         if os.path.isdir(c):
             return c
-    return candidates[0]
+    return os.path.expanduser(f"~/.config/blender/{ver}/extensions/user_default/mpfb/data")
 
 def find_mh_asset(subdir, keywords):
-    """Auto-discover a real .mhclo/.mhmat inside MPFB data matching any keyword."""
     base = os.path.join(mpfb_data_dir(), subdir)
     if not os.path.isdir(base):
         return None
@@ -95,7 +92,7 @@ def find_mh_asset(subdir, keywords):
     return os.path.relpath(all_files[0], base).replace("\\", "/") if all_files else None
 
 # ---------------------------------------------------------------------------
-# Clear scene & configure Blender 5.2 render engine (EEVEE software GL fast!)
+# Clear scene & configure Blender 5.2 EEVEE (fast + crisp Zack D colors)
 # ---------------------------------------------------------------------------
 for obj in list(bpy.data.objects):
     bpy.data.objects.remove(obj, do_unlink=True)
@@ -113,7 +110,6 @@ scn.render.resolution_y = ARGS.res_y
 scn.render.resolution_percentage = 100
 scn.render.image_settings.file_format = "PNG"
 
-# Prefer EEVEE Next/5.2 on CPU (fast + clean glow + soft shadows); fallback to Cycles CPU if unavailable
 eevee_ok = False
 for eng in ("BLENDER_EEVEE", "BLENDER_EEVEE_NEXT"):
     try:
@@ -128,7 +124,6 @@ if not eevee_ok:
     scn.cycles.device = "CPU"
     scn.cycles.samples = ARGS.samples
     scn.cycles.use_denoising = False
-    print("[RENDER] Engine = CYCLES (CPU)", flush=True)
 
 if hasattr(scn, "eevee"):
     if hasattr(scn.eevee, "taa_render_samples"):
@@ -136,24 +131,21 @@ if hasattr(scn, "eevee"):
     if hasattr(scn.eevee, "use_shadows"):
         scn.eevee.use_shadows = True
 
-# Color management (AgX / Filmic gives Zack D crisp dynamic range)
-try:
-    scn.view_settings.view_transform = "AgX"
-except Exception:
-    scn.view_settings.view_transform = "Filmic"
-scn.view_settings.exposure = 0.0
+# Standard transform keeps Zack D reds, blues & skin tones punchy and saturated
+scn.view_settings.view_transform = "Standard"
+scn.view_settings.exposure = -0.15
 
-# Soft blue-white ambient clinic world
+# Subtle cool clinic world ambient (so directional key & rim lights sculpt crisp shadows!)
 world = bpy.data.worlds.new("ClinicWorld")
 scn.world = world
 world.use_nodes = True
 bg = world.node_tree.nodes.get("Background")
 if bg:
-    bg.inputs[0].default_value = (0.14, 0.22, 0.34, 1.0)
-    bg.inputs[1].default_value = 0.7
+    bg.inputs[0].default_value = (0.08, 0.13, 0.22, 1.0)
+    bg.inputs[1].default_value = 0.28
 
 # ---------------------------------------------------------------------------
-# Material & Keyframe helpers (Blender 5.2 slotted-action safe!)
+# Material & Keyframe helpers
 # ---------------------------------------------------------------------------
 def make_mat(name, color, rough=0.5, metallic=0.0, emission=None, em_strength=0.0, alpha=1.0, coat=0.0):
     m = bpy.data.materials.new(name)
@@ -174,7 +166,7 @@ def make_mat(name, color, rough=0.5, metallic=0.0, emission=None, em_strength=0.
             m.surface_render_method = "BLENDED"
     return m
 
-def make_xray_mat(name, color=(0.25, 0.78, 1.0), base_alpha=0.18, rim_alpha=0.72):
+def make_xray_mat(name, color=(0.22, 0.78, 1.0), base_alpha=0.10, rim_alpha=0.58):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     nt = m.node_tree
@@ -185,9 +177,9 @@ def make_xray_mat(name, color=(0.25, 0.78, 1.0), base_alpha=0.18, rim_alpha=0.72
     tr = n("ShaderNodeBsdfTransparent")
     em = n("ShaderNodeEmission")
     em.inputs["Color"].default_value = (*color, 1.0)
-    em.inputs["Strength"].default_value = 2.0
+    em.inputs["Strength"].default_value = 1.65
     lw = n("ShaderNodeLayerWeight")
-    lw.inputs["Blend"].default_value = 0.42
+    lw.inputs["Blend"].default_value = 0.45
     mr = n("ShaderNodeMapRange")
     mr.inputs["To Min"].default_value = base_alpha
     mr.inputs["To Max"].default_value = rim_alpha
@@ -216,10 +208,6 @@ def key_alpha(mat, frame, val):
         bsdf.inputs["Alpha"].default_value = val
         bsdf.inputs["Alpha"].keyframe_insert("default_value", frame=frame)
 
-def kf(obj, attr, val, frame):
-    setattr(obj, attr, val)
-    obj.keyframe_insert(attr, frame=frame)
-
 def key_vis(obj, frame, visible):
     obj.hide_render = not visible
     obj.hide_viewport = not visible
@@ -245,27 +233,24 @@ def add_area(name, loc, target, energy, size, color=(1, 1, 1)):
     lo.rotation_euler = (Vector(target) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
     return lo
 
-# ---------------------------------------------------------------------------
-# Procedural Bone & X-ray Texture Helpers
-# ---------------------------------------------------------------------------
 def make_bone_mat():
     m = bpy.data.materials.new("CorticalBone")
     m.use_nodes = True
     nt = m.node_tree
     bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
-    bsdf.inputs["Roughness"].default_value = 0.44
+    bsdf.inputs["Roughness"].default_value = 0.42
     if "Subsurface Weight" in bsdf.inputs:
-        bsdf.inputs["Subsurface Weight"].default_value = 0.25
-        bsdf.inputs["Subsurface Scale"].default_value = 0.015
+        bsdf.inputs["Subsurface Weight"].default_value = 0.22
+        bsdf.inputs["Subsurface Scale"].default_value = 0.012
     tc = nt.nodes.new("ShaderNodeTexCoord")
     noise = nt.nodes.new("ShaderNodeTexNoise")
-    noise.inputs["Scale"].default_value = 18.0
+    noise.inputs["Scale"].default_value = 22.0
     noise.inputs["Detail"].default_value = 6.0
     ramp = nt.nodes.new("ShaderNodeValToRGB")
-    ramp.color_ramp.elements[0].color = (0.76, 0.68, 0.54, 1.0)
-    ramp.color_ramp.elements[1].color = (0.94, 0.89, 0.78, 1.0)
+    ramp.color_ramp.elements[0].color = (0.72, 0.62, 0.46, 1.0)
+    ramp.color_ramp.elements[1].color = (0.93, 0.87, 0.74, 1.0)
     bump = nt.nodes.new("ShaderNodeBump")
-    bump.inputs["Strength"].default_value = 0.14
+    bump.inputs["Strength"].default_value = 0.16
     nt.links.new(tc.outputs["Object"], noise.inputs["Vector"])
     nt.links.new(noise.outputs["Fac"], ramp.inputs["Fac"])
     nt.links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
@@ -274,38 +259,38 @@ def make_bone_mat():
     return m
 
 def make_xray_poster_mat():
-    """Creates a crisp glowing medical X-ray lightbox wall image procedurally via numpy."""
     import numpy as np
     w, h = 512, 512
-    img_arr = np.zeros((h, w, 4), dtype=np.float32)
+    arr = np.zeros((h, w, 4), dtype=np.float32)
     yy, xx = np.mgrid[0:h, 0:w]
     nx = (xx - w / 2) / (w / 2)
     ny = (yy - h / 2) / (h / 2)
-    # Dark cyan X-ray plate background + vignette
-    vign = np.clip(1.0 - 0.55 * (nx * nx + ny * ny), 0.15, 1.0)
-    img_arr[:, :, 0] = 0.03 * vign
-    img_arr[:, :, 1] = 0.16 * vign
-    img_arr[:, :, 2] = 0.25 * vign
-    img_arr[:, :, 3] = 1.0
-    # Draw forearm silhouette + glowing fractured bone silhouette
-    arm_mask = (np.abs(nx) < 0.24) & (np.abs(ny) < 0.82)
-    img_arr[arm_mask, 1] += 0.12
-    img_arr[arm_mask, 2] += 0.16
-    top_bone = (np.abs(nx - 0.025) < 0.06) & (ny > 0.06) & (ny < 0.72)
-    bot_bone = (np.abs(nx + 0.02) < 0.06) & (ny < -0.04) & (ny > -0.72)
-    ulna = (np.abs(nx + 0.11) < 0.032) & (np.abs(ny) < 0.68)
-    for msk, bright in ((top_bone, 0.85), (bot_bone, 0.85), (ulna, 0.62)):
-        img_arr[msk, 0] = bright * 0.72
-        img_arr[msk, 1] = bright * 0.94
-        img_arr[msk, 2] = bright
-    # Red glowing fracture highlight ring
-    ring = np.abs(np.sqrt(nx * nx + (ny - 0.01) ** 2) - 0.16) < 0.016
-    img_arr[ring, 0] = 1.0
-    img_arr[ring, 1] = 0.25
-    img_arr[ring, 2] = 0.22
+    vign = np.clip(1.0 - 0.50 * (nx * nx + ny * ny), 0.18, 1.0)
+    arr[:, :, 0] = 0.02 * vign
+    arr[:, :, 1] = 0.12 * vign
+    arr[:, :, 2] = 0.22 * vign
+    arr[:, :, 3] = 1.0
+    # Forearm silhouette + radius fracture + ulna + glowing red fracture ring
+    arm = (np.abs(nx) < 0.22) & (np.abs(ny) < 0.80)
+    arr[arm, 1] += 0.10
+    arr[arm, 2] += 0.14
+    top_b = (np.abs(nx - 0.03) < 0.055) & (ny > 0.05) & (ny < 0.72)
+    bot_b = (np.abs(nx + 0.025) < 0.055) & (ny < -0.04) & (ny > -0.72)
+    ulna_b = (np.abs(nx + 0.115) < 0.030) & (np.abs(ny) < 0.68)
+    for msk, br in ((top_b, 0.88), (bot_b, 0.88), (ulna_b, 0.62)):
+        arr[msk, 0] = br * 0.72
+        arr[msk, 1] = br * 0.94
+        arr[msk, 2] = br
+    ring = np.abs(np.sqrt(nx * nx + (ny - 0.005) ** 2) - 0.16) < 0.018
+    arr[ring, 0] = 1.0
+    arr[ring, 1] = 0.20
+    arr[ring, 2] = 0.18
+    # White border frame
+    bdr = (np.abs(nx) > 0.94) | (np.abs(ny) > 0.94)
+    arr[bdr, :3] = 0.85
 
     img = bpy.data.images.new("XRayPoster", width=w, height=h)
-    img.pixels.foreach_set(img_arr.ravel())
+    img.pixels.foreach_set(arr.ravel())
     img.pack()
 
     m = bpy.data.materials.new("XRayLightbox")
@@ -315,52 +300,56 @@ def make_xray_poster_mat():
     tex = nt.nodes.new("ShaderNodeTexImage")
     tex.image = img
     em = nt.nodes.new("ShaderNodeEmission")
-    em.inputs["Strength"].default_value = 2.8
+    em.inputs["Strength"].default_value = 2.2
     out = nt.nodes.new("ShaderNodeOutputMaterial")
     nt.links.new(tex.outputs["Color"], em.inputs["Color"])
     nt.links.new(em.outputs["Emission"], out.inputs["Surface"])
     return m
 
 # ---------------------------------------------------------------------------
-# 1. Build Modern Orthopedic Clinic Room
+# 1. Build Modern Orthopedic Clinic Room (Crisp Contrast)
 # ---------------------------------------------------------------------------
-floor_mat = make_mat("ClinicFloor", (0.68, 0.72, 0.76), rough=0.32, coat=0.35)
-wall_mat = make_mat("ClinicWall", (0.76, 0.84, 0.90), rough=0.78)
-trim_mat = make_mat("ClinicTrim", (0.18, 0.36, 0.52), rough=0.45)
-metal_mat = make_mat("Steel", (0.72, 0.75, 0.78), rough=0.25, metallic=0.92)
-bed_mat = make_mat("ExamBedPad", (0.12, 0.38, 0.62), rough=0.48)
-paper_mat = make_mat("ExamPaper", (0.94, 0.96, 0.97), rough=0.85)
-cabinet_mat = make_mat("Cabinet", (0.86, 0.89, 0.92), rough=0.4)
+floor_mat = make_mat("ClinicFloor", (0.42, 0.46, 0.52), rough=0.35, coat=0.30)
+wall_mat = make_mat("ClinicWall", (0.52, 0.62, 0.72), rough=0.80)
+trim_mat = make_mat("ClinicTrim", (0.10, 0.24, 0.38), rough=0.42)
+metal_mat = make_mat("Steel", (0.64, 0.68, 0.72), rough=0.25, metallic=0.90)
+bed_mat = make_mat("ExamBedPad", (0.07, 0.24, 0.44), rough=0.46)
+paper_mat = make_mat("ExamPaper", (0.90, 0.93, 0.96), rough=0.86)
+cabinet_mat = make_mat("Cabinet", (0.72, 0.76, 0.80), rough=0.42)
 
 add_box("Floor", (0, 0, -0.05), (9.0, 9.0, 0.1), floor_mat)
-add_box("Ceiling", (0, 0, 3.25), (9.0, 9.0, 0.1), make_mat("Ceil", (0.92, 0.94, 0.96), rough=0.85))
+add_box("Ceiling", (0, 0, 3.25), (9.0, 9.0, 0.1), make_mat("Ceil", (0.80, 0.84, 0.88), rough=0.86))
 add_box("BackWall", (0, 2.35, 1.6), (9.0, 0.15, 3.3), wall_mat)
-add_box("BackStripe", (0, 2.26, 0.95), (9.0, 0.04, 0.12), trim_mat)
+add_box("BackStripe", (0, 2.26, 0.95), (9.0, 0.04, 0.14), trim_mat)
 add_box("LeftWall", (-3.8, 0, 1.6), (0.15, 9.0, 3.3), wall_mat)
 add_box("RightWall", (3.8, 0, 1.6), (0.15, 9.0, 3.3), wall_mat)
 
-# Exam table (patient sits facing -Y toward camera)
-add_box("ExamTableBase", (0.0, 0.35, 0.25), (1.35, 0.62, 0.50), metal_mat)
-add_box("ExamTablePad", (0.0, 0.35, 0.58), (1.75, 0.78, 0.16), bed_mat)
-add_box("ExamTablePaper", (0.0, 0.35, 0.665), (1.65, 0.68, 0.015), paper_mat)
+add_box("ExamTableBase", (-0.15, 0.42, 0.26), (1.15, 0.56, 0.52), metal_mat)
+add_box("ExamTablePad", (-0.15, 0.42, 0.60), (1.45, 0.72, 0.16), bed_mat)
+add_box("ExamTablePaper", (-0.15, 0.42, 0.685), (1.35, 0.62, 0.015), paper_mat)
 
-# Clinic cabinet + glowing X-ray lightbox mounted on back wall behind patient & doctor
-add_box("CabinetBody", (-1.55, 1.98, 0.45), (1.2, 0.55, 0.90), cabinet_mat)
-add_box("CabinetTop", (-1.55, 1.96, 0.92), (1.28, 0.62, 0.05), trim_mat)
-add_box("XRayFrame", (0.95, 2.23, 1.72), (1.05, 0.06, 1.05), metal_mat)
-add_box("XRayScreen", (0.95, 2.19, 1.72), (0.92, 0.02, 0.92), make_xray_poster_mat())
+# Glowing medical X-ray poster on FLAT plane facing -Y (crisp UVs!)
+add_box("XRayFrame", (0.25, 2.23, 1.72), (0.96, 0.06, 0.96), metal_mat)
+bpy.ops.mesh.primitive_plane_add(size=0.86, location=(0.25, 2.19, 1.72), rotation=(math.pi / 2, 0, 0))
+xray_plane = bpy.context.active_object
+xray_plane.name = "XRayPosterPlane"
+xray_plane.data.materials.append(make_xray_poster_mat())
+
+# Cabinet on left
+add_box("CabinetBody", (-1.65, 1.98, 0.45), (1.1, 0.52, 0.90), cabinet_mat)
+add_box("CabinetTop", (-1.65, 1.96, 0.92), (1.16, 0.58, 0.05), trim_mat)
 
 # Ceiling LED panel
-led_mat = make_mat("CeilingLED", (1, 1, 1), emission=(0.94, 0.97, 1.0), em_strength=4.0)
-add_box("LED_Main", (0.0, 0.0, 3.16), (2.2, 0.75, 0.04), led_mat)
+add_box("LED_Main", (0.0, 0.0, 3.16), (2.2, 0.75, 0.04),
+        make_mat("CeilingLED", (1, 1, 1), emission=(0.94, 0.97, 1.0), em_strength=3.0))
 
-# Crisp Zack D 3-point clinic lighting
-add_area("KeyLight", (-2.2, -2.4, 2.7), (0.0, 0.2, 1.15), 240.0, 1.8, (1.0, 0.95, 0.88))
-add_area("RimLight", (2.4, 1.3, 2.2), (0.0, 0.2, 1.15), 170.0, 1.4, (0.62, 0.84, 1.0))
-add_area("FillLight", (1.8, -2.6, 1.5), (0.0, 0.2, 1.1), 75.0, 2.2, (0.86, 0.92, 1.0))
+# Crisp Zack D 3-point clinic lighting (warm key + cool cyan rim!)
+add_area("KeyLight", (-2.0, -2.5, 2.65), (0.08, 0.25, 1.15), 210.0, 1.6, (1.0, 0.92, 0.80))
+add_area("RimLight", (2.3, 1.35, 2.15), (0.08, 0.25, 1.15), 185.0, 1.2, (0.50, 0.82, 1.0))
+add_area("FillLight", (1.8, -2.6, 1.45), (0.08, 0.25, 1.10), 42.0, 2.2, (0.78, 0.88, 1.0))
 
 # ---------------------------------------------------------------------------
-# 2. Build REAL MPFB2 Humans (Patient & Doctor)
+# 2. Build REAL MPFB2 Humans + Proven Rest-Axis Posing (NO T-POSE!)
 # ---------------------------------------------------------------------------
 def tint_clothes(obj, col):
     for slot in obj.material_slots:
@@ -375,7 +364,7 @@ def tint_clothes(obj, col):
             mix = m.node_tree.nodes.new("ShaderNodeMix")
             mix.data_type = "RGBA"
             mix.blend_type = "MULTIPLY"
-            mix.inputs["Factor"].default_value = 0.85
+            mix.inputs["Factor"].default_value = 0.92
             mix.inputs["B"].default_value = (*col, 1.0)
             m.node_tree.links.new(src, mix.inputs["A"])
             m.node_tree.links.new(mix.outputs["Result"], bsdf.inputs["Base Color"])
@@ -391,7 +380,6 @@ def build_mpfb_human(name, gender, age, weight, skin_kws, hair_kws, shirt_col, p
     info["name"] = name
     info["rig"] = "game_engine"
 
-    # Discover verified assets inside cached packs
     skin = find_mh_asset("skins", skin_kws)
     hair = find_mh_asset("hair", hair_kws)
     eyes = find_mh_asset("eyes", ["low-poly", "high-poly"])
@@ -409,10 +397,7 @@ def build_mpfb_human(name, gender, age, weight, skin_kws, hair_kws, shirt_col, p
     if hair: info["hair"] = hair
     if skin: info["skin_mhmat"] = skin
     info["skin_material_type"] = "ENHANCED_SSS"
-    clothes = [c for c in (shirt, pants, shoes) if c]
-    # Deduplicate preserving order
-    info["clothes"] = list(dict.fromkeys(clothes))
-    print(f"[MPFB] Building {name}: skin={skin} hair={hair} clothes={info['clothes']}", flush=True)
+    info["clothes"] = list(dict.fromkeys([c for c in (shirt, pants, shoes) if c]))
 
     settings = HumanService.get_default_deserialization_settings()
     settings["subdiv_levels"] = 0
@@ -431,39 +416,72 @@ def build_mpfb_human(name, gender, age, weight, skin_kws, hair_kws, shirt_col, p
             tint_clothes(ch, pants_col)
     return rig, body
 
-def pose_bone(rig, bone_name, euler_deg, frame):
-    pb = rig.pose.bones.get(bone_name)
+# Exact rest-axis quaternion posing formulas from story-short-3d/acting.py!
+def set_bone_world(rig, frame, name, x=0.0, y=0.0, z=0.0):
+    pb = rig.pose.bones.get(name)
     if not pb:
         return
-    pb.rotation_mode = "XYZ"
-    pb.rotation_euler = tuple(math.radians(a) for a in euler_deg)
-    pb.keyframe_insert("rotation_euler", frame=frame)
+    R = rig.data.bones[name].matrix_local.to_quaternion()
+    pb.rotation_mode = "QUATERNION"
+    pb.rotation_quaternion = R.inverted() @ Euler((x, y, z)).to_quaternion() @ R
+    pb.keyframe_insert("rotation_quaternion", frame=frame)
+
+def set_arm(rig, frame, side, fwd=0.0, spread=0.0, wrap=0.0, elbow=0.0):
+    """Exact acting.py arm() math (side: 'L' or 'R') — arms drop naturally along torso (-Z)."""
+    B, PB = rig.data.bones, rig.pose.bones
+    s, sx = ("_r", -1) if side == "L" else ("_l", 1)
+    sp = 0.14 + spread
+    def rest(b):
+        return (B[b].tail_local - B[b].head_local).normalized()
+    Du = Quaternion(X_AXIS, fwd) @ rest("upperarm" + s).rotation_difference(Vector((sx * sp, 0, -1)).normalized())
+    Dl = Quaternion(X_AXIS, fwd + elbow) @ rest("lowerarm" + s).rotation_difference(Vector((sx * (sp + wrap), 0, -1)).normalized())
+    for b, D, Dp in (("upperarm" + s, Du, Quaternion()), ("lowerarm" + s, Dl, Du)):
+        if b not in PB:
+            continue
+        R = B[b].matrix_local.to_quaternion()
+        PB[b].rotation_mode = "QUATERNION"
+        PB[b].rotation_quaternion = R.inverted() @ Dp.inverted() @ D @ R
+        PB[b].keyframe_insert("rotation_quaternion", frame=frame)
+
+def set_leg_seated(rig, frame):
+    """Seat patient cleanly: thighs forward (-1.35 rad), knees bent straight down (+1.35 rad)."""
+    B, PB = rig.data.bones, rig.pose.bones
+    def rest(b):
+        return (B[b].tail_local - B[b].head_local).normalized()
+    for s, sx in (("_l", 1), ("_r", -1)):
+        Du = Quaternion(X_AXIS, -1.35) @ rest("thigh" + s).rotation_difference(Vector((sx * 0.08, 0, -1)).normalized())
+        Dl = rest("calf" + s).rotation_difference(Vector((sx * 0.04, 0, -1)).normalized())
+        for b, D, Dp in (("thigh" + s, Du, Quaternion()), ("calf" + s, Dl, Du)):
+            if b not in PB:
+                continue
+            R = B[b].matrix_local.to_quaternion()
+            PB[b].rotation_mode = "QUATERNION"
+            PB[b].rotation_quaternion = R.inverted() @ Dp.inverted() @ D @ R
+            PB[b].keyframe_insert("rotation_quaternion", frame=frame)
 
 patient_rig, patient_body = build_mpfb_human(
-    "Patient", gender=1.0, age=0.35, weight=0.48,
+    "Patient", gender=1.0, age=0.32, weight=0.46,
     skin_kws=["young_caucasian_male", "caucasian_male", "male"],
     hair_kws=["short02", "short01", "short"],
-    shirt_col=(0.88, 0.24, 0.20),   # Zack D signature red tee cameo!
-    pants_col=(0.14, 0.22, 0.36),
-    hair_col=(0.14, 0.08, 0.04),
+    shirt_col=(0.56, 0.04, 0.04),   # Rich Zack D crimson tee!
+    pants_col=(0.06, 0.10, 0.22),   # Deep denim navy
+    hair_col=(0.10, 0.05, 0.03),
 )
-# Patient seated cleanly on exam table facing camera (-Y)
-patient_rig.location = (-0.18, 0.22, 0.08)
-patient_rig.rotation_euler = (0, 0, math.radians(-10))
+# Seated right on exam table (facing -Y toward camera)
+patient_rig.location = (-0.22, 0.34, 0.12)
+patient_rig.rotation_euler = (0, 0, math.radians(-8))
 
 doctor_rig, doctor_body = build_mpfb_human(
-    "Doctor", gender=1.0, age=0.68, weight=0.52,
+    "Doctor", gender=1.0, age=0.66, weight=0.52,
     skin_kws=["middleage_caucasian_male", "old_caucasian_male", "male"],
     hair_kws=["short03", "short04", "short"],
-    shirt_col=(0.94, 0.96, 0.99),   # crisp white doctor coat
-    pants_col=(0.10, 0.14, 0.20),
-    hair_col=(0.45, 0.45, 0.46),
+    shirt_col=(0.88, 0.91, 0.95),   # Crisp doctor coat white
+    pants_col=(0.05, 0.07, 0.12),
+    hair_col=(0.24, 0.23, 0.24),    # Distinguished dark salt-and-pepper
 )
-# Doctor standing to patient's left (camera right), angled toward patient's forearm
-doctor_rig.location = (0.72, -0.05, 0.0)
-doctor_rig.rotation_euler = (0, 0, math.radians(52))
+doctor_rig.location = (0.58, 0.06, 0.0)
+doctor_rig.rotation_euler = (0, 0, math.radians(48))
 
-# Blue surgical glove overlay tint on doctor hands (clean visual cue)
 f0_s, f0_e = seg_range(0)
 f1_s, f1_e = seg_range(1)
 f2_s, f2_e = seg_range(2)
@@ -471,115 +489,124 @@ f3_s, f3_e = seg_range(3)
 f4_s, f4_e = seg_range(4)
 f5_s, f5_e = seg_range(5)
 
-# Key Patient seated posture + holding right forearm forward + happy flexed payoff at Week 6!
-for fr in (1, F(f1_e), F(f5_s)):
-    pose_bone(patient_rig, "thigh_l", (-72, 0, 0), fr)
-    pose_bone(patient_rig, "thigh_r", (-72, 0, 0), fr)
-    pose_bone(patient_rig, "calf_l", (76, 0, 0), fr)
-    pose_bone(patient_rig, "calf_r", (76, 0, 0), fr)
+# Key Patient seated legs cleanly across entire timeline
+for fr in (1, F(f1_e), F(f5_s), TOTAL_FRAMES):
+    set_leg_seated(patient_rig, fr)
 
-# Right arm held out toward center/camera (injured -> casted -> healed flex!)
-pose_bone(patient_rig, "upperarm_r", (-45, 18, -18), 1)
-pose_bone(patient_rig, "lowerarm_r", (-58, 0, -25), 1)
-pose_bone(patient_rig, "head", (-6, 0, -8), 1)           # wincing down at injured arm
-pose_bone(patient_rig, "upperarm_l", (-22, -10, 12), 1)
-pose_bone(patient_rig, "lowerarm_l", (-45, 0, 15), 1)
+# Patient arms: right arm (viewer's left) gently relaxed; left arm (closer to doctor) extended toward center
+set_arm(patient_rig, 1, "L", fwd=0.15, spread=0.04, wrap=0.0, elbow=-0.45)
+set_arm(patient_rig, 1, "R", fwd=-0.45, spread=0.02, wrap=0.08, elbow=-0.85)
+set_bone_world(patient_rig, 1, "neck_01", x=0.22, z=0.16)  # looking down at injured arm
 
-# Hold arm steady inside cast during healing
-pose_bone(patient_rig, "upperarm_r", (-48, 16, -15), F(f0_e))
-pose_bone(patient_rig, "lowerarm_r", (-62, 0, -20), F(f0_e))
-pose_bone(patient_rig, "head", (0, 0, -5), F(f1_s + 0.6))
+set_arm(patient_rig, F(f0_e), "R", fwd=-0.52, spread=0.02, wrap=0.05, elbow=-0.92)
+set_bone_world(patient_rig, F(f0_e), "neck_01", x=0.18, z=0.14)
 
-# Week 6 Payoff: Patient raises & flexes healed forearm happily, looking toward camera!
-f_flex_a = F(f5_s + (f5_e - f5_s) * 0.48)
-f_flex_b = F(f5_s + (f5_e - f5_s) * 0.78)
-pose_bone(patient_rig, "upperarm_r", (-55, 22, -12), f_flex_a)
-pose_bone(patient_rig, "lowerarm_r", (-42, 0, -10), f_flex_a)
-pose_bone(patient_rig, "upperarm_r", (-72, 18, -18), f_flex_b)
-pose_bone(patient_rig, "lowerarm_r", (-98, 0, -12), f_flex_b)
-pose_bone(patient_rig, "head", (6, 0, 4), f_flex_b)
+# Week 6 Payoff: Patient raises & flexes healed arm happily toward camera!
+f_flex_a = F(f5_s + (f5_e - f5_s) * 0.45)
+f_flex_b = F(f5_s + (f5_e - f5_s) * 0.80)
+set_arm(patient_rig, f_flex_a, "R", fwd=-0.85, spread=0.06, wrap=0.0, elbow=-0.65)
+set_arm(patient_rig, f_flex_b, "R", fwd=-1.15, spread=0.10, wrap=-0.04, elbow=-1.35)
+set_bone_world(patient_rig, f_flex_b, "neck_01", x=-0.06, z=0.0)  # confident look at camera!
 
-# Doctor reaches in to align arm & wrap cast (Beat 0), steps back & nods happily at Week 6!
-pose_bone(doctor_rig, "upperarm_l", (-35, 10, 10), 1)
-pose_bone(doctor_rig, "lowerarm_l", (-45, 0, 0), 1)
-pose_bone(doctor_rig, "upperarm_r", (-35, -10, -10), 1)
-pose_bone(doctor_rig, "lowerarm_r", (-45, 0, 0), 1)
-pose_bone(doctor_rig, "upperarm_l", (-62, 12, 18), F(f0_s + 1.5))
-pose_bone(doctor_rig, "lowerarm_l", (-38, 0, 8), F(f0_s + 1.5))
-pose_bone(doctor_rig, "upperarm_r", (-62, -12, -18), F(f0_s + 1.5))
-pose_bone(doctor_rig, "lowerarm_r", (-38, 0, -8), F(f0_s + 1.5))
-pose_bone(doctor_rig, "spine_02", (14, 0, 0), F(f0_s + 1.5))
-# Doctor stands upright & pleased during Week 6 payoff
-pose_bone(doctor_rig, "spine_02", (0, 0, 0), F(f5_s + 0.5))
-pose_bone(doctor_rig, "upperarm_l", (-12, 0, 14), F(f5_s + 1.0))
-pose_bone(doctor_rig, "lowerarm_l", (-18, 0, 0), F(f5_s + 1.0))
-pose_bone(doctor_rig, "upperarm_r", (-28, 0, -16), f_flex_b)
-pose_bone(doctor_rig, "lowerarm_r", (-65, 0, 0), f_flex_b)
-pose_bone(doctor_rig, "head", (-6, 0, 10), f_flex_a)
-pose_bone(doctor_rig, "head", (4, 0, 10), f_flex_b)
+# Doctor natural standing pose (arms down cleanly, leaning slightly in during cast wrap -> approving nod at end!)
+set_arm(doctor_rig, 1, "L", fwd=-0.48, spread=0.02, wrap=-0.08, elbow=-0.55)
+set_arm(doctor_rig, 1, "R", fwd=-0.42, spread=0.02, wrap=0.06, elbow=-0.62)
+set_bone_world(doctor_rig, 1, "spine_02", x=0.16)
+set_bone_world(doctor_rig, 1, "neck_01", x=0.16, z=-0.10)
+
+set_arm(doctor_rig, F(f0_s + 2.0), "L", fwd=-0.68, spread=0.0, wrap=-0.12, elbow=-0.58)
+set_arm(doctor_rig, F(f0_s + 2.0), "R", fwd=-0.64, spread=0.0, wrap=0.10, elbow=-0.58)
+set_bone_world(doctor_rig, F(f0_s + 2.0), "spine_02", x=0.20)
+
+# Doctor stands upright, relaxed arms & friendly nod at Week 6!
+set_arm(doctor_rig, F(f5_s + 0.8), "L", fwd=0.05, spread=0.04, wrap=0.0, elbow=-0.22)
+set_arm(doctor_rig, F(f5_s + 0.8), "R", fwd=0.05, spread=0.04, wrap=0.0, elbow=-0.22)
+set_bone_world(doctor_rig, F(f5_s + 0.8), "spine_02", x=0.0)
+set_bone_world(doctor_rig, f_flex_a, "neck_01", x=0.10, z=-0.08)
+set_bone_world(doctor_rig, f_flex_b, "neck_01", x=-0.05, z=-0.06)
 
 # ---------------------------------------------------------------------------
-# 3. Hero Forearm Cutaway + Plaster Cast + Bone Healing Assembly
-#    Anchored right in front of patient's right forearm area!
+# 3. Hero Forearm Bone Cutaway (HORIZONTAL BAKED MESHES!) + Darker Macro Stage
 # ---------------------------------------------------------------------------
-HERO_POS = Vector((0.06, -0.18, 1.02))
+HERO_POS = Vector((0.06, -0.14, 1.04))
 hero_root = bpy.data.objects.new("HeroBoneRoot", None)
 scn.collection.objects.link(hero_root)
 hero_root.location = HERO_POS
-hero_root.rotation_euler = (0.0, 0.0, math.radians(-8))
+hero_root.rotation_euler = (0.0, 0.0, math.radians(-6))
 
 def link_hero(obj):
     obj.parent = hero_root
     return obj
 
 bone_mat = make_bone_mat()
-marrow_mat = make_mat("BoneMarrow", (0.55, 0.06, 0.08), rough=0.55, emission=(0.45, 0.04, 0.05), em_strength=0.45)
-snap_glow_mat = make_mat("SnapGlow", (1.0, 0.14, 0.10), emission=(1.0, 0.18, 0.12), em_strength=6.5, alpha=0.0)
-cast_mat = make_mat("PlasterCast", (0.93, 0.95, 0.97), rough=0.92, alpha=1.0)
-xray_sleeve_mat = make_xray_mat("XRayArmSleeve", (0.28, 0.80, 1.0), base_alpha=0.14, rim_alpha=0.68)
-blood_mat = make_mat("BloodClot", (0.52, 0.02, 0.04), rough=0.14, coat=0.9, emission=(0.35, 0.01, 0.02), em_strength=0.5)
-debris_mat = make_mat("NecroticDebris", (0.22, 0.14, 0.12), rough=0.88)
-immune_mat = make_mat("ImmuneCell", (0.72, 0.97, 1.0), rough=0.2, emission=(0.15, 0.85, 1.0), em_strength=5.5)
-collagen_mat = make_mat("CollagenFiber", (1.0, 0.78, 0.34), rough=0.45, emission=(0.95, 0.62, 0.15), em_strength=1.2)
-cartilage_mat = make_mat("CartilageBridge", (0.48, 0.84, 1.0), rough=0.35, emission=(0.32, 0.74, 1.0), em_strength=0.9, alpha=0.0)
-mineral_mat = make_mat("OsteoblastMineral", (1.0, 0.84, 0.35), rough=0.25, metallic=0.35, emission=(1.0, 0.72, 0.18), em_strength=3.8)
-heal_aura_mat = make_mat("HealedAura", (0.22, 1.0, 0.56), emission=(0.22, 1.0, 0.56), em_strength=3.2, alpha=0.0)
+marrow_mat = make_mat("BoneMarrow", (0.50, 0.04, 0.06), rough=0.52, emission=(0.45, 0.04, 0.05), em_strength=0.45)
+snap_glow_mat = make_mat("SnapGlow", (1.0, 0.14, 0.10), emission=(1.0, 0.16, 0.10), em_strength=7.5, alpha=0.0)
+cast_mat = make_mat("PlasterCast", (0.90, 0.93, 0.96), rough=0.90, alpha=1.0)
+xray_sleeve_mat = make_xray_mat("XRayArmSleeve", (0.20, 0.78, 1.0), base_alpha=0.08, rim_alpha=0.55)
+blood_mat = make_mat("BloodClot", (0.48, 0.015, 0.03), rough=0.09, coat=1.0, emission=(0.28, 0.01, 0.02), em_strength=0.35)
+debris_mat = make_mat("NecroticDebris", (0.20, 0.13, 0.11), rough=0.85)
+immune_mat = make_mat("ImmuneCell", (0.72, 0.98, 1.0), rough=0.18, emission=(0.12, 0.85, 1.0), em_strength=5.0)
+collagen_mat = make_mat("CollagenFiber", (1.0, 0.76, 0.28), rough=0.42, emission=(0.95, 0.58, 0.12), em_strength=1.4)
+cartilage_mat = make_mat("CartilageBridge", (0.40, 0.82, 1.0), rough=0.30, emission=(0.26, 0.72, 1.0), em_strength=0.85, alpha=0.0)
+mineral_mat = make_mat("OsteoblastMineral", (1.0, 0.82, 0.30), rough=0.22, metallic=0.35, emission=(1.0, 0.70, 0.15), em_strength=3.6)
+heal_aura_mat = make_mat("HealedAura", (0.18, 1.0, 0.52), emission=(0.18, 1.0, 0.52), em_strength=3.5, alpha=0.0)
+
+# Dark clinical blue macro backdrop dome (ONLY visible during Beats 2-4 inside bone cutaway!)
+bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=16, radius=1.25, location=HERO_POS)
+macro_dome = bpy.context.active_object
+macro_dome.name = "MacroBackdropDome"
+dome_mat = make_mat("MacroDomeMat", (0.015, 0.045, 0.095), rough=1.0, emission=(0.015, 0.055, 0.12), em_strength=1.0)
+macro_dome.data.materials.append(dome_mat)
+# Flip normals inward so interior of sphere renders cleanly
+bm = bmesh.new()
+bm.from_mesh(macro_dome.data)
+bmesh.ops.reverse_faces(bm, faces=bm.faces)
+bm.to_mesh(macro_dome.data)
+bm.free()
 
 def make_bone_half(name, side):
-    bpy.ops.mesh.primitive_cylinder_add(vertices=28, radius=0.042, depth=0.34, location=(side * 0.175, 0, 0), rotation=(0, math.pi / 2, 0))
-    o = bpy.context.active_object
-    o.name = name
-    o.data.materials.append(bone_mat)
-    # Flare joint end slightly for realistic silhouette
+    """Creates horizontal radius bone half with BAKED mesh rotation so object keyframes never twist it vertical!"""
     bm = bmesh.new()
-    bm.from_mesh(o.data)
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=32, radius1=0.040, radius2=0.040, depth=0.34)
+    # Flare joint epiphysis end before rotating horizontal
     for v in bm.verts:
-        # In local cylinder coords, z goes -0.17..+0.17
         u = (v.co.z + 0.17) / 0.34
         end_k = u if side > 0 else (1.0 - u)
         if end_k > 0.72:
-            flare = 1.0 + 0.48 * ((end_k - 0.72) / 0.28)
+            flare = 1.0 + 0.44 * ((end_k - 0.72) / 0.28)
             v.co.x *= flare
             v.co.y *= flare
-    bm.to_mesh(o.data)
+    # Rotate mesh permanently along X axis (horizontal forearm!)
+    bmesh.ops.transform(bm, matrix=Matrix.Rotation(math.pi / 2, 4, "Y"), verts=bm.verts)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
     bm.free()
-    bpy.ops.object.shade_smooth()
-    # Marrow cap inside fracture face
-    bpy.ops.mesh.primitive_cylinder_add(vertices=20, radius=0.028, depth=0.015, location=(side * 0.012, 0, 0), rotation=(0, math.pi / 2, 0))
+    for poly in me.polygons:
+        poly.use_smooth = True
+    o = bpy.data.objects.new(name, me)
+    o.location = (side * 0.175, 0, 0)
+    o.data.materials.append(bone_mat)
+    scn.collection.objects.link(o)
+
+    # Marrow cap on fracture face (baked horizontal)
+    bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=0.026, depth=0.014,
+                                        location=(side * -0.162, 0, 0), rotation=(0, math.pi / 2, 0))
     marrow = bpy.context.active_object
     marrow.name = f"{name}_Marrow"
     marrow.data.materials.append(marrow_mat)
+    bpy.ops.object.shade_smooth()
     marrow.parent = o
     return link_hero(o)
 
 bone_L = make_bone_half("Radius_L", -1)
 bone_R = make_bone_half("Radius_R", 1)
 
-# Ulna underneath for anatomical richness
-bpy.ops.mesh.primitive_cylinder_add(vertices=20, radius=0.022, depth=0.66, location=(0, -0.02, -0.068), rotation=(0, math.pi / 2, 0))
+# Ulna underneath (horizontal)
+bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=0.021, depth=0.66, location=(0, -0.02, -0.068), rotation=(0, math.pi / 2, 0))
 ulna = link_hero(bpy.context.active_object)
 ulna.name = "Ulna"
 ulna.data.materials.append(bone_mat)
+bpy.ops.object.shade_smooth()
 
 # Glowing fracture snap ring
 bpy.ops.mesh.primitive_torus_add(major_radius=0.056, minor_radius=0.008, location=(0, 0, 0), rotation=(0, math.pi / 2, 0))
@@ -587,20 +614,21 @@ snap_ring = link_hero(bpy.context.active_object)
 snap_ring.name = "SnapRing"
 snap_ring.data.materials.append(snap_glow_mat)
 
-# Translucent X-ray cutaway sleeve (on patient's arm during dive-in!)
-bpy.ops.mesh.primitive_cylinder_add(vertices=32, radius=0.115, depth=0.62, location=(0, 0, 0), rotation=(0, math.pi / 2, 0))
+# Translucent X-ray cutaway sleeve
+bpy.ops.mesh.primitive_cylinder_add(vertices=32, radius=0.112, depth=0.62, location=(0, 0, 0), rotation=(0, math.pi / 2, 0))
 xray_sleeve = link_hero(bpy.context.active_object)
 xray_sleeve.name = "XRaySleeve"
 xray_sleeve.data.materials.append(xray_sleeve_mat)
+bpy.ops.object.shade_smooth()
 
-# Molded split plaster cast (top + bottom halves for Week 6 lift-off!)
+# Split plaster cast (top + bottom halves)
 def make_cast_half(name, upper=True):
-    bpy.ops.mesh.primitive_cylinder_add(vertices=32, radius=0.128, depth=0.44, location=(0, 0, 0), rotation=(0, math.pi / 2, 0))
+    bpy.ops.mesh.primitive_cylinder_add(vertices=36, radius=0.128, depth=0.44, location=(0, 0, 0), rotation=(0, math.pi / 2, 0))
     o = bpy.context.active_object
     o.name = name
     bm = bmesh.new()
     bm.from_mesh(o.data)
-    del_verts = [v for v in bm.verts if (v.co.y < -0.005 if upper else v.co.y > 0.005)]
+    del_verts = [v for v in bm.verts if (v.co.y < -0.004 if upper else v.co.y > 0.004)]
     bmesh.ops.delete(bm, geom=del_verts, context="VERTS")
     bm.to_mesh(o.data)
     bm.free()
@@ -613,18 +641,19 @@ def make_cast_half(name, upper=True):
 cast_top = make_cast_half("CastTop", True)
 cast_bot = make_cast_half("CastBot", False)
 
-# Blood clot spheres inside fracture gap
+# Smooth-shaded glossy crimson blood clot spheres
 rng = random.Random(42)
 blood_objs = []
-for i in range(26):
-    r = rng.uniform(0.014, 0.028)
-    ang = (i / 26) * math.tau + rng.uniform(-0.2, 0.2)
-    rad = rng.uniform(0.008, 0.048)
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=r,
-                                         location=(rng.uniform(-0.03, 0.03), math.cos(ang) * rad, math.sin(ang) * rad))
+for i in range(28):
+    r = rng.uniform(0.013, 0.026)
+    ang = (i / 28) * math.tau + rng.uniform(-0.2, 0.2)
+    rad = rng.uniform(0.008, 0.044)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=22, ring_count=14, radius=r,
+                                         location=(rng.uniform(-0.028, 0.028), math.cos(ang) * rad, math.sin(ang) * rad))
     b = link_hero(bpy.context.active_object)
     b.name = f"Blood_{i}"
     b.data.materials.append(blood_mat)
+    bpy.ops.object.shade_smooth()
     blood_objs.append(b)
 
 # Necrotic damaged tissue shards
@@ -632,81 +661,93 @@ debris_objs = []
 for i in range(12):
     ang = rng.uniform(0, math.tau)
     rad = rng.uniform(0.028, 0.056)
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=rng.uniform(0.010, 0.018),
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=rng.uniform(0.010, 0.017),
                                           location=(rng.uniform(-0.035, 0.035), math.cos(ang) * rad, math.sin(ang) * rad))
     d = link_hero(bpy.context.active_object)
     d.name = f"Debris_{i}"
     d.data.materials.append(debris_mat)
     debris_objs.append(d)
 
-# Glowing cyan immune cells (macrophages)
+# Smooth-shaded glowing cyan immune cells (macrophages)
 immune_objs = []
 for i in range(12):
     ang = (i / 12) * math.tau
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=0.016,
-                                          location=(rng.uniform(-0.08, 0.08), math.cos(ang) * 0.095, math.sin(ang) * 0.095))
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=20, ring_count=14, radius=0.015,
+                                         location=(rng.uniform(-0.08, 0.08), math.cos(ang) * 0.095, math.sin(ang) * 0.095))
     im = link_hero(bpy.context.active_object)
     im.name = f"Immune_{i}"
     im.data.materials.append(immune_mat)
+    bpy.ops.object.shade_smooth()
     immune_objs.append((im, ang, rng.uniform(-0.05, 0.05)))
 
-# Golden collagen fiber strands bridging the fracture
+# Golden collagen fiber strands
 collagen_objs = []
-for i in range(14):
-    ang = (i / 14) * math.tau
-    r = rng.uniform(0.036, 0.054)
-    bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=0.0045, depth=0.14,
+for i in range(16):
+    ang = (i / 16) * math.tau
+    r = rng.uniform(0.034, 0.052)
+    bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.0042, depth=0.145,
                                         location=(0, math.cos(ang) * r, math.sin(ang) * r),
                                         rotation=(0, math.pi / 2, rng.uniform(-0.14, 0.14)))
     cf = link_hero(bpy.context.active_object)
     cf.name = f"Collagen_{i}"
     cf.data.materials.append(collagen_mat)
+    bpy.ops.object.shade_smooth()
     collagen_objs.append(cf)
 
-# Soft cartilage callus cuff -> morphs visually into solid bone!
-bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=16, radius=0.068, location=(0, 0, 0))
+# Soft blue cartilage bridge callus
+bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=20, radius=0.068, location=(0, 0, 0))
 callus = link_hero(bpy.context.active_object)
 callus.name = "CartilageCallus"
-callus.scale = (1.55, 0.92, 0.92)
+callus.scale = (1.55, 0.90, 0.90)
 callus.data.materials.append(cartilage_mat)
 bpy.ops.object.shade_smooth()
 
-# Solidified bone bridge replacement
-bpy.ops.mesh.primitive_cylinder_add(vertices=28, radius=0.048, depth=0.16, location=(0, 0, 0), rotation=(0, math.pi / 2, 0))
+# Solid ivory healed bridge
+bpy.ops.mesh.primitive_cylinder_add(vertices=32, radius=0.045, depth=0.16, location=(0, 0, 0), rotation=(0, math.pi / 2, 0))
 healed_bridge = link_hero(bpy.context.active_object)
 healed_bridge.name = "HealedBridge"
 healed_bridge.data.materials.append(bone_mat)
 bpy.ops.object.shade_smooth()
 
-# Osteoblast mineral crystals rushing into the soft bridge
+# Golden mineral osteoblast crystals
 mineral_objs = []
 for i in range(28):
     ang = rng.uniform(0, math.tau)
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=0.011,
-                                          location=(rng.uniform(-0.11, 0.11), math.cos(ang) * 0.12, math.sin(ang) * 0.12))
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=0.010,
+                                          location=(rng.uniform(-0.10, 0.10), math.cos(ang) * 0.12, math.sin(ang) * 0.12))
     mn = link_hero(bpy.context.active_object)
     mn.name = f"Mineral_{i}"
     mn.data.materials.append(mineral_mat)
-    mineral_objs.append((mn, ang, rng.uniform(-0.08, 0.08)))
+    bpy.ops.object.shade_smooth()
+    mineral_objs.append((mn, ang, rng.uniform(-0.075, 0.075)))
 
 # Week 6 green healed glow cuff
-bpy.ops.mesh.primitive_cylinder_add(vertices=28, radius=0.066, depth=0.22, location=(0, 0, 0), rotation=(0, math.pi / 2, 0))
+bpy.ops.mesh.primitive_cylinder_add(vertices=32, radius=0.062, depth=0.22, location=(0, 0, 0), rotation=(0, math.pi / 2, 0))
 heal_aura = link_hero(bpy.context.active_object)
 heal_aura.name = "HealAura"
 heal_aura.data.materials.append(heal_aura_mat)
+bpy.ops.object.shade_smooth()
 
 # ---------------------------------------------------------------------------
-# 4. Animate Hero Cutaway Timeline (Synced to EXACT Fish Audio timing.json!)
+# 4. Keyframe Timeline (ZERO floating bone obstruction during wide intro!)
 # ---------------------------------------------------------------------------
-# Bone fracture snap -> doctor aligns -> fuse!
-bone_L.location = (-0.175, 0, 0); bone_L.keyframe_insert("location", frame=1)
-bone_R.location = (0.175, 0, 0); bone_R.keyframe_insert("location", frame=1)
-bone_L.location = (-0.215, -0.025, 0); bone_L.rotation_euler = (0, 0.18, 0)
+# Macro dark backdrop dome ONLY during microscopic cutaway (Beats 2-4)
+key_vis(macro_dome, 1, False)
+key_vis(macro_dome, F(f2_s - 0.15), True)
+key_vis(macro_dome, F(f5_s - 0.05), False)
+
+# Horizontal bone fracture snap -> align -> fuse!
+bone_L.location = (-0.175, 0, 0); bone_L.rotation_euler = (0, 0, 0)
+bone_L.keyframe_insert("location", frame=1); bone_L.keyframe_insert("rotation_euler", frame=1)
+bone_R.location = (0.175, 0, 0); bone_R.rotation_euler = (0, 0, 0)
+bone_R.keyframe_insert("location", frame=1); bone_R.keyframe_insert("rotation_euler", frame=1)
+
+bone_L.location = (-0.215, 0, -0.022); bone_L.rotation_euler = (0, -0.14, 0)
 bone_L.keyframe_insert("location", frame=F(0.45)); bone_L.keyframe_insert("rotation_euler", frame=F(0.45))
-bone_R.location = (0.215, 0.025, 0); bone_R.rotation_euler = (0, -0.18, 0)
+bone_R.location = (0.215, 0, 0.022); bone_R.rotation_euler = (0, 0.14, 0)
 bone_R.keyframe_insert("location", frame=F(0.45)); bone_R.keyframe_insert("rotation_euler", frame=F(0.45))
-# Doctor aligns ends back cleanly
-for b, tx in ((bone_L, -0.178), (bone_R, 0.178)):
+
+for b, tx in ((bone_L, -0.175), (bone_R, 0.175)):
     b.location = (tx, 0, 0); b.rotation_euler = (0, 0, 0)
     b.keyframe_insert("location", frame=F(f0_s + 2.2))
     b.keyframe_insert("rotation_euler", frame=F(f0_s + 2.2))
@@ -715,101 +756,101 @@ for b, tx in ((bone_L, -0.178), (bone_R, 0.178)):
 key_alpha(snap_glow_mat, 1, 0.0)
 key_alpha(snap_glow_mat, F(0.35), 1.0)
 key_alpha(snap_glow_mat, F(1.4), 0.0)
-key_vis(snap_ring, 1, True)
+key_vis(snap_ring, 1, False)
+key_vis(snap_ring, F(0.18), True)
 key_vis(snap_ring, F(1.6), False)
 
-# X-ray cutaway sleeve visible from Beat 0 snap -> Beat 5 pull-out
+# X-ray arm sleeve visible from Beat 0 snap -> Beat 5 pull-out
 key_vis(xray_sleeve, 1, False)
 key_vis(xray_sleeve, F(0.15), True)
 key_vis(xray_sleeve, F(f5_e - 0.6), False)
-key_alpha(xray_sleeve_mat, F(0.15), 0.9)
-key_alpha(xray_sleeve_mat, F(f1_s + 1.0), 0.55)
+key_alpha(xray_sleeve_mat, F(0.15), 0.90)
+key_alpha(xray_sleeve_mat, F(f1_s + 1.0), 0.45)
 key_alpha(xray_sleeve_mat, F(f5_s + 0.8), 0.0)
 
-# Cast appears at end of Beat 0 -> hides cleanly inside macro cutaway -> reappears & lifts off at Beat 5!
+# Plaster cast wraps at end of Beat 0 -> hides for macro cutaway -> splits & lifts off at Beat 5!
 for c_obj in (cast_top, cast_bot):
     key_vis(c_obj, 1, False)
-    key_vis(c_obj, F(f0_s + 3.0), True)
-    key_vis(c_obj, F(f1_s + 2.4), False)
+    key_vis(c_obj, F(f0_s + 2.8), True)
+    key_vis(c_obj, F(f1_s + 2.2), False)
     key_vis(c_obj, F(f5_s), True)
-    key_vis(c_obj, F(f5_s + 3.2), False)
-cast_top.location = (0, 0, 0); cast_top.keyframe_insert("location", frame=F(f5_s + 0.6))
-cast_top.location = (0, 0, 0.42); cast_top.keyframe_insert("location", frame=F(f5_s + 3.0))
-cast_bot.location = (0, 0, 0); cast_bot.keyframe_insert("location", frame=F(f5_s + 0.6))
-cast_bot.location = (0, 0, -0.42); cast_bot.keyframe_insert("location", frame=F(f5_s + 3.0))
+    key_vis(c_obj, F(f5_s + 3.0), False)
+cast_top.location = (0, 0, 0); cast_top.keyframe_insert("location", frame=F(f5_s + 0.5))
+cast_top.location = (0, 0, 0.36); cast_top.keyframe_insert("location", frame=F(f5_s + 2.8))
+cast_bot.location = (0, 0, 0); cast_bot.keyframe_insert("location", frame=F(f5_s + 0.5))
+cast_bot.location = (0, 0, -0.36); cast_bot.keyframe_insert("location", frame=F(f5_s + 2.8))
 
-# Blood clot visibility (Beat 2 -> early Beat 3)
+# Blood clot (Beat 2 -> early Beat 3)
 for b in blood_objs:
     key_vis(b, 1, False)
     key_vis(b, F(f2_s), True)
-    key_vis(b, F(f3_s + 2.2), False)
+    key_vis(b, F(f3_s + 2.0), False)
 
-# Necrotic debris shrinks as immune cells clear (Beat 2)
+# Debris cleared by immune cells (Beat 2)
 for d in debris_objs:
     key_vis(d, 1, False)
     key_vis(d, F(f2_s), True)
-    d.scale = (1, 1, 1); d.keyframe_insert("scale", frame=F(f2_s + 1.5))
+    d.scale = (1, 1, 1); d.keyframe_insert("scale", frame=F(f2_s + 1.4))
     d.scale = (0.01, 0.01, 0.01); d.keyframe_insert("scale", frame=F(f2_e - 0.2))
     key_vis(d, F(f2_e), False)
 
 # Immune cells swarm inward (Beat 2)
 for im, ang, xoff in immune_objs:
     key_vis(im, 1, False)
-    key_vis(im, F(f2_s + 1.4), True)
+    key_vis(im, F(f2_s + 1.2), True)
     im.location = (xoff, math.cos(ang) * 0.14, math.sin(ang) * 0.14)
-    im.keyframe_insert("location", frame=F(f2_s + 1.4))
-    im.location = (xoff * 0.4, math.cos(ang + 1.4) * 0.048, math.sin(ang + 1.4) * 0.048)
+    im.keyframe_insert("location", frame=F(f2_s + 1.2))
+    im.location = (xoff * 0.35, math.cos(ang + 1.3) * 0.044, math.sin(ang + 1.3) * 0.044)
     im.keyframe_insert("location", frame=F(f2_e))
-    key_vis(im, F(f3_s + 1.0), False)
+    key_vis(im, F(f3_s + 0.8), False)
 
-# Collagen fibers weave across gap (Beat 3)
+# Collagen fibers (Beat 3)
 for cf in collagen_objs:
     key_vis(cf, 1, False)
     key_vis(cf, F(f3_s), True)
     cf.scale = (1, 1, 0.05); cf.keyframe_insert("scale", frame=F(f3_s))
-    cf.scale = (1, 1, 1.0); cf.keyframe_insert("scale", frame=F(f3_s + 2.2))
-    key_vis(cf, F(f4_s + 2.5), False)
+    cf.scale = (1, 1, 1.0); cf.keyframe_insert("scale", frame=F(f3_s + 2.0))
+    key_vis(cf, F(f4_s + 2.2), False)
 
-# Soft blue cartilage bridge -> morphs into solid healed ivory bridge (Beats 3-4)
+# Cartilage soft bridge -> solid ivory bone bridge (Beats 3-4)
 key_vis(callus, 1, False)
-key_vis(callus, F(f3_s + 1.4), True)
-key_alpha(cartilage_mat, F(f3_s + 1.4), 0.72)
-key_alpha(cartilage_mat, F(f4_s + 3.8), 0.0)
+key_vis(callus, F(f3_s + 1.3), True)
+key_alpha(cartilage_mat, F(f3_s + 1.3), 0.72)
+key_alpha(cartilage_mat, F(f4_s + 3.6), 0.0)
 key_vis(callus, F(f4_e), False)
 
 key_vis(healed_bridge, 1, False)
-key_vis(healed_bridge, F(f4_s + 1.2), True)
-healed_bridge.scale = (0.05, 1, 1); healed_bridge.keyframe_insert("scale", frame=F(f4_s + 1.2))
-healed_bridge.scale = (1.0, 1, 1); healed_bridge.keyframe_insert("scale", frame=F(f4_e - 0.5))
+key_vis(healed_bridge, F(f4_s + 1.0), True)
+healed_bridge.scale = (0.05, 1, 1); healed_bridge.keyframe_insert("scale", frame=F(f4_s + 1.0))
+healed_bridge.scale = (1.0, 1, 1); healed_bridge.keyframe_insert("scale", frame=F(f4_e - 0.4))
 
-# Golden osteoblast mineral crystals rush in (Beat 4)
+# Mineral osteoblasts rush in (Beat 4)
 for mn, ang, xoff in mineral_objs:
     key_vis(mn, 1, False)
     key_vis(mn, F(f4_s), True)
     mn.location = (xoff, math.cos(ang) * 0.14, math.sin(ang) * 0.14)
     mn.keyframe_insert("location", frame=F(f4_s))
-    mn.location = (xoff * 0.45, math.cos(ang + 1.8) * 0.044, math.sin(ang + 1.8) * 0.044)
+    mn.location = (xoff * 0.42, math.cos(ang + 1.8) * 0.044, math.sin(ang + 1.8) * 0.044)
     mn.keyframe_insert("location", frame=F(f4_e - 0.3))
     key_vis(mn, F(f4_e + 0.1), False)
 
 # Week 6 green healed glow cuff
 key_vis(heal_aura, 1, False)
-key_vis(heal_aura, F(f5_s + 1.2), True)
-key_alpha(heal_aura_mat, F(f5_s + 1.2), 0.0)
-key_alpha(heal_aura_mat, F(f5_s + 2.2), 0.45)
+key_vis(heal_aura, F(f5_s + 1.0), True)
+key_alpha(heal_aura_mat, F(f5_s + 1.0), 0.0)
+key_alpha(heal_aura_mat, F(f5_s + 2.0), 0.48)
 key_alpha(heal_aura_mat, F(f5_e), 0.0)
 
 # ---------------------------------------------------------------------------
-# 5. TRUE Zack D Camera Journey:
-#    CLINIC ROOM -> DIVE INTO ARM -> INSIDE BONE -> PULL BACK OUT -> CHARACTER PAYOFF!
+# 5. Zack D Camera Journey (Closer Framing: Subjects Fill 65-75% of Vertical!)
 # ---------------------------------------------------------------------------
 cam_data = bpy.data.cameras.new("MainCam")
-cam_data.lens = 36.0
+cam_data.lens = 38.0
 cam_obj = bpy.data.objects.new("MainCam", cam_data)
 scn.collection.objects.link(cam_obj)
 scn.camera = cam_obj
 
-def key_cam(sec, pos, target, lens=36.0):
+def key_cam(sec, pos, target, lens=38.0):
     fr = F(sec)
     cam_obj.location = Vector(pos)
     cam_obj.rotation_euler = (Vector(target) - Vector(pos)).to_track_quat("-Z", "Y").to_euler()
@@ -818,39 +859,38 @@ def key_cam(sec, pos, target, lens=36.0):
     cam_obj.keyframe_insert("rotation_euler", frame=fr)
     cam_data.keyframe_insert("lens", frame=fr)
 
-# Beat 0: Wide clinic room showing BOTH Patient + Doctor -> push in to injured forearm
-key_cam(0.0, (-0.35, -3.15, 1.48), (0.18, 0.15, 1.12), lens=34)
-key_cam(f0_s + 2.2, (-0.08, -1.65, 1.18), (0.12, -0.05, 1.04), lens=38)
-key_cam(f0_e, (0.04, -1.18, 1.08), (0.06, -0.18, 1.02), lens=42)
+# Beat 0: Tight clinic establishing (Patient + Doctor filling frame!) -> push to forearm cast
+key_cam(0.0, (-0.18, -2.55, 1.38), (0.12, 0.22, 1.15), lens=36)
+key_cam(f0_s + 2.1, (-0.04, -1.45, 1.16), (0.08, -0.04, 1.05), lens=40)
+key_cam(f0_e, (0.06, -1.05, 1.08), (0.06, -0.14, 1.04), lens=44)
 
-# Beat 1: Smooth DIVE-IN straight through the X-ray arm into the fracture gap!
-key_cam(f1_s + 1.8, (0.06, -0.82, 1.04), (0.06, -0.18, 1.02), lens=45)
-key_cam(f1_e, (0.06, -0.52, 1.03), (0.06, -0.18, 1.02), lens=48)
+# Beat 1: Dive smoothly INTO the forearm X-ray window!
+key_cam(f1_s + 1.8, (0.06, -0.72, 1.05), (0.06, -0.14, 1.04), lens=46)
+key_cam(f1_e, (0.06, -0.45, 1.04), (0.06, -0.14, 1.04), lens=48)
 
-# Beat 2: Macro orbit inside blood clot + glowing cyan immune cells
-key_cam(f2_s + 2.8, (-0.08, -0.46, 1.08), (0.06, -0.18, 1.02), lens=48)
-key_cam(f2_e, (0.18, -0.46, 1.05), (0.06, -0.18, 1.02), lens=48)
+# Beat 2: Inside bone macro orbit (clean dark-blue X-ray backdrop dome!)
+key_cam(f2_s + 2.6, (-0.08, -0.42, 1.08), (0.06, -0.14, 1.04), lens=48)
+key_cam(f2_e, (0.18, -0.42, 1.06), (0.06, -0.14, 1.04), lens=48)
 
-# Beat 3: Smooth horizontal tracking glide along golden collagen & blue cartilage bridge
-key_cam(f3_s + 2.6, (-0.12, -0.48, 1.06), (0.06, -0.18, 1.02), lens=46)
-key_cam(f3_e, (0.16, -0.52, 1.09), (0.06, -0.18, 1.02), lens=46)
+# Beat 3: Tracking glide along collagen + cartilage bridge
+key_cam(f3_s + 2.6, (-0.10, -0.44, 1.07), (0.06, -0.14, 1.04), lens=46)
+key_cam(f3_e, (0.16, -0.46, 1.09), (0.06, -0.14, 1.04), lens=46)
 
-# Beat 4: Rising orbit watching mineral osteoblasts turn bridge into solid ivory bone
-key_cam(f4_s + 2.8, (0.18, -0.56, 1.14), (0.06, -0.18, 1.02), lens=44)
-key_cam(f4_e, (-0.14, -0.85, 1.12), (0.06, -0.15, 1.02), lens=40)
+# Beat 4: Rising orbit watching mineral osteoblasts harden bone
+key_cam(f4_s + 2.8, (0.16, -0.48, 1.12), (0.06, -0.14, 1.04), lens=44)
+key_cam(f4_e, (-0.12, -0.76, 1.10), (0.06, -0.14, 1.04), lens=40)
 
-# Beat 5: PULL BACK OUT to full clinic room! Cast removed -> Patient smiles & flexes healed arm!
-key_cam(f5_s + 1.6, (-0.28, -2.55, 1.38), (0.15, 0.15, 1.12), lens=35)
-key_cam(f5_e, (-0.22, -2.85, 1.42), (0.16, 0.18, 1.16), lens=34)
+# Beat 5: Pull back OUT into full clinic room -> cast lifts -> Patient flexes healed arm, Doctor nods!
+key_cam(f5_s + 1.5, (-0.16, -2.35, 1.36), (0.12, 0.20, 1.16), lens=36)
+key_cam(f5_e, (-0.12, -2.50, 1.38), (0.12, 0.22, 1.18), lens=36)
 
-# Save .blend file for inspection or re-rendering anytime
 os.makedirs(ARGS.out, exist_ok=True)
 blend_path = os.path.join(ARGS.out, "ep01_broken_bone.blend")
 bpy.ops.wm.save_as_mainfile(filepath=blend_path)
 print(f"[SAVED] {blend_path} ({TOTAL_FRAMES} frames @ {FPS}fps)", flush=True)
 
 # ---------------------------------------------------------------------------
-# 6. Render stills contact sheet OR full animation
+# 6. Render stills contact sheet OR full animation (fixed Blender 5.2 FFMPEG!)
 # ---------------------------------------------------------------------------
 if ARGS.mode == "stills":
     stills_dir = os.path.join(ARGS.out, "stills")
@@ -864,10 +904,12 @@ if ARGS.mode == "stills":
         print(f"[STILL] {i+1}/{len(sample_secs)} f={fr} ({sec:.2f}s)", flush=True)
 elif ARGS.mode == "video":
     vid_path = os.path.join(ARGS.out, "blender_silent.mp4")
+    scn.render.image_settings.media_type = "VIDEO"
     scn.render.image_settings.file_format = "FFMPEG"
     scn.render.ffmpeg.format = "MPEG4"
     scn.render.ffmpeg.codec = "H264"
-    scn.render.ffmpeg.constant_rate_crf = "HIGH"
+    scn.render.ffmpeg.constant_rate_factor = "HIGH"
+    scn.render.ffmpeg.audio_codec = "NONE"
     scn.render.filepath = vid_path
     bpy.ops.render.render(animation=True)
     print(f"[VIDEO] Rendered -> {vid_path}", flush=True)
