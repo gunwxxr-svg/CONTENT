@@ -34,7 +34,9 @@ def parse_args():
     p.add_argument("--fps", type=int, default=24)
     p.add_argument("--res-x", type=int, default=540)
     p.add_argument("--res-y", type=int, default=960)
-    p.add_argument("--samples", type=int, default=16)
+    p.add_argument("--samples", type=int, default=4)
+    p.add_argument("--frame-start", type=int, default=0)
+    p.add_argument("--frame-end", type=int, default=0)
     return p.parse_args(argv)
 
 ARGS = parse_args()
@@ -557,12 +559,17 @@ macro_dome = bpy.context.active_object
 macro_dome.name = "MacroBackdropDome"
 dome_mat = make_mat("MacroDomeMat", (0.015, 0.045, 0.095), rough=1.0, emission=(0.015, 0.055, 0.12), em_strength=1.0)
 macro_dome.data.materials.append(dome_mat)
+macro_dome.visible_shadow = False
 # Flip normals inward so interior of sphere renders cleanly
 bm = bmesh.new()
 bm.from_mesh(macro_dome.data)
 bmesh.ops.reverse_faces(bm, faces=bm.faces)
 bm.to_mesh(macro_dome.data)
 bm.free()
+
+# Dedicated macro lights sitting INSIDE the dome so bone, blood & collagen POP brightly!
+macro_key = add_area("MacroKey", (-0.18, -0.52, 1.32), HERO_POS, 12.0, 0.35, (1.0, 0.96, 0.90))
+macro_rim = add_area("MacroRim", (0.34, 0.16, 1.24), HERO_POS, 9.5, 0.30, (0.55, 0.85, 1.0))
 
 def make_bone_half(name, side):
     """Creates horizontal radius bone half with BAKED mesh rotation so object keyframes never twist it vertical!"""
@@ -731,10 +738,17 @@ bpy.ops.object.shade_smooth()
 # ---------------------------------------------------------------------------
 # 4. Keyframe Timeline (ZERO floating bone obstruction during wide intro!)
 # ---------------------------------------------------------------------------
-# Macro dark backdrop dome ONLY during microscopic cutaway (Beats 2-4)
-key_vis(macro_dome, 1, False)
-key_vis(macro_dome, F(f2_s - 0.15), True)
-key_vis(macro_dome, F(f5_s - 0.05), False)
+# Macro dark backdrop dome + bright inside lights ONLY during microscopic cutaway (Beats 2-4)
+for mo in (macro_dome, macro_key, macro_rim):
+    key_vis(mo, 1, False)
+    key_vis(mo, F(f2_s - 0.15), True)
+    key_vis(mo, F(f5_s - 0.05), False)
+
+# Hide X-ray/cutaway bone overlay cleanly after cast lifts off so Patient's real healed arm flexes clearly!
+key_vis(bone_L, 1, True); key_vis(bone_R, 1, True); key_vis(ulna, 1, True); key_vis(healed_bridge, 1, False)
+for hb in (bone_L, bone_R, ulna):
+    key_vis(hb, F(f5_s + 2.6), False)
+key_vis(healed_bridge, F(f5_s + 2.6), False)
 
 # Horizontal bone fracture snap -> align -> fuse!
 bone_L.location = (-0.175, 0, 0); bone_L.rotation_euler = (0, 0, 0)
@@ -903,6 +917,10 @@ if ARGS.mode == "stills":
         bpy.ops.render.render(write_still=True)
         print(f"[STILL] {i+1}/{len(sample_secs)} f={fr} ({sec:.2f}s)", flush=True)
 elif ARGS.mode == "video":
+    if ARGS.frame_start > 0:
+        scn.frame_start = ARGS.frame_start
+    if ARGS.frame_end > 0:
+        scn.frame_end = min(TOTAL_FRAMES, ARGS.frame_end)
     vid_path = os.path.join(ARGS.out, "blender_silent.mp4")
     scn.render.image_settings.media_type = "VIDEO"
     scn.render.image_settings.file_format = "FFMPEG"
@@ -912,4 +930,4 @@ elif ARGS.mode == "video":
     scn.render.ffmpeg.audio_codec = "NONE"
     scn.render.filepath = vid_path
     bpy.ops.render.render(animation=True)
-    print(f"[VIDEO] Rendered -> {vid_path}", flush=True)
+    print(f"[VIDEO] Rendered f{scn.frame_start}..f{scn.frame_end} -> {vid_path}", flush=True)
