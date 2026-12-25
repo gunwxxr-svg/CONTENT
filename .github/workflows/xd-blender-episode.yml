@@ -1,0 +1,201 @@
+name: X D Films — Blender MPFB2 Episode
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: "Content branch"
+        type: string
+        default: "x-d-films"
+      episode_dir:
+        description: "Episode directory inside branch"
+        type: string
+        default: "episodes/ep01_broken_bone"
+      builder_script:
+        description: "Blender Python builder script path"
+        type: string
+        default: "episodes/ep01_broken_bone/blender/build_ep01.py"
+      blender_version:
+        description: "Blender version (5.2.6 cached with MPFB2)"
+        type: string
+        default: "5.2.6"
+      mpfb_profile:
+        description: "MakeHuman CC0 pack profile"
+        type: choice
+        default: "core"
+        options:
+          - core
+          - full
+      tts_model:
+        description: "FREE Fish Audio model (strictly free only)"
+        type: choice
+        default: "s3-pro-free"
+        options:
+          - s3-pro-free
+          - s2.1-pro-free
+      mode:
+        description: "stills = fast contact sheet; video = full Blender MP4 + ASS captions + VO/SFX mix"
+        type: choice
+        default: "stills"
+        options:
+          - stills
+          - video
+      res_x:
+        description: "Render width (e.g. 540 draft / 720 HD)"
+        type: string
+        default: "540"
+      res_y:
+        description: "Render height (e.g. 960 draft / 1280 HD)"
+        type: string
+        default: "960"
+      fps:
+        description: "Render FPS"
+        type: string
+        default: "24"
+      samples:
+        description: "Render samples"
+        type: string
+        default: "16"
+
+jobs:
+  blender-episode:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch }}
+
+      - name: Install headless Blender GL libs, ffmpeg, xvfb, fonts
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            curl xz-utils ffmpeg xvfb python3-pip fonts-dejavu-core \
+            libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 \
+            libsm6 libice6 libfontconfig1 libgl1 libegl1 libgl1-mesa-dri
+          python3 -m pip install --break-system-packages -q edge-tts
+
+      - name: Build CC0 Foley SFX pack
+        run: |
+          mkdir -p out/sfx
+          python3 scripts/build_sfx_pack.py --out out/sfx
+
+      - name: Build per-beat FREE Fish Audio VO + timing.json + SFX mix
+        env:
+          FISH_AUDIO_API_KEY: ${{ secrets.FISH_AUDIO_API_KEY }}
+          FISH_VOICE_ID: ${{ secrets.FISH_VOICE_ID }}
+          EP_DIR: ${{ inputs.episode_dir }}
+          TTS_MODEL: ${{ inputs.tts_model }}
+        run: |
+          python3 "$EP_DIR/build_audio.py" \
+            --lines "$EP_DIR/lines.json" \
+            --sfx-dir out/sfx \
+            --out-dir out/ep/audio \
+            --model "$TTS_MODEL"
+          cat out/ep/audio/timing.json
+
+      - name: Cache Blender binary
+        id: cache-blender
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/blender-${{ inputs.blender_version }}
+          key: blender-linux-x64-${{ inputs.blender_version }}
+
+      - name: Download Blender binary
+        if: steps.cache-blender.outputs.cache-hit != 'true'
+        env:
+          VER: ${{ inputs.blender_version }}
+        run: |
+          MAJOR_MINOR="$(echo "$VER" | cut -d. -f1,2)"
+          URL="https://download.blender.org/release/Blender${MAJOR_MINOR}/blender-${VER}-linux-x64.tar.xz"
+          curl -fL --retry 3 -o "$RUNNER_TEMP/blender.tar.xz" "$URL"
+          mkdir -p "$HOME/.local/blender-${VER}"
+          tar -xf "$RUNNER_TEMP/blender.tar.xz" -C "$HOME/.local/blender-${VER}" --strip-components=1
+          rm -f "$RUNNER_TEMP/blender.tar.xz"
+
+      - name: Add Blender to PATH
+        env:
+          VER: ${{ inputs.blender_version }}
+        run: |
+          echo "$HOME/.local/blender-${VER}" >> "$GITHUB_PATH"
+          "$HOME/.local/blender-${VER}/blender" --version
+
+      - name: Cache MPFB2 + MakeHuman CC0 packs
+        id: cache-mpfb
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.config/blender
+            ~/.cache/mpfb_packs
+          key: mpfb2-v2.0.18-blender-${{ inputs.blender_version }}-${{ inputs.mpfb_profile }}
+
+      - name: Install MPFB2 extension and MakeHuman CC0 packs
+        if: steps.cache-mpfb.outputs.cache-hit != 'true'
+        env:
+          VER: ${{ inputs.blender_version }}
+          PROFILE: ${{ inputs.mpfb_profile }}
+        run: |
+          MAJOR_MINOR="$(echo "$VER" | cut -d. -f1,2)"
+          python3 scripts/install_mpfb_packs.py \
+            --blender "$HOME/.local/blender-${VER}/blender" \
+            --version "$MAJOR_MINOR" \
+            --profile "$PROFILE"
+
+      - name: Run Blender 5.2 + MPFB2 Episode Builder
+        env:
+          SCRIPT: ${{ inputs.builder_script }}
+          MODE: ${{ inputs.mode }}
+          RES_X: ${{ inputs.res_x }}
+          RES_Y: ${{ inputs.res_y }}
+          FPS: ${{ inputs.fps }}
+          SAMPLES: ${{ inputs.samples }}
+        run: |
+          mkdir -p out/ep/blender
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a blender -b \
+            --python-exit-code 1 \
+            --python "$SCRIPT" -- \
+            --timing "$GITHUB_WORKSPACE/out/ep/audio/timing.json" \
+            --mode "$MODE" \
+            --out "$GITHUB_WORKSPACE/out/ep/blender" \
+            --fps "$FPS" \
+            --res-x "$RES_X" \
+            --res-y "$RES_Y" \
+            --samples "$SAMPLES"
+
+      - name: Build contact sheet (stills mode)
+        if: inputs.mode == 'stills'
+        run: |
+          ffmpeg -y -v error -pattern_type glob -i "out/ep/blender/stills/still_*.png" \
+            -vf "scale=270:-1,tile=4x3:margin=4:padding=4:color=0x0b1524" \
+            -frames:v 1 -q:v 2 out/ep/contact_sheet.jpg || true
+          ls -lh out/ep/contact_sheet.jpg || true
+
+      - name: Burn Zack D ASS captions + mux VO/SFX -> final 1080x1920 MP4
+        if: inputs.mode == 'video'
+        env:
+          EP_DIR: ${{ inputs.episode_dir }}
+        run: |
+          python3 "$EP_DIR/blender/burn_captions.py" \
+            --timing out/ep/audio/timing.json \
+            --out out/ep/captions.ass \
+            --w 1080 --h 1920
+          ffmpeg -y -v error \
+            -i out/ep/blender/blender_silent.mp4 \
+            -i out/ep/audio/final_mix.m4a \
+            -map 0:v -map 1:a \
+            -vf "scale=1080:1920:flags=lanczos,ass=out/ep/captions.ass" \
+            -c:v libx264 -preset medium -crf 18 -pix_fmt yuv420p \
+            -c:a aac -b:a 192k -shortest -movflags +faststart \
+            out/ep/ep_blender_1080x1920.mp4
+          ls -lh out/ep/ep_blender_1080x1920.mp4
+
+      - name: Upload Blender episode artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xd-blender-ep-${{ inputs.mode }}-${{ github.run_id }}
+          path: out/ep
+          if-no-files-found: warn
+          retention-days: 14
