@@ -1,0 +1,160 @@
+name: Extract Reference Video Frames
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: "Branch containing reference videos"
+        type: string
+        default: "ref-analysis"
+      video_dir:
+        description: "Directory inside repo containing video files"
+        type: string
+        default: "ref_videos"
+      frames_per_sheet:
+        description: "Number of evenly spaced frames per contact sheet"
+        type: string
+        default: "20"
+      cols:
+        description: "Grid columns for contact sheet"
+        type: string
+        default: "5"
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout target branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch }}
+
+      - name: Install ffmpeg and jq
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends ffmpeg jq python3
+
+      - name: Probe videos and generate contact sheets + keyframes
+        env:
+          VIDEO_DIR: ${{ inputs.video_dir }}
+          FRAMES: ${{ inputs.frames_per_sheet }}
+          COLS: ${{ inputs.cols }}
+        run: |
+          mkdir -p frame_analysis/sheets frame_analysis/samples
+          python3 - << 'PY'
+          import json, math, os, subprocess, glob
+
+          video_dir = os.environ["VIDEO_DIR"]
+          n_frames = int(os.environ["FRAMES"])
+          cols = int(os.environ["COLS"])
+          rows = math.ceil(n_frames / cols)
+
+          videos = sorted(
+              glob.glob(os.path.join(video_dir, "*.mp4"))
+              + glob.glob(os.path.join(video_dir, "*.mov"))
+              + glob.glob(os.path.join(video_dir, "*.mkv"))
+          )
+          if not videos:
+              raise SystemExit(f"No video files found in {video_dir}")
+
+          report = []
+          for vp in videos:
+              base = os.path.splitext(os.path.basename(vp))[0]
+              probe = subprocess.check_output([
+                  "ffprobe", "-v", "error",
+                  "-show_format", "-show_streams", "-of", "json", vp
+              ], text=True)
+              info = json.loads(probe)
+              vstream = next((s for s in info.get("streams", []) if s.get("codec_type") == "video"), {})
+              astream = next((s for s in info.get("streams", []) if s.get("codec_type") == "audio"), {})
+              dur = float(info.get("format", {}).get("duration", 0) or 0)
+              w = int(vstream.get("width", 0) or 0)
+              h = int(vstream.get("height", 0) or 0)
+              rfr = vstream.get("r_frame_rate", "0/1")
+              try:
+                  num, den = rfr.split("/")
+                  fps_val = round(float(num) / max(float(den), 1), 2)
+              except Exception:
+                  fps_val = 0.0
+
+              # Contact sheet: evenly spaced frames spanning the whole video
+              sample_fps = max(n_frames / max(dur, 1.0), 0.1)
+              sheet_path = f"frame_analysis/sheets/{base}_sheet.jpg"
+              vf = (
+                  f"fps={sample_fps:.4f},"
+                  f"scale=270:-1,"
+                  f"tile={cols}x{rows}:margin=4:padding=4:color=0x111111"
+              )
+              subprocess.check_call([
+                  "ffmpeg", "-y", "-v", "error", "-i", vp,
+                  "-frames:v", "1", "-vf", vf,
+                  "-q:v", "3", sheet_path
+              ])
+
+              # Also detect scene changes count using ffmpeg scdet/select
+              sc_out = subprocess.run([
+                  "ffmpeg", "-v", "info", "-i", vp,
+                  "-vf", "select='gt(scene,0.32)',showinfo",
+                  "-f", "null", "-"
+              ], capture_output=True, text=True)
+              cuts = sum(1 for line in sc_out.stderr.splitlines() if "pts_time:" in line)
+
+              # 3 sample frames at 15%, 50%, 85%
+              sample_paths = []
+              for pct in (0.15, 0.50, 0.85):
+                  ts = max(0.0, min(dur - 0.1, dur * pct))
+                  sp = f"frame_analysis/samples/{base}_{int(pct*100)}pct.jpg"
+                  subprocess.check_call([
+                      "ffmpeg", "-y", "-v", "error", "-ss", f"{ts:.2f}",
+                      "-i", vp, "-frames:v", "1", "-q:v", "3", sp
+                  ])
+                  sample_paths.append(sp)
+
+              entry = {
+                  "file": os.path.basename(vp),
+                  "duration_sec": round(dur, 2),
+                  "width": w,
+                  "height": h,
+                  "fps": fps_val,
+                  "video_codec": vstream.get("codec_name", ""),
+                  "audio_codec": astream.get("codec_name", ""),
+                  "audio_rate": astream.get("sample_rate", ""),
+                  "size_mb": round(os.path.getsize(vp) / (1024 * 1024), 2),
+                  "scene_cuts_gt_032": cuts,
+                  "avg_shot_sec": round(dur / max(cuts + 1, 1), 2),
+                  "sheet": sheet_path,
+                  "samples": sample_paths,
+              }
+              report.append(entry)
+              print(f"OK {base}: {w}x{h} {fps_val}fps {dur:.1f}s cuts={cuts}")
+
+          with open("frame_analysis/report.json", "w") as f:
+              json.dump(report, f, indent=2)
+
+          lines = [
+              "# Reference Video Analysis Report",
+              "",
+              "| Video | Res | FPS | Duration | Cuts (>0.32) | Avg Shot | Audio | Size |",
+              "| --- | --- | --- | --- | --- | --- | --- | --- |",
+          ]
+          for r in report:
+              lines.append(
+                  f"| `{r['file']}` | {r['width']}x{r['height']} | {r['fps']} | "
+                  f"{r['duration_sec']}s | {r['scene_cuts_gt_032']} | {r['avg_shot_sec']}s | "
+                  f"{r['audio_codec']} {r['audio_rate']}Hz | {r['size_mb']} MB |"
+              )
+          with open("frame_analysis/report.md", "w") as f:
+              f.write("\n".join(lines) + "\n")
+          PY
+
+      - name: List generated files
+        run: find frame_analysis -type f -exec ls -lh {} +
+
+      - name: Upload frame analysis artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: reference-frame-analysis-${{ github.run_id }}
+          path: frame_analysis
+          retention-days: 7
