@@ -19,3 +19,11 @@ Multi-page content repository for YouTube and Instagram channels. Each page has 
 1. Switch to the page branch: `git checkout <branch-name>`
 2. Plan scripts, assets, and production pipeline for that page.
 3. Keep `main` for the shared index / overview.
+
+## Headless Blender (GitHub Actions)
+
+Workflow file: [`.github/workflows/blender-render.yml`](.github/workflows/blender-render.yml)
+
+- Go to **GitHub → Actions → Headless Blender Render → Run workflow**.
+- Pick any `branch` (`main` or any content page branch), `blender_version` (default `5.3.1`; `5.2.6` and `4.5.18` also work), and `script_path` (default `blender/smoke_test.py`) or `blend_file`.
+- Outputs are uploaded as a workflow artifact (`renders/`).

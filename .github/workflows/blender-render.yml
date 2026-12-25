@@ -1,0 +1,142 @@
+name: Headless Blender Render
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: "Content branch to run against"
+        type: choice
+        default: main
+        options:
+          - main
+          - hardtorelate
+          - zulunx
+          - exoticmxsic
+          - relatedfiles
+          - x-craftz
+          - x-d-films
+          - revangerx
+      blender_version:
+        description: "Blender version (e.g. 5.3.1, 5.2.6, 4.5.18)"
+        type: string
+        default: "5.3.1"
+      script_path:
+        description: "Python script path inside repo (optional if blend_file is set)"
+        type: string
+        default: "blender/smoke_test.py"
+      blend_file:
+        description: "Optional .blend file path inside repo"
+        type: string
+        default: ""
+      render_output:
+        description: "Output directory to upload as artifact"
+        type: string
+        default: "renders"
+      extra_args:
+        description: "Extra args passed after -- to Blender Python script"
+        type: string
+        default: ""
+      enable_xvfb:
+        description: "Run inside xvfb-run for software OpenGL / EEVEE support"
+        type: boolean
+        default: true
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout target branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch }}
+
+      - name: Install headless Blender system libraries & ffmpeg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            curl xz-utils ffmpeg xvfb \
+            libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 \
+            libsm6 libice6 libfontconfig1 libgl1 libegl1 libgl1-mesa-dri
+
+      - name: Cache Blender binary
+        id: cache-blender
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/blender-${{ inputs.blender_version }}
+          key: blender-linux-x64-${{ inputs.blender_version }}
+
+      - name: Download and extract Blender
+        if: steps.cache-blender.outputs.cache-hit != 'true'
+        env:
+          VER: ${{ inputs.blender_version }}
+        run: |
+          MAJOR_MINOR="$(echo "$VER" | cut -d. -f1,2)"
+          URL="https://download.blender.org/release/Blender${MAJOR_MINOR}/blender-${VER}-linux-x64.tar.xz"
+          echo "Downloading $URL"
+          curl -fL --retry 3 -o "$RUNNER_TEMP/blender.tar.xz" "$URL"
+          mkdir -p "$HOME/.local/blender-${VER}"
+          tar -xf "$RUNNER_TEMP/blender.tar.xz" -C "$HOME/.local/blender-${VER}" --strip-components=1
+          rm -f "$RUNNER_TEMP/blender.tar.xz"
+
+      - name: Add Blender to PATH and verify
+        env:
+          VER: ${{ inputs.blender_version }}
+        run: |
+          echo "$HOME/.local/blender-${VER}" >> "$GITHUB_PATH"
+          "$HOME/.local/blender-${VER}/blender" --version
+
+      - name: Run headless Blender
+        env:
+          BLEND_FILE: ${{ inputs.blend_file }}
+          SCRIPT_PATH: ${{ inputs.script_path }}
+          EXTRA_ARGS: ${{ inputs.extra_args }}
+          RENDER_OUTPUT: ${{ inputs.render_output }}
+          ENABLE_XVFB: ${{ inputs.enable_xvfb }}
+        run: |
+          mkdir -p "$RENDER_OUTPUT"
+
+          CMD=(blender -b)
+          if [ -n "$BLEND_FILE" ]; then
+            test -f "$BLEND_FILE" || { echo "Blend file not found: $BLEND_FILE"; exit 1; }
+            CMD+=("$BLEND_FILE")
+          fi
+
+          if [ -n "$SCRIPT_PATH" ]; then
+            test -f "$SCRIPT_PATH" || { echo "Script not found: $SCRIPT_PATH"; exit 1; }
+            CMD+=(--python-exit-code 1 --python "$SCRIPT_PATH")
+            if [ -n "$EXTRA_ARGS" ]; then
+              # shellcheck disable=SC2206
+              EXTRA_ARRAY=($EXTRA_ARGS)
+              CMD+=(-- "${EXTRA_ARRAY[@]}")
+            fi
+          elif [ -n "$BLEND_FILE" ]; then
+            CMD+=(-o "//${RENDER_OUTPUT}/frame_####" -a)
+          else
+            echo "Provide either script_path or blend_file."
+            exit 1
+          fi
+
+          echo "Executing: ${CMD[*]}"
+          if [ "$ENABLE_XVFB" = "true" ]; then
+            LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a "${CMD[@]}"
+          else
+            "${CMD[@]}"
+          fi
+
+      - name: List rendered outputs
+        env:
+          RENDER_OUTPUT: ${{ inputs.render_output }}
+        run: |
+          echo "Contents of $RENDER_OUTPUT:"
+          ls -lh "$RENDER_OUTPUT" || true
+
+      - name: Upload render artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: blender-renders-${{ inputs.branch }}-${{ github.run_id }}
+          path: ${{ inputs.render_output }}
+          if-no-files-found: warn
+          retention-days: 14
