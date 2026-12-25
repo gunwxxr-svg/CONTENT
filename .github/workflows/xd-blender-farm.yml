@@ -27,17 +27,17 @@ on:
           - s3-pro-free
           - s2.1-pro-free
       fps:
-        description: "Native Blender render FPS (stitched & upscaled cleanly)"
+        description: "Native Blender render FPS"
         type: string
-        default: "15"
+        default: "20"
       res_x:
         description: "Native render width"
         type: string
-        default: "540"
+        default: "720"
       res_y:
         description: "Native render height"
         type: string
-        default: "960"
+        default: "1280"
       samples:
         description: "EEVEE samples per frame"
         type: string
@@ -70,7 +70,7 @@ jobs:
           mkdir -p out/sfx
           python3 scripts/build_sfx_pack.py --out out/sfx
 
-      - name: Build per-beat FREE Fish Audio VO (FISH_VOICE_ID) + timing.json + SFX mix
+      - name: Build SINGLE-TAKE uncut FREE Fish Audio VO (FISH_VOICE_ID) + timing.json + SFX mix
         env:
           FISH_AUDIO_API_KEY: ${{ secrets.FISH_AUDIO_API_KEY }}
           FISH_VOICE_ID: ${{ secrets.FISH_VOICE_ID }}
@@ -123,7 +123,7 @@ jobs:
             --version "$MAJOR_MINOR" \
             --profile core
 
-      - name: Build master .blend file with real MPFB2 humans
+      - name: Build master v3 .blend file (packed MPFB2 textures + acting + PBR clinic)
         env:
           VER: ${{ inputs.blender_version }}
           SCRIPT: ${{ inputs.builder_script }}
@@ -168,7 +168,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
 
     steps:
       - name: Checkout branch (for render_shard.py)
@@ -209,7 +209,7 @@ jobs:
           name: ep-blend-bundle-${{ github.run_id }}
           path: bundle
 
-      - name: Render shard frames
+      - name: Render shard as LOSSLESS PNG frames
         env:
           VER: ${{ inputs.blender_version }}
           SHARD: ${{ matrix.shard }}
@@ -219,34 +219,33 @@ jobs:
           RES_Y: ${{ inputs.res_y }}
           SAMPLES: ${{ inputs.samples }}
         run: |
-          NUM_SHARDS=10
+          NUM_SHARDS=16
           CHUNK=$(( (TOTAL + NUM_SHARDS - 1) / NUM_SHARDS ))
           START=$(( SHARD * CHUNK + 1 ))
           END=$(( START + CHUNK - 1 ))
           if [ "$END" -gt "$TOTAL" ]; then END="$TOTAL"; fi
-          echo "Shard $SHARD rendering f${START}..f${END} of $TOTAL"
-          mkdir -p chunk_out
-          PADDED=$(printf "%02d" "$SHARD")
+          echo "Shard $SHARD rendering lossless PNGs f${START}..f${END} of $TOTAL"
+          mkdir -p frames_out
           LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a "$HOME/.local/blender-${VER}/blender" -b \
             bundle/blender/ep01_broken_bone.blend \
             --python-exit-code 1 \
             --python "$EP_DIR/blender/render_shard.py" -- \
             --start "$START" --end "$END" \
-            --out "chunk_out/chunk_${PADDED}.mp4" \
+            --out-dir frames_out \
             --res-x "$RES_X" --res-y "$RES_Y" --samples "$SAMPLES"
-          ls -lh chunk_out/
+          ls frames_out | wc -l
 
-      - name: Upload shard video
+      - name: Upload shard PNG frames
         uses: actions/upload-artifact@v4
         with:
-          name: ep-chunk-${{ github.run_id }}-${{ matrix.shard }}
-          path: chunk_out/chunk_*.mp4
+          name: ep-pngs-${{ github.run_id }}-${{ matrix.shard }}
+          path: frames_out/frame_*.png
           retention-days: 3
 
   stitch:
     needs: [prepare, render]
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
 
     steps:
       - name: Checkout branch (for burn_captions.py)
@@ -265,24 +264,19 @@ jobs:
           name: ep-blend-bundle-${{ github.run_id }}
           path: bundle
 
-      - name: Download all 10 rendered shards
+      - name: Download all 16 PNG shards
         uses: actions/download-artifact@v4
         with:
-          pattern: ep-chunk-${{ github.run_id }}-*
+          pattern: ep-pngs-${{ github.run_id }}-*
           merge-multiple: true
-          path: chunks
+          path: all_frames
 
-      - name: Stitch shards + upscale 1080x1920 + burn ASS captions + mux VO/SFX
+      - name: Single-pass encode PNGs -> crisp 1080x1920 MP4 + clean captions + uncut VO/SFX
         env:
           EP_DIR: ${{ inputs.episode_dir }}
+          FPS: ${{ inputs.fps }}
         run: |
-          ls -lh chunks/
-          for f in $(ls chunks/chunk_*.mp4 | sort); do
-            echo "file '$(pwd)/$f'" >> concat.txt
-          done
-          cat concat.txt
-          ffmpeg -y -v error -f concat -safe 0 -i concat.txt -c copy stitched_silent.mp4
-
+          echo "Total PNG frames downloaded: $(ls all_frames/frame_*.png | wc -l)"
           python3 "$EP_DIR/blender/burn_captions.py" \
             --timing bundle/audio/timing.json \
             --out captions.ass \
@@ -291,28 +285,29 @@ jobs:
           mkdir -p final_out
           cp bundle/audio/timing.json final_out/
           cp bundle/audio/final_mix.m4a final_out/
+
+          # Single lossless->H.264 CRF 16 encode (ZERO double-encode fuzziness!)
           ffmpeg -y -v error \
-            -i stitched_silent.mp4 \
+            -framerate "$FPS" -start_number 1 -i all_frames/frame_%04d.png \
             -i bundle/audio/final_mix.m4a \
             -map 0:v -map 1:a \
-            -vf "fps=24,scale=1080:1920:flags=lanczos,ass=captions.ass" \
-            -c:v libx264 -preset medium -crf 18 -pix_fmt yuv420p \
+            -vf "scale=1080:1920:flags=lanczos+accurate_rnd+full_chroma_int,unsharp=3:3:0.35:3:3:0.0,ass=captions.ass" \
+            -c:v libx264 -preset slow -crf 16 -pix_fmt yuv420p \
             -c:a aac -b:a 192k -shortest -movflags +faststart \
-            final_out/ep01_blender_1080x1920.mp4
+            final_out/ep01_blender_v3_1080x1920.mp4
 
-          # Also generate final contact sheet of the finished captioned MP4
-          DUR=$(ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 final_out/ep01_blender_1080x1920.mp4)
+          DUR=$(ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 final_out/ep01_blender_v3_1080x1920.mp4)
           FPS_CS=$(python3 -c "print(max(12 / max(float('$DUR'), 1.0), 0.1))")
-          ffmpeg -y -v error -i final_out/ep01_blender_1080x1920.mp4 \
+          ffmpeg -y -v error -i final_out/ep01_blender_v3_1080x1920.mp4 \
             -vf "fps=${FPS_CS},scale=270:-1,tile=4x3:margin=4:padding=4:color=0x0b1524" \
-            -frames:v 1 -q:v 2 final_out/final_contact_sheet.jpg || true
+            -frames:v 1 -q:v 2 final_out/final_contact_sheet_v3.jpg || true
 
           ls -lh final_out/
-          ffprobe -v error -show_entries format=duration,size -show_entries stream=codec_name,width,height,r_frame_rate -of default=noprint_wrappers=1 final_out/ep01_blender_1080x1920.mp4
+          ffprobe -v error -show_entries format=duration,size -show_entries stream=codec_name,width,height,r_frame_rate -of default=noprint_wrappers=1 final_out/ep01_blender_v3_1080x1920.mp4
 
-      - name: Upload final Blender 1080x1920 MP4
+      - name: Upload final crisp v3 Blender 1080x1920 MP4
         uses: actions/upload-artifact@v4
         with:
-          name: xd-blender-final-${{ github.run_id }}
+          name: xd-blender-v3-${{ github.run_id }}
           path: final_out
           retention-days: 14
