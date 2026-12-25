@@ -18,12 +18,12 @@ No manual downloading needed for characters or core Foley SFX!
      `whoosh_whip`, `pop_ui`, `click_switch`, `impact_thud`, `riser_tension`, `fire_crackle`, `heartbeat`, `ding_reveal`, `paper_rustle`, `room_tone`
    - Drop any custom `.wav`/`.mp3` into `assets/sfx/` anytime to extend or override.
 
-3. **Voiceover (Fish Audio + Free Fallback)**
+3. **Voiceover (Fish Audio FREE Models Only + Free Fallback)**
    - Generator script: [`scripts/fish_tts.py`](fish_tts.py)
    - Add GitHub Actions Repository Secrets (Settings → Secrets and variables → Actions):
      - `FISH_AUDIO_API_KEY` — your Fish Audio API key
      - `FISH_VOICE_ID` *(optional)* — your chosen/licensed narrator `reference_id` from Fish Audio Voice Library (do NOT clone/use another creator's voice without permission)
-   - Default model: `s3-pro` (auto-retries `s2.1-pro-free` if quota/plan rejects, and falls back to free `edge-tts` if `--fallback-free` is enabled).
+   - **STRICT FREE-ONLY allowlist:** `s3-pro-free` (default) → `s2.1-pro-free` (backup) → `edge-tts` (final fallback with `--fallback-free`). Paid models are rejected in code.
 
 ## What You Still Provide Per Episode
 

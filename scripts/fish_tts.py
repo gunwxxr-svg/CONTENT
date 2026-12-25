@@ -1,12 +1,16 @@
-"""Fish Audio TTS generator for X D Films (with optional free edge-tts fallback).
+"""Fish Audio FREE-ONLY TTS generator for X D Films (with optional free edge-tts fallback).
 
-Reads narration lines from lines.json and generates audio/vo.mp3 using Fish Audio API.
+STRICT POLICY: Only FREE Fish Audio models are allowed:
+  - Primary (default): s3-pro-free
+  - Backup:            s2.1-pro-free
+Any paid model name is rejected immediately.
+
 API docs: POST https://api.fish.audio/v1/tts
 
 Environment variables (set as GitHub Actions Repository Secrets):
   FISH_AUDIO_API_KEY   Required for Fish Audio (never commit to git!)
   FISH_VOICE_ID        Optional reference_id for your chosen/licensed narrator voice
-  FISH_MODEL           Optional model header (default: s3-pro; e.g. s2.1-pro-free)
+  FISH_MODEL           Optional model override (MUST be s3-pro-free or s2.1-pro-free)
 
 Usage:
   python3 scripts/fish_tts.py --lines lines.json --out audio/vo.mp3
@@ -22,9 +26,18 @@ import urllib.request
 
 
 FISH_TTS_URL = "https://api.fish.audio/v1/tts"
+DEFAULT_MODEL = "s3-pro-free"
+BACKUP_MODEL = "s2.1-pro-free"
+ALLOWED_FREE_MODELS = (DEFAULT_MODEL, BACKUP_MODEL)
 
 
 def synthesize_fish(text: str, out_path: str, api_key: str, model: str, voice_id: str, audio_format: str) -> None:
+    if model not in ALLOWED_FREE_MODELS:
+        raise ValueError(
+            f"Refusing non-free/disallowed Fish Audio model '{model}'. "
+            f"Allowed FREE models only: {', '.join(ALLOWED_FREE_MODELS)}"
+        )
+
     payload = {
         "text": text,
         "format": audio_format,
@@ -49,7 +62,7 @@ def synthesize_fish(text: str, out_path: str, api_key: str, model: str, voice_id
     with urllib.request.urlopen(req, timeout=120) as resp:
         data = resp.read()
     if not data:
-        raise RuntimeError("Fish Audio returned empty audio response")
+        raise RuntimeError(f"Fish Audio ({model}) returned empty audio response")
     with open(out_path, "wb") as f:
         f.write(data)
 
@@ -62,13 +75,18 @@ def fallback_edge_tts(lines_path: str, out_path: str) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Generate narration via Fish Audio API (s3-pro / free models)")
+    parser = argparse.ArgumentParser(description="Generate narration via Fish Audio FREE models only")
     parser.add_argument("--lines", default="lines.json", help="Path to lines.json (list of strings)")
     parser.add_argument("--out", default="audio/vo.mp3", help="Output audio path")
-    parser.add_argument("--model", default=os.environ.get("FISH_MODEL", "s3-pro"), help="Fish Audio model header")
+    parser.add_argument(
+        "--model",
+        default=os.environ.get("FISH_MODEL", DEFAULT_MODEL),
+        choices=ALLOWED_FREE_MODELS,
+        help="Fish Audio FREE model (s3-pro-free default, s2.1-pro-free backup)",
+    )
     parser.add_argument("--voice-id", default=os.environ.get("FISH_VOICE_ID", ""), help="Fish Audio reference_id")
     parser.add_argument("--format", default="mp3", choices=("mp3", "wav", "pcm", "opus"), help="Output format")
-    parser.add_argument("--fallback-free", action="store_true", help="Fallback to edge-tts if Fish Audio fails/unset")
+    parser.add_argument("--fallback-free", action="store_true", help="Fallback to edge-tts if both Fish FREE models fail")
     args = parser.parse_args()
 
     with open(args.lines, "r", encoding="utf-8") as f:
@@ -85,32 +103,27 @@ def main() -> None:
             return
         raise SystemExit("FISH_AUDIO_API_KEY is not set. Add it as a GitHub Actions Secret (or pass --fallback-free).")
 
-    print(f"Generating Fish Audio VO ({len(text.split())} words, model={args.model}, custom_voice={bool(args.voice_id)})...", flush=True)
-    try:
-        synthesize_fish(text, args.out, api_key, args.model, args.voice_id.strip(), args.format)
-        print(f"Saved: {args.out} ({os.path.getsize(args.out):,} bytes)", flush=True)
-    except urllib.error.HTTPError as e:
-        err_body = e.read().decode("utf-8", errors="replace")[:400]
-        print(f"Fish Audio HTTP {e.code}: {err_body}", file=sys.stderr, flush=True)
-        # Auto-try free model if s3-pro fails due to quota/plan and user didn't already pick free
-        if args.model != "s2.1-pro-free":
-            print("Retrying with Fish Audio model=s2.1-pro-free...", flush=True)
-            try:
-                synthesize_fish(text, args.out, api_key, "s2.1-pro-free", args.voice_id.strip(), args.format)
-                print(f"Saved (s2.1-pro-free): {args.out} ({os.path.getsize(args.out):,} bytes)", flush=True)
-                return
-            except Exception as e2:
-                print(f"s2.1-pro-free retry failed: {e2}", file=sys.stderr, flush=True)
-        if args.fallback_free:
-            fallback_edge_tts(args.lines, args.out)
+    # Build strict free-only try order: requested free model first, other free model second
+    try_models = [args.model] + [m for m in ALLOWED_FREE_MODELS if m != args.model]
+    last_err = None
+    for model in try_models:
+        print(f"Generating Fish Audio VO ({len(text.split())} words, model={model}, custom_voice={bool(args.voice_id)})...", flush=True)
+        try:
+            synthesize_fish(text, args.out, api_key, model, args.voice_id.strip(), args.format)
+            print(f"Saved ({model}): {args.out} ({os.path.getsize(args.out):,} bytes)", flush=True)
             return
-        raise
-    except Exception as e:
-        print(f"Fish Audio error: {e}", file=sys.stderr, flush=True)
-        if args.fallback_free:
-            fallback_edge_tts(args.lines, args.out)
-            return
-        raise
+        except urllib.error.HTTPError as e:
+            err_body = e.read().decode("utf-8", errors="replace")[:400]
+            print(f"Fish Audio ({model}) HTTP {e.code}: {err_body}", file=sys.stderr, flush=True)
+            last_err = e
+        except Exception as e:
+            print(f"Fish Audio ({model}) error: {e}", file=sys.stderr, flush=True)
+            last_err = e
+
+    if args.fallback_free:
+        fallback_edge_tts(args.lines, args.out)
+        return
+    raise last_err if last_err else RuntimeError("All Fish Audio FREE models failed")
 
 
 if __name__ == "__main__":

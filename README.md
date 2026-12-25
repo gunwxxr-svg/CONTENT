@@ -20,7 +20,7 @@ x-d-films/
 │   ├── blender-skills/       # 30 curated Blender specialist skills (director, lighting, camera, animation, rigging, VFX, QA, etc.)
 │   └── reel-pack/            # Curated 8-layer pipeline docs + 24 Blender reel/QA skills & scripts
 ├── scripts/
-│   ├── fish_tts.py           # Fish Audio API TTS (s3-pro / s2.1-pro-free) with free edge-tts fallback
+│   ├── fish_tts.py           # Fish Audio FREE-ONLY TTS (s3-pro-free / s2.1-pro-free) + edge-tts fallback
 │   ├── free_tts.py           # Free edge-tts drop-in voiceover generator (no paid API key required)
 │   ├── build_sfx_pack.py     # Generates 10 CC0 Foley SFX WAVs via ffmpeg (zero downloads)
 │   ├── install_mpfb_packs.py # Automated MPFB2 v2.0.18 + MakeHuman CC0 packs installer for CI
@@ -38,7 +38,7 @@ x-d-films/
 
 ## GitHub Actions Workflows (Triggered from `main`)
 
-1. **`X D Films — Full Production Pipeline`** (`xd-produce-episode.yml`) — **All-in-one CI runner**: builds CC0 Foley SFX pack, generates VO via Fish Audio (`s3-pro` / `s2.1-pro-free`, auto-fallback to `edge-tts`), caches & installs **MPFB2 + MakeHuman CC0 packs**, verifies Blender 5.2/5.3, and renders via `blender-mpfb` or `threejs`.
+1. **`X D Films — Full Production Pipeline`** (`xd-produce-episode.yml`) — **All-in-one CI runner**: builds CC0 Foley SFX pack, generates VO via Fish Audio FREE models only (`s3-pro-free` default / `s2.1-pro-free` backup, auto-fallback to `edge-tts`), caches & installs **MPFB2 + MakeHuman CC0 packs**, verifies Blender 5.2/5.3, and renders via `blender-mpfb` or `threejs`.
 2. **`Headless Blender Render`** (`blender-render.yml`) — Standalone Blender `5.3.1` / `5.2.6` render runner.
 3. **`X D Films — Three.js Render`** (`xd-threejs-render.yml`) — Fast CPU Three.js stills/video renderer.
 4. **`Extract Reference Video Frames`** (`extract-frames.yml`) — Reusable `ffmpeg`/`ffprobe` analyzer.
@@ -47,7 +47,7 @@ x-d-films/
 
 - [x] **MPFB2 + MakeHuman CC0 asset packs** — automated via `scripts/install_mpfb_packs.py` (cached on GitHub Actions; `core` ~653 MB / `full` ~746 MB).
 - [x] **Foley SFX pack** — automated CC0 generator via `scripts/build_sfx_pack.py` (10 core WAV SFX, extendable via `assets/sfx/`).
-- [x] **Voiceover pipeline** — `scripts/fish_tts.py` (`s3-pro` / `s2.1-pro-free`) + free `edge-tts` fallback.
-- [ ] **GitHub Secrets (User to add):** `FISH_AUDIO_API_KEY` (+ optional `FISH_VOICE_ID` for your chosen/licensed voice).
+- [x] **Voiceover pipeline** — `scripts/fish_tts.py` (**FREE ONLY:** `s3-pro-free` default / `s2.1-pro-free` backup) + free `edge-tts` fallback.
+- [x] **GitHub Secret:** `FISH_AUDIO_API_KEY` stored as encrypted repo secret *(optional `FISH_VOICE_ID` can be added anytime)*.
 - [ ] **Episode-specific rigged animals / custom hero props** — `pipelines/blender/template/assets/` ships 1 CC0 horse; add CC0 `.glb`/`.blend` models per story type (wildlife, vehicles, medical props, etc.).
 - [ ] **Optional background music loops** (`assets/music/`) — or `ELEVENLABS_API_KEY` if using `template/bgm.py`.
