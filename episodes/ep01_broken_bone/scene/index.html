@@ -1,0 +1,63 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>X D Films — EP01 How a Broken Bone Heals</title>
+<style>
+  @font-face {
+    font-family: 'Cap';
+    src: url('node_modules/@fontsource/montserrat/files/montserrat-latin-700-normal.woff2') format('woff2');
+    font-weight: 700;
+  }
+  @font-face {
+    font-family: 'Cap8';
+    src: url('node_modules/@fontsource/montserrat/files/montserrat-latin-800-normal.woff2') format('woff2');
+    font-weight: 800;
+  }
+  html, body { margin: 0; background: #07111e; overflow: hidden; }
+  #stage { position: relative; width: 720px; height: 1280px; }
+  canvas { display: block; }
+  #cap {
+    position: absolute; left: 28px; right: 28px; top: 928px; text-align: center;
+    font: 800 46px/1.12 'Cap8', 'Cap', sans-serif; color: #ffffff; letter-spacing: -0.4px;
+    text-shadow: 0 2px 3px rgba(0,0,0,.78), 0 4px 16px rgba(0,0,0,.65), 0 0 28px rgba(0,0,0,.35);
+    -webkit-text-stroke: 1.2px rgba(0,0,0,.35);
+  }
+  #stageBadge {
+    position: absolute; left: 50%; top: 108px; transform: translateX(-50%);
+    padding: 8px 20px; border-radius: 999px;
+    background: rgba(8, 22, 40, 0.58);
+    border: 1.5px solid rgba(110, 220, 255, 0.45);
+    backdrop-filter: blur(8px);
+    color: #dff6ff; font: 700 20px/1 'Cap', sans-serif; letter-spacing: 2.2px;
+    text-transform: uppercase; opacity: 0;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+  }
+  #weekBarWrap {
+    position: absolute; left: 50%; top: 158px; transform: translateX(-50%);
+    width: 240px; height: 5px; border-radius: 99px;
+    background: rgba(255,255,255,0.16); overflow: hidden; opacity: 0;
+  }
+  #weekBar {
+    width: 0%; height: 100%; border-radius: 99px;
+    background: linear-gradient(90deg, #ff5f6d, #38e8ff, #6effa3);
+  }
+  #fade { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "./node_modules/three/build/three.module.js",
+  "three/addons/": "./node_modules/three/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="stage">
+  <div id="stageBadge">DAY 1</div>
+  <div id="weekBarWrap"><div id="weekBar"></div></div>
+  <div id="cap"></div>
+  <div id="fade"></div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
