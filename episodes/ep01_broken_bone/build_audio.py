@@ -1,11 +1,13 @@
-"""Build per-beat FREE Fish Audio VO, exact timing.json, captions.json, and SFX-mixed audio.
+"""Single-take UNCUT FREE Fish Audio VO + exact beat timing + CC0 Foley SFX mix.
 
-STRICT FREE POLICY: Uses ONLY s3-pro-free (default) -> s2.1-pro-free (backup) -> edge-tts fallback.
+Fixes mid-sentence cuts/tone jumps by synthesizing the ENTIRE narration in ONE single
+Fish Audio API call (s3-pro-free default -> s2.1-pro-free backup -> edge-tts fallback).
 Never calls any paid Fish Audio model.
 """
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -31,7 +33,6 @@ def chunk_words(line: str, max_words: int = 3) -> list[str]:
     chunks = []
     i = 0
     while i < len(words):
-        # Keep short punchy 2-3 word chunks matching Zack D caption pacing
         rem = len(words) - i
         take = 2 if rem == 4 else min(max_words, rem)
         chunks.append(" ".join(words[i : i + take]))
@@ -39,25 +40,23 @@ def chunk_words(line: str, max_words: int = 3) -> list[str]:
     return chunks
 
 
-def generate_segment(text: str, out_path: str, model: str, voice_id: str, api_key: str) -> str:
-    tmp_lines = out_path + ".lines.json"
-    with open(tmp_lines, "w", encoding="utf-8") as f:
-        json.dump([text], f)
-    try:
-        if api_key:
-            try_models = [model] + [m for m in fish_tts.ALLOWED_FREE_MODELS if m != model]
-            for m in try_models:
-                try:
-                    fish_tts.synthesize_fish(text, out_path, api_key, m, voice_id, "mp3")
-                    return m
-                except Exception as e:
-                    print(f"  WARN segment Fish ({m}) failed: {e}", flush=True)
-        # Final free fallback
-        fish_tts.fallback_edge_tts(tmp_lines, out_path)
-        return "edge-tts-free"
-    finally:
-        if os.path.exists(tmp_lines):
-            os.remove(tmp_lines)
+def detect_pauses(wav_path: str) -> list[float]:
+    """Return midpoints of natural pauses in the single-take narration."""
+    proc = subprocess.run(
+        [
+            "ffmpeg", "-i", wav_path,
+            "-af", "silencedetect=noise=-34dB:d=0.16",
+            "-f", "null", "-",
+        ],
+        capture_output=True, text=True,
+    )
+    starts = [float(x) for x in re.findall(r"silence_start:\s*([0-9.]+)", proc.stderr)]
+    ends = [float(x) for x in re.findall(r"silence_end:\s*([0-9.]+)", proc.stderr)]
+    mids = []
+    for s, e in zip(starts, ends):
+        if s > 0.3:
+            mids.append((s + e) * 0.5)
+    return mids
 
 
 def main() -> None:
@@ -66,108 +65,120 @@ def main() -> None:
     parser.add_argument("--sfx-dir", default="out/sfx")
     parser.add_argument("--out-dir", default="out/ep01/audio")
     parser.add_argument("--model", default="s3-pro-free", choices=fish_tts.ALLOWED_FREE_MODELS)
-    parser.add_argument("--tail-hold", type=float, default=0.7, help="Caption-free ending hold in seconds")
+    parser.add_argument("--tail-hold", type=float, default=0.7)
     args = parser.parse_args()
 
     os.makedirs(args.out_dir, exist_ok=True)
     with open(args.lines, "r", encoding="utf-8") as f:
         lines = json.load(f)
 
+    full_text = " ".join(str(x).strip() for x in lines if str(x).strip())
     api_key = os.environ.get("FISH_AUDIO_API_KEY", "").strip()
     voice_id = os.environ.get("FISH_VOICE_ID", "").strip()
 
-    # 1. Generate each narration beat cleanly so visuals sync to exact millisecond boundaries
-    seg_wavs = []
-    segments = []
-    captions = []
-    t = 0.0
-    gap = 0.08  # tiny crisp breath between sentences
+    raw_mp3 = os.path.join(args.out_dir, "vo_single.mp3")
+    used_model = "edge-tts-free"
 
-    for idx, line in enumerate(lines):
-        mp3_path = os.path.join(args.out_dir, f"seg_{idx:02d}.mp3")
-        wav_path = os.path.join(args.out_dir, f"seg_{idx:02d}.wav")
-        used = generate_segment(line, mp3_path, args.model, voice_id, api_key)
-        # Trim ONLY true leading/trailing silence (areverse trick NEVER cuts mid-sentence pauses!)
-        subprocess.check_call([
-            "ffmpeg", "-y", "-v", "error", "-i", mp3_path,
-            "-af", (
-                "silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.04,"
-                "areverse,"
-                "silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.06,"
-                "areverse"
-            ),
-            "-ar", "44100", "-ac", "1", wav_path,
-        ])
-        dur = ffprobe_duration(wav_path)
-        min_expected = max(0.8, len(line.split()) * 0.20)
-        if dur < min_expected:
-            # Safety fallback: use full untrimmed Fish Audio segment
-            print(f"  WARN trimmed dur {dur:.2f}s < {min_expected:.2f}s, using full mp3", flush=True)
-            subprocess.check_call([
-                "ffmpeg", "-y", "-v", "error", "-i", mp3_path,
-                "-ar", "44100", "-ac", "1", wav_path,
-            ])
-            dur = ffprobe_duration(wav_path)
+    if api_key:
+        try_models = [args.model] + [m for m in fish_tts.ALLOWED_FREE_MODELS if m != args.model]
+        for m in try_models:
+            try:
+                print(f"[VO] Generating SINGLE-TAKE uncut narration ({len(full_text.split())} words, model={m})...", flush=True)
+                fish_tts.synthesize_fish(full_text, raw_mp3, api_key, m, voice_id, "mp3")
+                used_model = m
+                break
+            except Exception as e:
+                print(f"[VO] WARN {m} failed: {e}", flush=True)
+    if not os.path.exists(raw_mp3) or os.path.getsize(raw_mp3) < 2000:
+        fish_tts.fallback_edge_tts(args.lines, raw_mp3)
+        used_model = "edge-tts-free"
 
-        start = round(t, 3)
-        end = round(t + dur, 3)
-        print(f"Beat {idx} [{used}]: {start:.2f}s -> {end:.2f}s ({dur:.2f}s) | {line}", flush=True)
-        segments.append({"index": idx, "start": start, "end": end, "duration": round(dur, 3), "text": line, "model": used})
-        seg_wavs.append(wav_path)
-
-        # Spread 1-3 word captions proportionally by character count across this beat
-        chunks = chunk_words(line, max_words=3)
-        weights = [max(len(c), 3) for c in chunks]
-        total_w = sum(weights)
-        ct = start
-        for c, w in zip(chunks, weights):
-            cdur = dur * (w / total_w)
-            captions.append([round(ct, 3), c, round(ct + cdur, 3)])
-            ct += cdur
-
-        t = end + gap
-
-    total_dur = round(segments[-1]["end"] + args.tail_hold, 3)
-
-    # 2. Concatenate segments into vo_clean.wav with exact silence gaps + tail hold
-    inputs = []
-    filter_parts = []
-    for i, wp in enumerate(seg_wavs):
-        inputs.extend(["-i", wp])
-        delay_ms = int(round(segments[i]["start"] * 1000))
-        filter_parts.append(f"[{i}:a]adelay={delay_ms}|{delay_ms},apad=whole_dur={total_dur}[a{i}]")
-    amix_in = "".join(f"[a{i}]" for i in range(len(seg_wavs)))
-    filter_complex = ";".join(filter_parts) + f";{amix_in}amix=inputs={len(seg_wavs)}:normalize=0,volume=1.0[vo]"
+    # Trim ONLY outer leading/trailing silence (NEVER touch anything inside the take!)
     vo_wav = os.path.join(args.out_dir, "vo_clean.wav")
     subprocess.check_call([
-        "ffmpeg", "-y", "-v", "error", *inputs,
-        "-filter_complex", filter_complex, "-map", "[vo]",
-        "-t", str(total_dur), "-ar", "44100", "-ac", "1", vo_wav,
+        "ffmpeg", "-y", "-v", "error", "-i", raw_mp3,
+        "-af", (
+            "silenceremove=start_periods=1:start_threshold=-46dB:start_silence=0.05,"
+            "areverse,"
+            "silenceremove=start_periods=1:start_threshold=-46dB:start_silence=0.08,"
+            "areverse"
+        ),
+        "-ar", "44100", "-ac", "1", vo_wav,
+    ])
+    vo_dur = ffprobe_duration(vo_wav)
+    if vo_dur < max(5.0, len(full_text.split()) * 0.18):
+        subprocess.check_call(["ffmpeg", "-y", "-v", "error", "-i", raw_mp3, "-ar", "44100", "-ac", "1", vo_wav])
+        vo_dur = ffprobe_duration(vo_wav)
+
+    print(f"[VO] Single-take OK [{used_model}] duration={vo_dur:.2f}s (ZERO internal cuts!)", flush=True)
+
+    # Align the 6 script beats cleanly to expected character ratios, snapped gently to nearest natural pause
+    char_counts = [max(len(x.strip()), 1) for x in lines]
+    total_chars = sum(char_counts)
+    pauses = [p for p in detect_pauses(vo_wav) if 0.5 < p < vo_dur - 0.5]
+    print(f"[VO] Detected {len(pauses)} natural pauses: {[round(p,2) for p in pauses]}", flush=True)
+
+    boundaries = [0.0]
+    acc = 0.0
+    for c in char_counts[:-1]:
+        acc += c
+        expected = vo_dur * (acc / total_chars)
+        # Snap within +/- 0.65s to a real pause if one sits right nearby
+        near = [p for p in pauses if abs(p - expected) <= 0.65 and p > boundaries[-1] + 1.2]
+        chosen = min(near, key=lambda p: abs(p - expected)) if near else expected
+        boundaries.append(round(chosen, 3))
+    boundaries.append(round(vo_dur, 3))
+
+    segments = []
+    captions = []
+    for idx, line in enumerate(lines):
+        s, e = boundaries[idx], boundaries[idx + 1]
+        segments.append({
+            "index": idx, "start": s, "end": e, "duration": round(e - s, 3),
+            "text": line, "model": used_model,
+        })
+        print(f"  Beat {idx}: {s:.2f}s -> {e:.2f}s | {line}", flush=True)
+
+        chunks = chunk_words(line, max_words=3)
+        weights = [max(len(ch), 3) for ch in chunks]
+        tw = sum(weights)
+        ct = s
+        for ch, w in zip(chunks, weights):
+            cd = (e - s) * (w / tw)
+            captions.append([round(ct, 3), ch, round(ct + cd, 3)])
+            ct += cd
+
+    total_dur = round(vo_dur + args.tail_hold, 3)
+
+    # Pad tail hold cleanly on single-take VO
+    vo_padded = os.path.join(args.out_dir, "vo_padded.wav")
+    subprocess.check_call([
+        "ffmpeg", "-y", "-v", "error", "-i", vo_wav,
+        "-af", f"apad=whole_dur={total_dur}",
+        "-t", str(total_dur), "-ar", "44100", "-ac", "1", vo_padded,
     ])
 
-    # 3. Mix timed CC0 Foley SFX + subtle room tone bed with VO, normalized to -14 LUFS
+    # Mix subtle CC0 Foley SFX under uncut single-take VO, normalized to -14 LUFS
     s = segments
     sfx_events = [
-        # (filename, time_sec, volume_gain)
-        ("room_tone.wav", 0.0, 0.25),
-        ("impact_thud.wav", s[0]["start"] + 0.35, 0.72),          # bone fracture snap
-        ("whoosh_whip.wav", s[0]["start"] + s[0]["duration"] * 0.52, 0.35),  # align hands
-        ("paper_rustle.wav", s[0]["start"] + s[0]["duration"] * 0.72, 0.40), # cast wrap start
-        ("click_switch.wav", s[1]["start"] + 0.30, 0.42),         # cast locks
-        ("whoosh_whip.wav", s[1]["start"] + s[1]["duration"] * 0.55, 0.48),  # X-ray cutaway zoom
-        ("heartbeat.wav", s[2]["start"] + 0.15, 0.34),            # blood pool/clot
-        ("pop_ui.wav", s[2]["start"] + s[2]["duration"] * 0.52, 0.32),       # immune cells highlight
-        ("riser_tension.wav", s[3]["start"] + 0.10, 0.28),        # collagen bridge build
-        ("pop_ui.wav", s[3]["start"] + s[3]["duration"] * 0.58, 0.30),       # cartilage seal
-        ("whoosh_whip.wav", s[4]["start"] + 0.05, 0.40),          # transition to minerals
-        ("riser_tension.wav", s[4]["start"] + 0.40, 0.30),        # solidifying bone
-        ("pop_ui.wav", s[4]["start"] + s[4]["duration"] * 0.65, 0.34),       # solid bone lock
-        ("click_switch.wav", s[5]["start"] + 0.45, 0.45),         # cast splits open
-        ("whoosh_whip.wav", s[5]["start"] + 0.70, 0.42),          # cast lifts away
-        ("ding_reveal.wav", s[5]["end"] - 0.15, 0.46),            # healed payoff chime
+        ("room_tone.wav", 0.0, 0.22),
+        ("impact_thud.wav", s[0]["start"] + 0.35, 0.68),
+        ("whoosh_whip.wav", s[0]["start"] + s[0]["duration"] * 0.54, 0.30),
+        ("paper_rustle.wav", s[0]["start"] + s[0]["duration"] * 0.72, 0.36),
+        ("click_switch.wav", s[1]["start"] + 0.25, 0.38),
+        ("whoosh_whip.wav", s[1]["start"] + s[1]["duration"] * 0.55, 0.42),
+        ("heartbeat.wav", s[2]["start"] + 0.15, 0.30),
+        ("pop_ui.wav", s[2]["start"] + s[2]["duration"] * 0.50, 0.28),
+        ("riser_tension.wav", s[3]["start"] + 0.12, 0.24),
+        ("pop_ui.wav", s[3]["start"] + s[3]["duration"] * 0.58, 0.26),
+        ("whoosh_whip.wav", s[4]["start"] + 0.08, 0.34),
+        ("riser_tension.wav", s[4]["start"] + 0.40, 0.26),
+        ("click_switch.wav", s[5]["start"] + 0.45, 0.40),
+        ("whoosh_whip.wav", s[5]["start"] + 0.72, 0.36),
+        ("ding_reveal.wav", s[5]["end"] - 0.12, 0.42),
     ]
 
-    mix_inputs = ["-i", vo_wav]
+    mix_inputs = ["-i", vo_padded]
     mix_parts = ["[0:a]volume=1.0[m0]"]
     valid_count = 1
     for fname, ts, vol in sfx_events:
@@ -197,12 +208,12 @@ def main() -> None:
         "segments": segments,
         "captions": captions,
         "audio_file": "final_mix.m4a",
+        "single_take": True,
     }
     timing_path = os.path.join(args.out_dir, "timing.json")
     with open(timing_path, "w", encoding="utf-8") as f:
         json.dump(timing, f, indent=2)
-
-    print(f"\nDONE! total_duration={total_dur:.2f}s | captions={len(captions)} | mix={final_m4a}", flush=True)
+    print(f"\nDONE! single_take=True total_duration={total_dur:.2f}s | captions={len(captions)}", flush=True)
 
 
 if __name__ == "__main__":
