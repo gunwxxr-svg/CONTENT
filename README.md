@@ -22,8 +22,12 @@ Multi-page content repository for YouTube and Instagram channels. Each page has 
 
 ## Headless Blender (GitHub Actions)
 
-Workflow file: [`.github/workflows/blender-render.yml`](.github/workflows/blender-render.yml)
+Workflows on `main`:
+- [`.github/workflows/xd-produce-episode.yml`](.github/workflows/xd-produce-episode.yml) — All-in-one X D Films pipeline (CC0 Foley SFX + Fish Audio/`edge-tts` VO + cached MPFB2 & MakeHuman CC0 packs + Blender 5.2/5.3 or Three.js render).
+- [`.github/workflows/blender-render.yml`](.github/workflows/blender-render.yml) — Standalone headless Blender render (`5.3.1` / `5.2.6` / `4.5.18`).
+- [`.github/workflows/xd-threejs-render.yml`](.github/workflows/xd-threejs-render.yml) — Fast CPU Three.js stills/video renderer.
+- [`.github/workflows/extract-frames.yml`](.github/workflows/extract-frames.yml) — Reusable reference video contact-sheet extractor.
 
-- Go to **GitHub → Actions → Headless Blender Render → Run workflow**.
-- Pick any `branch` (`main` or any content page branch), `blender_version` (default `5.3.1`; `5.2.6` and `4.5.18` also work), and `script_path` (default `blender/smoke_test.py`) or `blend_file`.
-- Outputs are uploaded as a workflow artifact (`renders/`).
+Required optional secrets for Fish Audio (**Settings → Secrets and variables → Actions**):
+- `FISH_AUDIO_API_KEY`
+- `FISH_VOICE_ID` *(optional narrator `reference_id`)*

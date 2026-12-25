@@ -1,0 +1,215 @@
+name: X D Films — Full Production Pipeline
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: "Content branch to run"
+        type: string
+        default: "x-d-films"
+      engine:
+        description: "Render engine (blender-mpfb = photoreal MPFB2 humans; threejs = fast CPU cartoon 3D)"
+        type: choice
+        default: "blender-mpfb"
+        options:
+          - blender-mpfb
+          - threejs
+      blender_version:
+        description: "Blender version for blender-mpfb (e.g. 5.2.6 or 5.3.1)"
+        type: string
+        default: "5.2.6"
+      mpfb_profile:
+        description: "MakeHuman CC0 asset pack profile"
+        type: choice
+        default: "core"
+        options:
+          - core
+          - full
+      lines_json_path:
+        description: "Path to episode lines.json inside repo"
+        type: string
+        default: "pipelines/blender/template/lines.json"
+      tts_model:
+        description: "TTS model (s3-pro, s2.1-pro-free, or edge-tts-free)"
+        type: choice
+        default: "s3-pro"
+        options:
+          - s3-pro
+          - s2.1-pro-free
+          - edge-tts-free
+      script_path:
+        description: "Optional Blender scene script to execute after MPFB2 setup"
+        type: string
+        default: ""
+      blend_file:
+        description: "Optional .blend file to render"
+        type: string
+        default: ""
+      threejs_mode:
+        description: "For engine=threejs: stills or video"
+        type: choice
+        default: "stills"
+        options:
+          - stills
+          - video
+      threejs_project_dir:
+        description: "For engine=threejs: project folder containing render.mjs"
+        type: string
+        default: "pipelines/threejs/engine"
+
+jobs:
+  produce:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch }}
+
+      - name: Install system tools (ffmpeg, xvfb, GL libs)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            curl xz-utils ffmpeg xvfb python3-pip \
+            libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 \
+            libsm6 libice6 libfontconfig1 libgl1 libegl1 libgl1-mesa-dri
+
+      - name: Install Python TTS fallback (edge-tts)
+        run: python3 -m pip install --break-system-packages -q edge-tts
+
+      - name: Build CC0 Foley SFX pack
+        run: |
+          mkdir -p out/sfx
+          python3 scripts/build_sfx_pack.py --out out/sfx
+          ls -lh out/sfx
+
+      - name: Generate Voiceover (Fish Audio or free edge-tts)
+        env:
+          FISH_AUDIO_API_KEY: ${{ secrets.FISH_AUDIO_API_KEY }}
+          FISH_VOICE_ID: ${{ secrets.FISH_VOICE_ID }}
+          TTS_MODEL: ${{ inputs.tts_model }}
+          LINES_PATH: ${{ inputs.lines_json_path }}
+        run: |
+          mkdir -p out/audio
+          if [ "$TTS_MODEL" = "edge-tts-free" ]; then
+            python3 scripts/free_tts.py --lines "$LINES_PATH" --out out/audio/vo.mp3
+          else
+            python3 scripts/fish_tts.py --lines "$LINES_PATH" --out out/audio/vo.mp3 --model "$TTS_MODEL" --fallback-free
+          fi
+          ls -lh out/audio/vo.mp3
+
+      # ---- Blender + MPFB2 Path ----
+      - name: Cache Blender binary
+        if: inputs.engine == 'blender-mpfb'
+        id: cache-blender
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/blender-${{ inputs.blender_version }}
+          key: blender-linux-x64-${{ inputs.blender_version }}
+
+      - name: Download Blender binary
+        if: inputs.engine == 'blender-mpfb' && steps.cache-blender.outputs.cache-hit != 'true'
+        env:
+          VER: ${{ inputs.blender_version }}
+        run: |
+          MAJOR_MINOR="$(echo "$VER" | cut -d. -f1,2)"
+          URL="https://download.blender.org/release/Blender${MAJOR_MINOR}/blender-${VER}-linux-x64.tar.xz"
+          echo "Downloading $URL"
+          curl -fL --retry 3 -o "$RUNNER_TEMP/blender.tar.xz" "$URL"
+          mkdir -p "$HOME/.local/blender-${VER}"
+          tar -xf "$RUNNER_TEMP/blender.tar.xz" -C "$HOME/.local/blender-${VER}" --strip-components=1
+          rm -f "$RUNNER_TEMP/blender.tar.xz"
+
+      - name: Add Blender to PATH
+        if: inputs.engine == 'blender-mpfb'
+        env:
+          VER: ${{ inputs.blender_version }}
+        run: |
+          echo "$HOME/.local/blender-${VER}" >> "$GITHUB_PATH"
+          "$HOME/.local/blender-${VER}/blender" --version
+
+      - name: Cache MPFB2 + MakeHuman CC0 asset packs
+        if: inputs.engine == 'blender-mpfb'
+        id: cache-mpfb
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.config/blender
+            ~/.cache/mpfb_packs
+          key: mpfb2-v2.0.18-blender-${{ inputs.blender_version }}-${{ inputs.mpfb_profile }}
+
+      - name: Install MPFB2 extension and MakeHuman CC0 packs
+        if: inputs.engine == 'blender-mpfb' && steps.cache-mpfb.outputs.cache-hit != 'true'
+        env:
+          VER: ${{ inputs.blender_version }}
+          PROFILE: ${{ inputs.mpfb_profile }}
+        run: |
+          MAJOR_MINOR="$(echo "$VER" | cut -d. -f1,2)"
+          python3 scripts/install_mpfb_packs.py \
+            --blender "$HOME/.local/blender-${VER}/blender" \
+            --version "$MAJOR_MINOR" \
+            --profile "$PROFILE"
+
+      - name: Verify MPFB2 loads in headless Blender
+        if: inputs.engine == 'blender-mpfb'
+        run: |
+          blender -b --python-expr "import bpy; print('BLENDER:', bpy.app.version_string); print('EXTS:', [m for m in bpy.context.preferences.addons.keys() if 'mpfb' in m.lower()])"
+
+      - name: Run optional Blender scene script / render
+        if: inputs.engine == 'blender-mpfb' && (inputs.script_path != '' || inputs.blend_file != '')
+        env:
+          SCRIPT_PATH: ${{ inputs.script_path }}
+          BLEND_FILE: ${{ inputs.blend_file }}
+        run: |
+          mkdir -p out/renders
+          CMD=(blender -b)
+          [ -n "$BLEND_FILE" ] && CMD+=("$BLEND_FILE")
+          if [ -n "$SCRIPT_PATH" ]; then
+            CMD+=(--python-exit-code 1 --python "$SCRIPT_PATH")
+          else
+            CMD+=(-o "//out/renders/frame_####" -a)
+          fi
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a "${CMD[@]}"
+
+      # ---- Three.js Fast CPU Path ----
+      - name: Setup Node.js for Three.js
+        if: inputs.engine == 'threejs'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install Three.js kit and render
+        if: inputs.engine == 'threejs'
+        env:
+          PROJECT_DIR: ${{ inputs.threejs_project_dir }}
+          MODE: ${{ inputs.threejs_mode }}
+          GL: swiftshader
+        run: |
+          cd pipelines/threejs/kit
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          cd "$GITHUB_WORKSPACE"
+          ln -sfn "$GITHUB_WORKSPACE/pipelines/threejs/kit/node_modules" "$PROJECT_DIR/node_modules"
+          mkdir -p out/renders
+          cd "$PROJECT_DIR"
+          if [ "$MODE" = "stills" ]; then
+            node render.mjs stills "1.5,5.0,10.0,15.0,22.0" "$GITHUB_WORKSPACE/out/renders"
+          else
+            node render.mjs video "$GITHUB_WORKSPACE/out/renders/silent.mp4" 30
+            ffmpeg -y -v error -i "$GITHUB_WORKSPACE/out/renders/silent.mp4" -i "$GITHUB_WORKSPACE/out/audio/vo.mp3" \
+              -map 0:v -map 1:a -vf "scale=1080:1920:flags=lanczos" \
+              -c:v libx264 -crf 17 -pix_fmt yuv420p \
+              -af "apad,loudnorm=I=-14:TP=-1.5" -c:a aac -b:a 192k -shortest \
+              "$GITHUB_WORKSPACE/out/renders/final_1080x1920.mp4"
+          fi
+
+      - name: Upload production outputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xd-production-${{ inputs.engine }}-${{ github.run_id }}
+          path: out
+          if-no-files-found: warn
+          retention-days: 14
