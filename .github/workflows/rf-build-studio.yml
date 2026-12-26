@@ -105,7 +105,8 @@ jobs:
           rm -rf "$RUNNER_TEMP/rhubarb.zip" "$RUNNER_TEMP/rh_ext"
 
       - name: Verify Rhubarb binary
-        run: "$HOME/.local/rhubarb/rhubarb" --version
+        run: |
+          "$HOME/.local/rhubarb/rhubarb" --version
 
       - name: Build RelateFiles Studio v4 + 3D Mystery Board + Export Character (.glb/.fbx/.blend)
         env:
