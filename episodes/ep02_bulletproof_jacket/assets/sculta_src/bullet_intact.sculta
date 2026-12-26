@@ -1,0 +1,33 @@
+units("mm")
+
+# Sleek 9mm FMJ copper-jacketed ogive bullet (nose -> +X, base -> -X)
+# Scaled 3x (real 9mm is 9x15.5mm) — Blender scales down/up per wide vs macro shot
+_prof = [
+  (0.0, 0.0),
+  (12.2, 0.0),
+  (13.2, 1.6),
+  (13.5, 10.5),
+  (13.5, 22.0),
+  (13.1, 27.0),
+  (12.0, 32.0),
+  (10.0, 36.8),
+  (7.4, 41.0),
+  (4.4, 44.2),
+  (1.6, 46.0),
+  (0.0, 46.6)
+]
+_jacket = revolve(_prof, segs=40)
+  | rot(0, 90, 0)
+  | move(-20, 0, 0)
+
+# Cannelure crimping groove near base
+_groove = cyl(14.5, 1.8, segs=40, axis=x, at=(-6.5, 0, 0))
+  | cut(cyl(12.8, 4.0, segs=40, axis=x, at=(-6.5, 0, 0)))
+
+bullet_copper = _jacket
+  | cut(_groove)
+  | mat("fmj_copper", color=(0.88, 0.48, 0.22), metallic=0.94, roughness=0.20)
+
+# Exposed lead core plug visible at flat rear base
+lead_base = cyl(10.2, 2.0, segs=28, axis=x, at=(-19.2, 0, 0))
+  | mat("lead_core", color=(0.30, 0.32, 0.36), metallic=0.82, roughness=0.48)

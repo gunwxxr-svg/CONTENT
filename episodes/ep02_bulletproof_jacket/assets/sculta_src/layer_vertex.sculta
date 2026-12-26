@@ -1,0 +1,32 @@
+units("mm")
+
+# LAYER 3: Vertex Layer (Updated Stronger Aramid Composite — charcoal/titanium + teal X-bracing!)
+_sapi_pts = [
+  (-128, -155), (128, -155), (128, 82), (72, 155), (-72, 155), (-128, 82)
+]
+_frame_cut = extrude2d(_sapi_pts | offset2d(-16), -18, 18) | rot(90, 0, 90)
+vertex_frame = extrude2d(_sapi_pts | offset2d(5), -13, 13)
+  | rot(90, 0, 90)
+  | cut(_frame_cut)
+  | mat("vertex_titanium_trim", color=(0.24, 0.28, 0.34), metallic=0.72, roughness=0.30)
+
+vertex_core = extrude2d(_sapi_pts, -9, 9)
+  | rot(90, 0, 90)
+  | mat("vertex_slate_core", color=(0.14, 0.20, 0.26), metallic=0.38, roughness=0.42)
+
+# Tight diagonal X-braced high-tensile fiber bars (clipped to plate bounds)
+_plate_mask = extrude2d(_sapi_pts | offset2d(-4), -22, 22) | rot(90, 0, 90)
+diag_a = union([
+  box(4.6, 11, 310, at=(-10.2, -90 + i * 36, -8)) | rot(34, 0, 0)
+  for i in range(6)
+]) | intersect(_plate_mask) | mat("vertex_fiber_teal", color=(0.18, 0.78, 0.86), metallic=0.52, roughness=0.26)
+
+diag_b = union([
+  box(4.6, 11, 310, at=(-12.0, -90 + i * 36, -8)) | rot(-34, 0, 0)
+  for i in range(6)
+]) | intersect(_plate_mask) | mat("vertex_fiber_steel", color=(0.42, 0.50, 0.60), metallic=0.78, roughness=0.24)
+
+# Center reinforced armor spine hex ring
+vertex_core_ring = cyl(48, 8, segs=6, axis=x, at=(-12.2, 0, 0))
+  | cut(cyl(31, 14, segs=6, axis=x, at=(-12.2, 0, 0)))
+  | mat("vertex_accent_cyan", color=(0.20, 0.94, 1.0), metallic=0.35, roughness=0.20, emissive=(0.08, 0.52, 0.66))

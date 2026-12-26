@@ -1,0 +1,34 @@
+units("mm")
+
+# LAYER 2: Aramid Fiber (Kevlar) — rich golden interwoven basketweave grid!
+_sapi_pts = [
+  (-128, -155), (128, -155), (128, 82), (72, 155), (-72, 155), (-128, 82)
+]
+_frame_cut = extrude2d(_sapi_pts | offset2d(-16), -18, 18) | rot(90, 0, 90)
+aramid_frame = extrude2d(_sapi_pts | offset2d(5), -11, 11)
+  | rot(90, 0, 90)
+  | cut(_frame_cut)
+  | mat("kevlar_edge_tape", color=(0.14, 0.12, 0.10), metallic=0.0, roughness=0.80)
+
+# Solid backing core behind the weave so zero gaps show light through edges
+aramid_core = extrude2d(_sapi_pts, -7, 7)
+  | rot(90, 0, 90)
+  | mat("kevlar_backing", color=(0.64, 0.45, 0.10), metallic=0.05, roughness=0.62)
+
+# True 3D basketweave horizontal & vertical golden ribbons on front (-X) face
+_h_ribbon = box(4.2, 224, 13, at=(-9.0, 0, 0)) | bevel(all, 1.0, segs=1)
+_v_ribbon = box(4.2, 13, 256, at=(-10.2, 0, -10)) | bevel(all, 1.0, segs=1)
+
+_h_pts = [(0, 0, -124 + i * 20) for i in range(13)]
+_v_pts = [(0, -96 + j * 20, 0) for j in range(11)]
+
+# Split into two slightly offset color tones for vivid woven checkerboard contrast
+kevlar_warp = union([
+  box(5.0, 220, 12.5, at=(-8.6, 0, -120 + i * 22)) | bevel(all, 0.9, segs=1)
+  for i in range(11)
+]) | mat("kevlar_gold_bright", color=(0.94, 0.72, 0.16), metallic=0.14, roughness=0.40)
+
+kevlar_weft = union([
+  box(5.0, 12.5, 252, at=(-10.4, -100 + j * 20, -16)) | bevel(all, 0.9, segs=1)
+  for j in range(11)
+]) | mat("kevlar_amber_deep", color=(0.74, 0.50, 0.08), metallic=0.12, roughness=0.46)

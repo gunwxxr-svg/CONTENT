@@ -1,0 +1,21 @@
+units("mm")
+
+# Optical ballistic chronograph (arms cleanly seated into base AND diffuser!)
+chrono_body = box(190, 140, 48, z0=0)
+  | bevel(outer_rim, 6.0, segs=2)
+  | cut(box(120, 12, 26, at=(0, -68, 28)))
+  | mat("chrono_shell", color=(0.14, 0.17, 0.22), metallic=0.25, roughness=0.45)
+
+chrono_screen = box(114, 6, 22, at=(0, -66, 28))
+  | mat("chrono_lcd", color=(0.12, 0.88, 1.0), emissive=(0.10, 0.78, 0.95), roughness=0.15)
+
+# Sensor arms run solidly from base top (z=42) into overhead hood (z=256)
+arms = union([
+  box(12, 12, 232, at=(-86, 0, 144)) | rot(0, -10, 0),
+  box(12, 12, 232, at=(86, 0, 144)) | rot(0, 10, 0)
+]) | mat("chrono_arm", color=(0.68, 0.72, 0.78), metallic=0.92, roughness=0.22)
+
+# Overhead hood spans wide enough to capture both tilted arm tips cleanly
+diffuser = box(264, 128, 14, at=(0, 0, 248))
+  | bevel(outer_rim, 3.0, segs=1)
+  | mat("diffuser_white", color=(0.92, 0.95, 0.98), metallic=0.0, roughness=0.42, emissive=(0.16, 0.22, 0.28))

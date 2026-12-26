@@ -1,0 +1,20 @@
+units("mm")
+
+# Tactical steel ammo crate (handle cleanly mounted ON TOP of lid!)
+crate_body = box(280, 155, 175, z0=0)
+  | bevel(outer_rim, 5.0, segs=2)
+  | mat("olive_drab", color=(0.22, 0.27, 0.17), metallic=0.45, roughness=0.52)
+
+crate_lid = box(292, 166, 26, z0=166)
+  | bevel(outer_rim, 4.0, segs=2)
+  | mat("olive_lid", color=(0.19, 0.24, 0.15), metallic=0.48, roughness=0.50)
+
+crate_latch = box(14, 52, 74, at=(148, 0, 138))
+  | bevel(all, 2.0, segs=1)
+  | mat("latch_steel", color=(0.30, 0.34, 0.38), metallic=0.88, roughness=0.30)
+
+# Build handle centered at origin first, THEN move squarely onto lid top (z=192)
+crate_handle = arc_tube(center=(0, 0, 0), rx=56, rz=30, start=-90, end=90, r=6)
+  | rot(0, -90, 0)
+  | move(0, 0, 190)
+  | mat("handle_steel", color=(0.28, 0.30, 0.34), metallic=0.88, roughness=0.32)

@@ -1,0 +1,30 @@
+units("mm")
+
+# Industrial ballistics test stand / clamp rig holding armor stack at chest height
+# Z=0 is floor; frame window centered at Z=1220mm, X=0, Y=0
+base_plate = box(480, 560, 26, z0=0)
+  | bevel(outer_rim, 4.0, segs=1)
+  | mat("rig_base_steel", color=(0.16, 0.18, 0.22), metallic=0.82, roughness=0.38)
+
+# Four bolted floor flanges & upright dual posts (left/right along Y)
+uprights = union([
+  box(58, 58, 1460, at=(0, -210, 756)) | bevel(vertical, 4.0, segs=1),
+  box(58, 58, 1460, at=(0, 210, 756)) | bevel(vertical, 4.0, segs=1),
+  box(160, 48, 36, at=(0, -210, 44)) | bevel(all, 3.0, segs=1),
+  box(160, 48, 36, at=(0, 210, 44)) | bevel(all, 3.0, segs=1)
+]) | mat("rig_steel_dark", color=(0.24, 0.27, 0.32), metallic=0.88, roughness=0.30)
+
+# Heavy horizontal support crossbars (bottom, under plate, top gantry)
+crossbars = union([
+  box(48, 420, 42, at=(0, 0, 1005)) | bevel(all, 3.0, segs=1),
+  box(48, 420, 42, at=(0, 0, 1470)) | bevel(all, 3.0, segs=1),
+  box(38, 420, 32, at=(0, 0, 420)) | bevel(all, 2.5, segs=1)
+]) | mat("rig_crossbar", color=(0.32, 0.36, 0.42), metallic=0.86, roughness=0.28)
+
+# Hazard yellow clamp jaws gripping armor rack corners
+clamps = union([
+  box(260, 34, 34, at=(0, -172, 1060)) | bevel(all, 3.0, segs=1),
+  box(260, 34, 34, at=(0, 172, 1060)) | bevel(all, 3.0, segs=1),
+  box(260, 34, 34, at=(0, -172, 1390)) | bevel(all, 3.0, segs=1),
+  box(260, 34, 34, at=(0, 172, 1390)) | bevel(all, 3.0, segs=1)
+]) | mat("hazard_yellow", color=(0.94, 0.70, 0.08), metallic=0.18, roughness=0.36)

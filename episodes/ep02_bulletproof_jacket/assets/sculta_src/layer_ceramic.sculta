@@ -1,0 +1,29 @@
+units("mm")
+
+# LAYER 1: SAPI Ballistic Ceramic Strike Plate (hexagonal mosaic tiles!)
+_sapi_pts = [
+  (-128, -155), (128, -155), (128, 82), (72, 155), (-72, 155), (-128, 82)
+]
+_frame_cut = extrude2d(_sapi_pts | offset2d(-16), -16, 16)
+  | rot(90, 0, 90)
+
+ceramic_bumper = extrude2d(_sapi_pts | offset2d(5), -14, 14)
+  | rot(90, 0, 90)
+  | cut(_frame_cut)
+  | mat("ceramic_trim", color=(0.12, 0.14, 0.18), metallic=0.1, roughness=0.68)
+
+ceramic_plate = extrude2d(_sapi_pts, -12, 12)
+  | rot(90, 0, 90)
+  | mat("alumina_ceramic_dark", color=(0.56, 0.61, 0.68), metallic=0.08, roughness=0.32)
+
+_dx = 48.0
+_dz = 42.0
+_hex_tile = regpoly2d(6, 24.5)
+  | extrude2d(-14.5, -10.0)
+  | rot(90, 0, 90)
+  | mat("alumina_ceramic_tile", color=(0.88, 0.91, 0.95), metallic=0.05, roughness=0.18)
+
+_pts_even = [(0, (c - 2) * _dx, (r - 3) * _dz) for r in range(7) for c in range(5) if r % 2 == 0 and abs((c - 2) * _dx) < 104 and (r - 3) * _dz < 118 and (r - 3) * _dz > -135]
+_pts_odd  = [(0, (c - 2) * _dx + _dx * 0.5, (r - 3) * _dz) for r in range(7) for c in range(5) if r % 2 == 1 and abs((c - 2) * _dx + _dx * 0.5) < 104 and (r - 3) * _dz < 118 and (r - 3) * _dz > -135]
+
+ceramic_hex_tiles = inst(_hex_tile, at=_pts_even + _pts_odd, name="hex_tile")

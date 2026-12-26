@@ -1,0 +1,84 @@
+units("mm")
+
+# Polished tactical 9mm semi-auto pistol (barrel -> +X, top -> +Z)
+# Slide with rear/front serrations, ejection port, chamfered top
+slide = box(188, 28, 30, at=(48, 0, 26))
+  | bevel(outer_rim, 3.2, segs=2)
+  | cut(box(38, 18, 14, at=(62, -10, 38)))
+  | cut([box(2.2, 32, 22, at=(-34 + i * 5.2, 0, 25)) for i in range(7)])
+  | cut([box(2.2, 32, 20, at=(108 + i * 5.2, 0, 25)) for i in range(5)])
+  | mat("gunmetal", color=(0.24, 0.27, 0.32), metallic=0.88, roughness=0.26)
+
+# Exposed stainless barrel + hollow bore
+barrel = cyl(6.8, 24, segs=28, axis=x, at=(144, 0, 26))
+  | cut(cyl(4.6, 32, segs=24, axis=x, at=(148, 0, 26)))
+  | mat("chrome_steel", color=(0.78, 0.81, 0.86), metallic=0.95, roughness=0.15)
+
+# Seamless polymer frame connecting dust cover, grip, beavertail, and trigger guard
+_dust = box(178, 26, 18, at=(51, 0, 4))
+  | bevel(vertical, 2.5, segs=2)
+  | cut([box(4.2, 30, 4.8, at=(98 + i * 10, 0, -4.5)) for i in range(4)])
+
+# Angled ergonomic grip overlapping tightly up into dust cover
+_grip_core = box(48, 28, 114, at=(4, 0, -48))
+  | bevel(vertical, 5.5, segs=3)
+  | deform("shear", axis=z, angle=-14, dir=x)
+
+# Solid neck bridge uniting grip top cleanly with dust cover & trigger guard
+_web = box(54, 26, 22, at=(2, 0, -3))
+  | bevel(vertical, 4.0, segs=2)
+
+# Beavertail tang at rear
+_beaver = box(36, 24, 16, at=(-26, 0, 6))
+  | bevel(all, 4.0, segs=2)
+
+# Trigger guard loop solidly fused into dust cover & grip front
+_guard = box(68, 15, 36, at=(50, 0, -18))
+  | bevel(vertical, 4.0, segs=2)
+  | cut(box(48, 24, 24, at=(50, 0, -17)))
+
+frame = _dust
+  | add(_grip_core)
+  | add(_web)
+  | add(_beaver)
+  | add(_guard)
+  | mat("polymer", color=(0.10, 0.11, 0.13), metallic=0.06, roughness=0.62)
+
+# Textured grip panels positioned tightly along grip sides
+_panel_l = box(34, 3.6, 72, at=(-10, 14.5, -50)) | bevel(all, 1.2, segs=1) | deform("shear", axis=z, angle=-14, dir=x)
+_panel_r = box(34, 3.6, 72, at=(-10, -14.5, -50)) | bevel(all, 1.2, segs=1) | deform("shear", axis=z, angle=-14, dir=x)
+grip_panels = union([_panel_l, _panel_r])
+  | mat("grip_rubber", color=(0.04, 0.045, 0.055), metallic=0.0, roughness=0.88)
+
+# Magazine baseplate
+mag_base = box(48, 27, 11, at=(-11, 0, -106))
+  | bevel(all, 2.0, segs=2)
+  | mat("anodized_dark", color=(0.16, 0.18, 0.22), metallic=0.72, roughness=0.35)
+
+# Trigger blade cleanly inside guard window
+trigger = box(7.5, 6, 20, at=(54, 0, -16))
+  | rot(0, -16, 0)
+  | mat("trigger_steel", color=(0.52, 0.56, 0.62), metallic=0.9, roughness=0.24)
+
+# Slide stop & mag release
+controls = union([
+  box(16, 4, 6, at=(22, -15, 11)) | bevel(all, 1.0, segs=1),
+  cyl(4.0, 4, segs=16, axis=y, at=(24, -15, -18)),
+  box(12, 4, 5, at=(22, 15, 11)) | bevel(all, 1.0, segs=1)
+]) | mat("controls_steel", color=(0.45, 0.49, 0.55), metallic=0.9, roughness=0.26)
+
+# Combat sights + tritium glow dots
+_front_post = box(8, 5, 8, at=(132, 0, 43)) | bevel(all, 0.8, segs=1)
+_rear_notch = box(10, 18, 8, at=(-32, 0, 43)) | cut(box(14, 6, 6, at=(-32, 0, 45)))
+sights = union([_front_post, _rear_notch])
+  | mat("sight_black", color=(0.06, 0.06, 0.08), metallic=0.6, roughness=0.45)
+
+sight_dots = union([
+  cyl(1.4, 2, segs=12, axis=x, at=(128.5, 0, 44.5)),
+  cyl(1.2, 2, segs=12, axis=x, at=(-36.5, -5.5, 44.2)),
+  cyl(1.2, 2, segs=12, axis=x, at=(-36.5, 5.5, 44.2))
+]) | mat("tritium_glow", color=(0.25, 1.0, 0.55), emissive=(0.2, 1.0, 0.5), roughness=0.2)
+
+backplate = box(4, 22, 22, at=(-46, 0, 26))
+  | bevel(all, 1.0, segs=1)
+  | mat("brass_accent", color=(0.82, 0.64, 0.25), metallic=0.92, roughness=0.24)

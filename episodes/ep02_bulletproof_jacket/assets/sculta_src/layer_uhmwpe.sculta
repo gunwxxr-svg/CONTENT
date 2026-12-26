@@ -1,0 +1,25 @@
+units("mm")
+
+# LAYER 4: UHMWPE Polyethylene Layer (Dense icy crystalline polymer matrix!)
+_sapi_pts = [
+  (-128, -155), (128, -155), (128, 82), (72, 155), (-72, 155), (-128, 82)
+]
+_frame_cut = extrude2d(_sapi_pts | offset2d(-16), -24, 24) | rot(90, 0, 90)
+uhmwpe_frame = extrude2d(_sapi_pts | offset2d(5), -18, 18)
+  | rot(90, 0, 90)
+  | cut(_frame_cut)
+  | mat("uhmwpe_rim", color=(0.18, 0.44, 0.74), metallic=0.2, roughness=0.35)
+
+uhmwpe_slab = extrude2d(_sapi_pts, -15, 15)
+  | rot(90, 0, 90)
+  | mat("uhmwpe_polymer", color=(0.74, 0.90, 1.0), metallic=0.0, roughness=0.18)
+
+uhmwpe_strata = union([
+  extrude2d(_sapi_pts | offset2d(1), -12 + i * 6, -10.5 + i * 6) | rot(90, 0, 90)
+  for i in range(5)
+]) | mat("uhmwpe_lam_edge", color=(0.36, 0.72, 0.96), metallic=0.1, roughness=0.24)
+
+_bond_node = icosphere(9.0, subdiv=1)
+  | mat("pe_bond_nodes", color=(0.88, 0.96, 1.0), metallic=0.05, roughness=0.14, emissive=(0.12, 0.44, 0.70))
+_pts_nodes = [(-16.2, (c - 2) * 44, (r - 2.5) * 44) for r in range(6) for c in range(5) if abs((c - 2) * 44) < 104 and (r - 2.5) * 44 < 110 and (r - 2.5) * 44 > -130]
+polymer_nodes = inst(_bond_node, at=_pts_nodes, name="pe_node")

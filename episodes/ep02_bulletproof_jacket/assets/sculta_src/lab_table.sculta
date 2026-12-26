@@ -1,0 +1,19 @@
+units("mm")
+
+# Heavy steel-framed ballistics testing workbench (Z=0 floor, top at Z=860mm)
+tabletop = box(1450, 680, 56, z0=804)
+  | bevel(outer_rim, 6.0, segs=2)
+  | mat("wood_bench", color=(0.38, 0.26, 0.16), metallic=0.0, roughness=0.55)
+
+lower_shelf = box(1320, 560, 28, z0=210)
+  | bevel(outer_rim, 3.0, segs=1)
+  | mat("shelf_steel", color=(0.18, 0.20, 0.24), metallic=0.80, roughness=0.42)
+
+legs = union([
+  box(58, 58, 806, at=(-650, -280, 403)) | bevel(vertical, 4.0, segs=1),
+  box(58, 58, 806, at=(650, -280, 403)) | bevel(vertical, 4.0, segs=1),
+  box(58, 58, 806, at=(-650, 280, 403)) | bevel(vertical, 4.0, segs=1),
+  box(58, 58, 806, at=(650, 280, 403)) | bevel(vertical, 4.0, segs=1),
+  box(1300, 44, 48, at=(0, -280, 780)),
+  box(1300, 44, 48, at=(0, 280, 780))
+]) | mat("bench_frame", color=(0.14, 0.16, 0.20), metallic=0.88, roughness=0.32)

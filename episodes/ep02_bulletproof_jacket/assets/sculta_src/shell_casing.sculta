@@ -1,0 +1,23 @@
+units("mm")
+
+# Brass 9mm cartridge casing (open mouth -> +X, primer base -> -X)
+_case_prof = [
+  (0.0, 0.0),
+  (14.8, 0.0),
+  (14.8, 3.2),
+  (12.2, 3.8),
+  (12.2, 7.2),
+  (14.7, 8.2),
+  (14.3, 38.0),
+  (13.9, 55.0),
+  (12.4, 55.0),
+  (12.6, 10.0),
+  (0.0, 10.0)
+]
+casing = revolve(_case_prof, segs=36)
+  | rot(0, 90, 0)
+  | move(-28, 0, 0)
+  | mat("brass", color=(0.86, 0.68, 0.24), metallic=0.94, roughness=0.22)
+
+primer = cyl(6.2, 1.4, segs=24, axis=x, at=(-28.2, 0, 0))
+  | mat("primer_nickel", color=(0.72, 0.74, 0.78), metallic=0.92, roughness=0.28)

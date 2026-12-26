@@ -1,0 +1,33 @@
+units("mm")
+
+# Symmetric mushroomed / petal-split deformed 9mm bullet (nose -> +X)
+_mush_prof = [
+  (0.0, 0.0),
+  (12.5, 0.0),
+  (13.8, 3.0),
+  (14.6, 9.0),
+  (16.4, 14.0),
+  (20.5, 18.0),
+  (24.6, 20.5),
+  (25.0, 23.0),
+  (22.0, 25.0),
+  (15.5, 26.2),
+  (8.0, 26.4),
+  (0.0, 25.8)
+]
+_slug = revolve(_mush_prof, segs=36)
+  | rot(0, 90, 0)
+  | move(-16, 0, 0)
+
+# Rotate petal notch cutter around X origin AFTER placing on rim at +Y=23
+_petals = [
+  box(14, 12, 4.2, at=(6.0, 23.0, 0)) | rot(i * 60, 0, 0)
+  for i in range(6)
+]
+bullet_deformed = _slug
+  | cut(_petals)
+  | deform("noise", amount=0.55, scale=0.10, octaves=2, seed=7)
+  | mat("hot_copper_deformed", color=(0.90, 0.42, 0.16), metallic=0.88, roughness=0.34, emissive=(0.48, 0.11, 0.01))
+
+lead_tip = cyl(10.6, 3.0, segs=24, axis=x, at=(9.8, 0, 0))
+  | mat("hot_lead", color=(0.35, 0.30, 0.28), metallic=0.78, roughness=0.52, emissive=(0.30, 0.07, 0.01))
