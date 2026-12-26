@@ -1,0 +1,128 @@
+name: ZulunX — YouTube Auto Live (Video / Game)
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Live mode: video (from GitHub Release) or game (AI Snake / browser game)"
+        type: choice
+        default: "video"
+        options:
+          - video
+          - game
+      source_repo:
+        description: "For mode=video: repo holding the Release (e.g. gunwxxr-svg/CONTENT or razpreetwander/NOTORIOUSLIVE)"
+        type: string
+        default: "gunwxxr-svg/CONTENT"
+      release_tag:
+        description: "For mode=video: release tag (e.g. video3.mp4, zulunx-ep01)"
+        type: string
+        default: "video3.mp4"
+      asset_pattern:
+        description: "For mode=video: asset filename pattern"
+        type: string
+        default: "*.mp4"
+      game:
+        description: "For mode=game: built-in snake or custom_url"
+        type: choice
+        default: "snake"
+        options:
+          - snake
+          - custom_url
+      game_url:
+        description: "Optional URL when game=custom_url (e.g. Google Snake URL)"
+        type: string
+        default: ""
+      camera_mode:
+        description: "For mode=game: follow (smooth head-follow zoom) or wide (full board)"
+        type: choice
+        default: "follow"
+        options:
+          - follow
+          - wide
+      camera_zoom:
+        description: "For mode=game: camera zoom (1.0 - 2.0)"
+        type: string
+        default: "1.22"
+      layout:
+        description: "Output framing: 16x9 (1280x720), 9x16 (720x1280 vertical live), or original"
+        type: choice
+        default: "16x9"
+        options:
+          - 16x9
+          - 9x16
+          - original
+      duration_minutes:
+        description: "Stream duration in minutes (0 = unlimited until cancelled)"
+        type: string
+        default: "60"
+      bitrate:
+        description: "FFmpeg video bitrate"
+        type: string
+        default: "2500k"
+      dry_run:
+        description: "Record 10s preview.mp4 artifact instead of streaming to YouTube RTMP"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+
+    steps:
+      - name: Checkout zulunx branch
+        uses: actions/checkout@v4
+        with:
+          ref: zulunx
+
+      - name: Install ffmpeg & gh CLI
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends ffmpeg
+
+      - name: Setup Node.js & Playwright Chromium (game mode only)
+        if: inputs.mode == 'game'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install Xvfb & Playwright Chromium (game mode only)
+        if: inputs.mode == 'game'
+        run: |
+          sudo apt-get install -y -qq --no-install-recommends xvfb
+          npm init -y >/dev/null 2>&1 || true
+          npm install --no-audit --no-fund playwright
+          npx playwright install --with-deps chromium
+
+      - name: Run ZulunX Live Streamer
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MODE: ${{ inputs.mode }}
+          SOURCE_REPO: ${{ inputs.source_repo }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          ASSET_PATTERN: ${{ inputs.asset_pattern }}
+          GAME: ${{ inputs.game }}
+          GAME_URL: ${{ inputs.game_url }}
+          CAM_MODE: ${{ inputs.camera_mode }}
+          CAM_ZOOM: ${{ inputs.camera_zoom }}
+          LAYOUT: ${{ inputs.layout }}
+          DURATION_MINUTES: ${{ inputs.duration_minutes }}
+          BITRATE: ${{ inputs.bitrate }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          YT_STREAM_KEY: ${{ secrets.YT_STREAM_KEY_ZULUNX || secrets.YT_STREAM_KEY }}
+        run: |
+          chmod +x scripts/stream_live.sh
+          bash scripts/stream_live.sh
+
+      - name: Upload preview artifact (dry_run mode)
+        if: inputs.dry_run == true
+        uses: actions/upload-artifact@v4
+        with:
+          name: zulunx-preview-${{ inputs.mode }}-${{ github.run_id }}
+          path: out
+          if-no-files-found: warn
+          retention-days: 7
