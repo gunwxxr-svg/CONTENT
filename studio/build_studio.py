@@ -131,7 +131,7 @@ try:
         scn.view_settings.look = "AgX - Medium High Contrast"
     except Exception:
         pass
-    scn.view_settings.exposure = -0.35
+    scn.view_settings.exposure = -0.22
 except Exception:
     scn.view_settings.view_transform = "Standard"
     scn.view_settings.exposure = -0.2
@@ -277,7 +277,9 @@ def make_poster_collage_mat():
     m.use_nodes = True
     nt = m.node_tree
     bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
-    bsdf.inputs["Roughness"].default_value = 0.72
+    bsdf.inputs["Roughness"].default_value = 0.95
+    if "Specular IOR Level" in bsdf.inputs:
+        bsdf.inputs["Specular IOR Level"].default_value = 0.04
     tex = nt.nodes.new("ShaderNodeTexImage")
     tex.image = img
     nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
@@ -451,31 +453,31 @@ def add_displace(obj, strength):
     mod.direction = "NORMAL"
 
 def attach_glasses_at_eyes(prefix, rig, eye_obj):
-    """Build sleek dark rectangular hollow-rim eyeglasses mathematically centered on eyeballs."""
-    frame_mat = make_mat(f"{prefix}_GlassFrame", (0.025, 0.025, 0.03), rough=0.22, metallic=0.28)
-    lens_mat = make_mat(f"{prefix}_GlassLens", (0.86, 0.94, 1.0), rough=0.05, alpha=0.14, coat=1.0)
+    """Build sleek dark rectangular hollow-rim eyeglasses mathematically centered over pupils."""
+    frame_mat = make_mat(f"{prefix}_GlassFrame", (0.022, 0.022, 0.026), rough=0.20, metallic=0.25)
+    lens_mat = make_mat(f"{prefix}_GlassLens", (0.86, 0.93, 1.0), rough=0.04, alpha=0.045, coat=1.0)
 
     bpy.context.view_layer.update()
     if eye_obj is not None:
         mn, mx = eval_world_bbox(eye_obj)
         eye_c = (mn + mx) * 0.5
         span_x = max(0.06, (mx.x - mn.x))
+        g_pos = Vector((eye_c.x, eye_c.y - 0.018, eye_c.z))
     else:
         hc = eval_bone_head_w(rig, "head")
-        eye_c = hc + Vector((0.0, -0.095, 0.085))
-        span_x = 0.086
+        eye_c = hc + Vector((0.0, -0.095, 0.049))
+        span_x = 0.082
+        g_pos = Vector((eye_c.x, eye_c.y - 0.016, eye_c.z))
 
-    # Place slightly in front of eyeballs along -Y (host faces -Y)
-    g_pos = Vector((eye_c.x, eye_c.y - 0.030, eye_c.z + 0.002))
     g = bpy.data.objects.new(f"{prefix}_Glasses", None)
     scn.collection.objects.link(g)
     g.location = g_pos
 
-    lens_w = max(0.044, span_x * 0.48)
-    lens_h = lens_w * 0.62
-    half_gap = max(0.011, span_x * 0.14)
-    bar = 0.0052
-    dep = 0.0065
+    lens_w = max(0.040, span_x * 0.46)
+    lens_h = lens_w * 0.60
+    half_gap = max(0.010, span_x * 0.13)
+    bar = 0.0046
+    dep = 0.0055
 
     def child(o):
         o.parent = g
@@ -748,10 +750,10 @@ def build_host(name, loc, seat_top_z, rot_z_deg=0.0, shirt_col=(0.055, 0.024, 0.
         if eyes and ("eye" in nl and "brow" not in nl and "lash" not in nl):
             eye_obj = ch
         elif hair and os.path.basename(hair).split(".")[0].lower() in nl:
-            tint_material_multiply(ch, (0.035, 0.025, 0.02), factor=1.0, rough=0.68)
+            tint_material_multiply(ch, (0.035, 0.025, 0.02), factor=1.0, rough=0.84)
         elif shirt and os.path.basename(shirt).split(".")[0].lower() in nl:
-            suit_tint = (0.32, 0.18, 0.13) if is_full_suit else shirt_col
-            tint_material_multiply(ch, suit_tint, factor=0.80 if is_full_suit else 1.0, rough=0.82)
+            suit_tint = (0.48, 0.25, 0.17) if is_full_suit else shirt_col
+            tint_material_multiply(ch, suit_tint, factor=0.82 if is_full_suit else 1.0, rough=0.84)
             add_displace(ch, 0.008 if is_full_suit else 0.015)
         elif pants and os.path.basename(pants).split(".")[0].lower() in nl:
             tint_material_multiply(ch, (0.035, 0.04, 0.055), factor=1.0, rough=0.88)
@@ -807,11 +809,11 @@ add_box("SetA_ChairBack", (0, 0.42, 0.82), (0.50, 0.08, 0.70), steel_dark, bevel
 host_a_rig, host_a_body, head_a, eye_a = build_host("Host_Desk", (0.0, 0.18, 0.0), seat_top_z=0.50, shirt_col=(0.055, 0.024, 0.018))
 add_sm7b_boom_mic("SetA", head_a, Vector((-0.56, -0.36, 0.77)), cam_side=-1.0)
 
-# Set A moody documentary lighting (warm key camera-left + soft cool rim behind!)
-add_area("SetA_Key", (-1.55, -1.75, 2.02), eye_a, 58.0, 1.35, (1.0, 0.86, 0.68))
-add_area("SetA_RimCool", (1.35, 0.98, 1.80), eye_a, 36.0, 1.25, (0.50, 0.64, 1.0))
-add_area("SetA_WallWash", (0.0, 0.35, 2.15), (0, 1.40, 1.32), 18.0, 2.6, (0.78, 0.84, 1.0))
-add_area("SetA_FillSoft", (1.40, -1.65, 1.35), eye_a, 14.0, 1.8, (0.86, 0.90, 1.0))
+# Set A moody documentary lighting (warm key camera-left + clean soft cool rim away from wall!)
+add_area("SetA_Key", (-1.55, -1.75, 2.02), eye_a, 68.0, 1.35, (1.0, 0.86, 0.68))
+add_area("SetA_RimCool", (1.65, 0.62, 1.98), eye_a, 32.0, 1.35, (0.50, 0.64, 1.0))
+add_area("SetA_WallWash", (0.0, -0.18, 2.38), (0, 1.40, 1.32), 14.0, 2.8, (0.82, 0.86, 1.0))
+add_area("SetA_FillSoft", (1.40, -1.65, 1.35), eye_a, 16.0, 1.8, (0.86, 0.90, 1.0))
 
 focus_a = bpy.data.objects.new("SetA_FocusEye", None)
 scn.collection.objects.link(focus_a)
@@ -860,10 +862,10 @@ host_b_rig, host_b_body, head_b, eye_b = build_host("Host_Couch", (BX, 0.22, 0.0
 add_sm7b_boom_mic("SetB", head_b, Vector((BX - 0.56, -0.34, 0.36)), cam_side=-1.0)
 
 # Set B soft orange-teal cinema lighting (gentle cool rim avoids cyan forearm noise!)
-add_area("SetB_Key", (BX + 1.45, -1.72, 2.02), eye_b, 56.0, 1.35, (1.0, 0.83, 0.62))
-add_area("SetB_RimCool", (BX - 1.50, 0.92, 1.85), eye_b, 34.0, 1.45, (0.38, 0.72, 1.0))
+add_area("SetB_Key", (BX + 1.45, -1.72, 2.02), eye_b, 68.0, 1.35, (1.0, 0.83, 0.62))
+add_area("SetB_RimCool", (BX - 1.55, 0.72, 1.92), eye_b, 30.0, 1.50, (0.38, 0.72, 1.0))
 add_area("SetB_LampGlow", (BX + 1.38, 0.62, 1.08), (BX, 0.25, 1.05), 28.0, 0.6, (1.0, 0.62, 0.24))
-add_area("SetB_FillSoft", (BX - 1.45, -1.65, 1.35), eye_b, 14.0, 1.8, (0.85, 0.88, 1.0))
+add_area("SetB_FillSoft", (BX - 1.45, -1.65, 1.35), eye_b, 16.0, 1.8, (0.85, 0.88, 1.0))
 
 focus_b = bpy.data.objects.new("SetB_FocusEye", None)
 scn.collection.objects.link(focus_b)
