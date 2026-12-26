@@ -131,7 +131,7 @@ elif [ "$MODE" = "game" ]; then
 
   # Subtle warm lo-fi synth bed so YouTube Live always gets pleasant valid stereo audio
   run_ffmpeg -thread_queue_size 512 \
-    -f x11grab -framerate 30 -video_size "${W}x${H}" -i :99.0 \
+    -f x11grab -draw_mouse 0 -framerate 30 -video_size "${W}x${H}" -i :99.0 \
     -f lavfi -i "aevalsrc='0.06*sin(2*PI*110*t)+0.04*sin(2*PI*164.8*t)+0.03*sin(2*PI*220*t)*sin(2*PI*0.25*t)':s=44100:c=stereo" \
     -map 0:v:0 -map 1:a:0 \
     -c:v libx264 -preset veryfast -tune zerolatency -b:v "$BITRATE" -maxrate "$MAXRATE" -bufsize "$BUFSIZE" \

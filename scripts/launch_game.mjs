@@ -35,7 +35,7 @@ const browser = await chromium.launch({
     '--no-sandbox',
     '--disable-setuid-sandbox',
     '--disable-dev-shm-usage',
-    '--kiosk',
+    '--start-fullscreen', `--app=${url}`,
     `--window-size=${W},${H}`,
     '--window-position=0,0',
     '--autoplay-policy=no-user-gesture-required',
@@ -46,6 +46,8 @@ const browser = await chromium.launch({
 const context = await browser.newContext({ viewport: { width: W, height: H } });
 const page = await context.newPage();
 await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 });
+await page.addStyleTag({ content: '* { cursor: none !important; }' }).catch(() => {});
+await page.mouse.move(0, 0).catch(() => {});
 console.log('[ZulunX Game] Ready and streaming.');
 
 const cleanup = async () => {
