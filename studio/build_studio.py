@@ -362,7 +362,7 @@ def add_red_string(name, p1, p2, mat, sag=0.045):
 
 def build_mystery_corkboard(center_x=0.0, wall_y=1.38, center_z=1.28):
     """Build a true 3D physical mysterious detective pin-and-red-string evidence wall!"""
-    board_w, board_h = 3.55, 2.02
+    board_w, board_h = 4.10, 2.08
     cork_mat = make_cork_mat()
     frame_mat = make_mat("CorkFrame", (0.09, 0.048, 0.025), rough=0.45, coat=0.18, bump_scale=28.0, bump_str=0.08)
     brass_mat = make_mat("PushpinBrass", (0.86, 0.62, 0.18), rough=0.22, metallic=0.92)
@@ -388,14 +388,14 @@ def build_mystery_corkboard(center_x=0.0, wall_y=1.38, center_z=1.28):
     # Curated grid with organic overlap so pins/strings frame cleanly on both sides of the host!
     kinds = ["polaroid", "memo", "chart", "sticky"]
     layout = [
-        (-1.42, 0.66, "polaroid"), (-0.98, 0.70, "memo"),     (-0.56, 0.64, "chart"),
-        ( 0.58, 0.66, "polaroid"), ( 1.02, 0.70, "memo"),     ( 1.44, 0.62, "polaroid"),
-        (-1.46, 0.24, "memo"),     (-1.04, 0.26, "polaroid"), (-0.64, 0.22, "sticky"),
+        (-1.78, 0.66, "chart"),    (-1.42, 0.66, "polaroid"), (-0.98, 0.70, "memo"),     (-0.56, 0.64, "chart"),
+        ( 0.58, 0.66, "polaroid"), ( 1.02, 0.70, "memo"),     ( 1.44, 0.62, "polaroid"), ( 1.80, 0.64, "chart"),
+        (-1.82, 0.20, "polaroid"), (-1.46, 0.24, "memo"),     (-1.04, 0.26, "polaroid"), (-0.64, 0.22, "sticky"),
         (-0.22, 0.58, "memo"),     ( 0.20, 0.60, "chart"),
-        ( 0.66, 0.24, "chart"),    ( 1.08, 0.22, "polaroid"), ( 1.46, 0.20, "memo"),
-        (-1.38,-0.18, "chart"),    (-0.96,-0.22, "sticky"),   (-0.56,-0.18, "polaroid"),
-        ( 0.60,-0.20, "memo"),     ( 1.02,-0.18, "sticky"),   ( 1.42,-0.22, "chart"),
-        (-1.26,-0.60, "polaroid"), (-0.82,-0.62, "memo"),     ( 0.84,-0.62, "polaroid"), ( 1.28,-0.58, "memo"),
+        ( 0.66, 0.24, "chart"),    ( 1.08, 0.22, "polaroid"), ( 1.46, 0.20, "memo"),     ( 1.82, 0.22, "sticky"),
+        (-1.76,-0.24, "memo"),     (-1.38,-0.18, "chart"),    (-0.96,-0.22, "sticky"),   (-0.56,-0.18, "polaroid"),
+        ( 0.60,-0.20, "memo"),     ( 1.02,-0.18, "sticky"),   ( 1.42,-0.22, "chart"),    ( 1.78,-0.20, "polaroid"),
+        (-1.60,-0.62, "sticky"),   (-1.26,-0.60, "polaroid"), (-0.82,-0.62, "memo"),     ( 0.84,-0.62, "polaroid"), ( 1.28,-0.58, "memo"),
     ]
     pins = []
     for idx, (ox, oz, kind) in enumerate(layout):
@@ -428,12 +428,12 @@ def build_mystery_corkboard(center_x=0.0, wall_y=1.38, center_z=1.28):
 
     # Mysterious intersecting crimson red string web connecting clues across BOTH wings + overhead!
     edges = [
-        (0, 1), (1, 2), (2, 9), (9, 10), (10, 3), (3, 4), (4, 5),
-        (0, 7), (1, 8), (2, 8), (7, 14), (7, 16), (8, 15), (6, 7),
-        (3, 11), (4, 12), (5, 13), (11, 17), (12, 18), (12, 19),
-        (14, 20), (16, 21), (17, 22), (18, 23),
-        (2, 7), (9, 11), (10, 12), (8, 16), (11, 18), (1, 6), (4, 13),
-        (7, 21), (12, 22), (6, 15), (13, 19), (20, 21), (22, 23),
+        (0, 1), (1, 2), (2, 3), (3, 12), (12, 13), (13, 4), (4, 5), (5, 6), (6, 7),
+        (0, 8), (8, 9), (9, 10), (10, 11), (1, 9), (1, 10), (2, 11), (3, 11),
+        (8, 18), (9, 19), (10, 19), (10, 21), (11, 20), (18, 26), (19, 27), (21, 28), (26, 27), (27, 28),
+        (4, 14), (5, 15), (6, 16), (7, 17), (14, 15), (15, 16), (16, 17),
+        (14, 22), (15, 23), (16, 24), (17, 25), (22, 29), (24, 30), (29, 30),
+        (3, 10), (12, 14), (13, 15), (11, 21), (14, 23), (2, 9), (5, 16), (0, 9), (6, 17), (18, 19), (24, 25),
     ]
     for ei, (a, b) in enumerate(edges):
         sag = 0.028 + 0.028 * ((pins[a] - pins[b]).length)
@@ -675,11 +675,11 @@ def set_hand_pose(rig, frame, side, preset="relaxed"):
 # 10 Reusable Documentary Explainer Gestures (arm + hand + spine/head attitude)
 GESTURE_LIBRARY = {
     "RF_Gesture_Neutral":      dict(L=(-0.34, 0.00, -0.14, -1.24, "relaxed"), R=(-0.34, 0.00, -0.14, -1.24, "relaxed"), spine=(0.00, 0.00), neck=(-0.02, 0.00)),
-    "RF_Gesture_ExplainOpen":  dict(L=(-0.50, 0.04, -0.10, -1.06, "open"),    R=(-0.48, 0.04, -0.10, -1.08, "open"),    spine=(0.02, 0.00), neck=(-0.02, 0.02)),
-    "RF_Gesture_PointRight":   dict(L=(-0.34, 0.00, -0.14, -1.26, "relaxed"), R=(-0.72, 0.06, -0.06, -0.82, "point"),   spine=(0.03, -0.05), neck=(-0.01, -0.08)),
-    "RF_Gesture_Count1":       dict(L=(-0.34, 0.00, -0.14, -1.26, "relaxed"), R=(-0.62, 0.02, -0.10, -1.16, "count1"),  spine=(0.01, 0.02), neck=(-0.02, 0.04)),
-    "RF_Gesture_Count2":       dict(L=(-0.34, 0.00, -0.14, -1.26, "relaxed"), R=(-0.64, 0.02, -0.10, -1.12, "count2"),  spine=(0.01, 0.02), neck=(-0.02, 0.04)),
-    "RF_Gesture_Count3":       dict(L=(-0.34, 0.00, -0.14, -1.26, "relaxed"), R=(-0.66, 0.02, -0.10, -1.08, "count3"),  spine=(0.02, 0.03), neck=(-0.02, 0.05)),
+    "RF_Gesture_ExplainOpen":  dict(L=(-0.58, 0.04, -0.10, -1.16, "open"),    R=(-0.56, 0.04, -0.10, -1.18, "open"),    spine=(0.02, 0.00), neck=(-0.02, 0.02)),
+    "RF_Gesture_PointRight":   dict(L=(-0.38, 0.00, -0.14, -1.26, "relaxed"), R=(-0.82, 0.06, -0.06, -1.02, "point"),   spine=(0.03, -0.05), neck=(-0.01, -0.08)),
+    "RF_Gesture_Count1":       dict(L=(-0.38, 0.00, -0.14, -1.26, "relaxed"), R=(-0.74, 0.02, -0.10, -1.22, "count1"),  spine=(0.01, 0.02), neck=(-0.02, 0.04)),
+    "RF_Gesture_Count2":       dict(L=(-0.38, 0.00, -0.14, -1.26, "relaxed"), R=(-0.76, 0.02, -0.10, -1.20, "count2"),  spine=(0.01, 0.02), neck=(-0.02, 0.04)),
+    "RF_Gesture_Count3":       dict(L=(-0.38, 0.00, -0.14, -1.26, "relaxed"), R=(-0.78, 0.02, -0.10, -1.18, "count3"),  spine=(0.02, 0.03), neck=(-0.02, 0.05)),
     "RF_Gesture_EmphasisChop": dict(L=(-0.48, 0.02, -0.12, -1.14, "chop"),    R=(-0.56, 0.02, -0.12, -1.08, "chop"),    spine=(0.04, 0.00), neck=(0.01, 0.00)),
     "RF_Gesture_Shrug":        dict(L=(-0.44, 0.12, -0.04, -1.04, "open"),    R=(-0.44, 0.12, -0.04, -1.04, "open"),    spine=(-0.02, 0.00), neck=(-0.03, 0.04)),
     "RF_Gesture_ThinkChin":    dict(L=(-0.36, 0.00, -0.14, -1.24, "relaxed"), R=(-0.82, -0.02, -0.18, -1.32, "count1"), spine=(0.02, -0.03), neck=(0.03, -0.06)),
@@ -863,8 +863,18 @@ def select_host_assets():
     pants = None if is_full_suit else find_mh_asset("clothes", ["pants", "jeans", "trouser", "slack"], exclude=("female", "skirt"))
     shoes = find_mh_asset("clothes", ["shoes01", "shoes02", "sneaker", "shoes", "boot"], exclude=("heel", "female", "overknee"))
 
-    glasses_hits = find_all_mhclo_matching(["glasses", "spectacle"], exclude=("sunglass", "goggle", "sci", "round_sun"))
-    beard_hits = find_all_mhclo_matching(["beard", "stubble", "goatee"], exclude=("long", "santa", "wizard", "braid"))
+    # Prefer clean optical documentary glasses (avoid Doc Ock / 3D / leopard sunglasses!)
+    glasses_hits = find_all_mhclo_matching(
+        ["optical_glasses", "glasses_library_male", "glasses_frames"],
+        exclude=("sunglass", "goggle", "sci", "doc_ock", "3d_glasses", "leopard"),
+    )
+    if not glasses_hits:
+        glasses_hits = find_all_mhclo_matching(["glasses"], exclude=("sunglass", "goggle", "doc_ock", "3d_glasses", "leopard"))
+    # Prefer natural trimmed/scruffy beard (avoid faun / viking / wizard beards!)
+    beard_hits = find_all_mhclo_matching(
+        ["scruffy_beard", "stubble"],
+        exclude=("faun", "viking", "long", "santa", "wizard", "braid", "moustache"),
+    )
     return dict(
         skin=skin, hair=hair, eyes=eyes, brows=brows, lashes=lashes, teeth=teeth,
         shirt=shirt, is_full_suit=is_full_suit, pants=pants, shoes=shoes,
@@ -913,7 +923,23 @@ def build_host(name, loc, seat_top_z=None, rot_z_deg=0.0, shirt_col=(0.48, 0.25,
         if added:
             glasses_loaded = True
             for o in added:
-                tint_material_multiply(o, (0.03, 0.03, 0.035), factor=0.85, rough=0.20, spec=0.45)
+                print(f"[GLASSES MATS] {o.name}: {[s.material.name for s in o.material_slots if s.material]}", flush=True)
+                for slot in o.material_slots:
+                    m = slot.material
+                    if not m or not m.use_nodes:
+                        continue
+                    bsdf = next((n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
+                    if not bsdf:
+                        continue
+                    nm = m.name.lower()
+                    if any(k in nm for k in ("lens", "lense", "glass_clear", "glazing")):
+                        if not bsdf.inputs["Alpha"].is_linked:
+                            bsdf.inputs["Alpha"].default_value = 0.05
+                        if hasattr(m, "surface_render_method"):
+                            m.surface_render_method = "BLENDED"
+                    elif not bsdf.inputs["Base Color"].is_linked:
+                        bsdf.inputs["Base Color"].default_value = (0.025, 0.025, 0.03, 1.0)
+                        bsdf.inputs["Roughness"].default_value = 0.22
 
     for ch in [o for o in bpy.data.objects if o.parent == rig and o is not body]:
         nl = ch.name.lower()
@@ -1038,7 +1064,7 @@ add_area("SetA_FillSoft", (1.40, -1.65, 1.35), eye_a, 16.0, 1.8, (0.86, 0.90, 1.
 focus_a = bpy.data.objects.new("SetA_FocusEye", None)
 scn.collection.objects.link(focus_a)
 focus_a.location = eye_a
-cam_a = add_camera("Cam_A_Desk_Front", eye_a + Vector((0.04, -1.68, -0.02)), eye_a + Vector((0.0, 0.0, -0.10)), focus_a, lens=40.0, fstop=2.8)
+cam_a = add_camera("Cam_A_Desk_Front", eye_a + Vector((0.04, -1.86, -0.02)), eye_a + Vector((0.0, 0.0, -0.14)), focus_a, lens=35.0, fstop=2.8)
 cam_b = add_camera("Cam_B_Desk_Side34", eye_a + Vector((-0.98, -1.32, 0.02)), eye_a + Vector((0.0, 0.0, -0.10)), focus_a, lens=50.0, fstop=2.6)
 
 # ---------------------------------------------------------------------------
