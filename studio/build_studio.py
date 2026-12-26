@@ -217,14 +217,18 @@ def make_poster_collage_mat():
             py0, py1 = y0 + hdr_h + 6, y1 - 24
             if py1 > py0 + 18 and px1 > px0 + 18:
                 ph, pw_ = py1 - py0, px1 - px0
-                yy = np.linspace(0.0, 1.0, ph, dtype=np.float32)[:, None]
-                xx = np.linspace(0.0, 1.0, pw_, dtype=np.float32)[None, :]
-                grad = np.clip((1.0 - 0.55 * yy) * col[None, None, :] + 0.14 * np.sin(xx * 6.0)[:, :, None], 0.02, 0.88)
+                yy2 = np.linspace(0.0, 1.0, ph, dtype=np.float32)[:, None]
+                xx2 = np.linspace(0.0, 1.0, pw_, dtype=np.float32)[None, :]
+                grad = np.clip(
+                    (1.0 - 0.55 * yy2[:, :, None]) * col[None, None, :]
+                    + 0.14 * np.sin(xx2[:, :, None] * 6.0),
+                    0.02, 0.88,
+                )
                 # Subtle silhouette circle/shoulders (looks like archived portraits/diagrams!)
                 mode = (cx * 3 + ry) % 4
                 if mode == 0:
-                    dist = ((xx - 0.5) ** 2 + (yy - 0.36) ** 2)
-                    mask = (dist < 0.035) | (((xx - 0.5) ** 2 * 1.6 + (yy - 0.92) ** 2) < 0.14)
+                    dist = ((xx2 - 0.5) ** 2 + (yy2 - 0.36) ** 2)
+                    mask = (dist < 0.035) | (((xx2 - 0.5) ** 2 * 1.6 + (yy2 - 0.92) ** 2) < 0.14)
                     grad[mask] *= 0.25
                 elif mode == 1:
                     # Stylized bar chart graphic
@@ -235,7 +239,7 @@ def make_poster_collage_mat():
                         grad[ph - bh_:ph - 2, bx0:bx1] = np.clip(col * 1.9 + 0.15, 0, 0.92)
                 elif mode == 2:
                     # Stylized circular target / globe
-                    dist = ((xx - 0.5) ** 2 + (yy - 0.5) ** 2)
+                    dist = ((xx2 - 0.5) ** 2 + (yy2 - 0.5) ** 2)
                     ring = (dist > 0.05) & (dist < 0.075)
                     grad[ring] = (0.85, 0.76, 0.56)
                 arr[py0:py1, px0:px1, :3] = grad
@@ -699,8 +703,8 @@ def build_host(name, loc, seat_top_z, rot_z_deg=0.0, shirt_col=(0.055, 0.024, 0.
     info["name"] = name
     info["rig"] = "game_engine"
 
-    skin = find_mh_asset("skins", ["middleage_indian", "south_asian", "young_asian_male", "young_caucasian_male", "male"])
-    hair = find_mh_asset("hair", ["short02", "short01", "short"], exclude=("female", "ponytail", "long"))
+    skin = find_mh_asset("skins", ["middleage_indian", "south_asian", "middleage_asian_male", "young_asian_male", "young_caucasian_male", "male"])
+    hair = find_mh_asset("hair", ["cortu_short_messy_hair", "short02", "short01", "short"], exclude=("female", "ponytail", "long"))
     eyes = find_mh_asset("eyes", ["low-poly", "high-poly"])
     brows = find_mh_asset("eyebrows", ["eyebrow001", "eyebrow"])
     lashes = find_mh_asset("eyelashes", ["eyelashes01", "eyelash"])
@@ -708,13 +712,14 @@ def build_host(name, loc, seat_top_z, rot_z_deg=0.0, shirt_col=(0.055, 0.024, 0.
     # Prefer structured male shirts/suits over scoop-neck/tight tops
     shirt = find_mh_asset(
         "clothes",
-        ["male_casualsuit", "polo", "short_sleeve_shirt", "male_elegantsuit", "shirt", "tshirt", "top"],
+        ["male_casualsuit01", "male_casualsuit", "polo", "short_sleeve_shirt", "male_elegantsuit", "shirt", "tshirt", "top"],
         exclude=("female", "dress", "skirt", "bra", "bikini", "corset", "worksuit_f"),
     )
-    pants = find_mh_asset("clothes", ["pants", "jeans", "trouser", "slack"], exclude=("female", "skirt"))
+    is_full_suit = bool(shirt and ("casualsuit" in shirt.lower() or "elegantsuit" in shirt.lower()))
+    pants = None if is_full_suit else find_mh_asset("clothes", ["pants", "jeans", "trouser", "slack"], exclude=("female", "skirt"))
     shoes = find_mh_asset("clothes", ["shoes", "sneaker", "boot"], exclude=("heel", "female"))
 
-    print(f"[HOST {name}] skin={skin} hair={hair} shirt={shirt} pants={pants} shoes={shoes}", flush=True)
+    print(f"[HOST {name}] skin={skin} hair={hair} shirt={shirt} full_suit={is_full_suit} pants={pants} shoes={shoes}", flush=True)
 
     if eyes: info["eyes"] = eyes
     if brows: info["eyebrows"] = brows
@@ -745,8 +750,9 @@ def build_host(name, loc, seat_top_z, rot_z_deg=0.0, shirt_col=(0.055, 0.024, 0.
         elif hair and os.path.basename(hair).split(".")[0].lower() in nl:
             tint_material_multiply(ch, (0.035, 0.025, 0.02), factor=1.0, rough=0.68)
         elif shirt and os.path.basename(shirt).split(".")[0].lower() in nl:
-            tint_material_multiply(ch, shirt_col, factor=1.0, rough=0.86)
-            add_displace(ch, 0.015)
+            suit_tint = (0.32, 0.18, 0.13) if is_full_suit else shirt_col
+            tint_material_multiply(ch, suit_tint, factor=0.80 if is_full_suit else 1.0, rough=0.82)
+            add_displace(ch, 0.008 if is_full_suit else 0.015)
         elif pants and os.path.basename(pants).split(".")[0].lower() in nl:
             tint_material_multiply(ch, (0.035, 0.04, 0.055), factor=1.0, rough=0.88)
             add_displace(ch, 0.008)
@@ -765,8 +771,9 @@ def build_host(name, loc, seat_top_z, rot_z_deg=0.0, shirt_col=(0.055, 0.024, 0.
         bpy.context.view_layer.update()
         print(f"[SNAP] {name} seat_top={seat_top_z:.3f} dz={dz:.3f} new_rig_z={rig.location.z:.3f}", flush=True)
 
-    # Add polo collar + eyeglasses mathematically anchored after snapping!
-    attach_polo_collar(name, rig, shirt_col)
+    # Add synthetic polo collar only if NOT already wearing a structured suit
+    if not is_full_suit:
+        attach_polo_collar(name, rig, shirt_col)
     eye_w = attach_glasses_at_eyes(name, rig, eye_obj)
     head_w = eval_bone_head_w(rig, "head") or (eye_w + Vector((0, 0.08, -0.06)))
     print(f"[HEAD] {name} head_w={tuple(round(v, 3) for v in head_w)} eye_w={tuple(round(v, 3) for v in eye_w)}", flush=True)
