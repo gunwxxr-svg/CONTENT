@@ -1,24 +1,25 @@
-"""Build the reusable RelateFiles Dual-Set 3D Documentary Studio (Blender 5.2+ + MPFB2).
+"""Build the RelateFiles Dual-Set 3D Documentary Studio v4 (Blender 5.2+ + MPFB2).
 
-Modeled directly from inspected reference frames g01..g08.jpg (The Willpower Star style):
-  - Set A (x =  0): Dark walnut Desk, coaxial boom arm + Shure SM7B mic, glass of water,
-                    moody framed documentary Poster Collage back wall, warm key + soft cool rim.
-                    Cameras: Cam_A_Desk_Front (42mm), Cam_B_Desk_Side34 (50mm)
-  - Set B (x = 12): Plush deep crimson Red Couch, vertical walnut acoustic slats,
-                    glowing warm amber vertical LED tubes, pleated burgundy curtain,
-                    side table + glowing lamp, gentle cool teal accent.
-                    Cameras: Cam_C_Couch_Front (38mm), Cam_D_Couch_Side34 (48mm)
-
-Key v2 precision guarantees:
-  - Evaluates posed host bounds at frame 2.5s to snap thighs onto chair/sofa seat cleanly.
-  - Positions eyeglasses mathematically dead-center on evaluated eyeball mesh bounds.
-  - Aims ALL 4 cameras directly from evaluated eye/head world coordinates (zero head cropping).
-  - Builds coaxial SM7B mic + boom arm in exact local coordinates (zero offset stubs).
-  - Applies outward DISPLACE modifiers on shirt/pants + dark polo collar for zero clipping.
+Major v4 upgrades:
+  - Set A (x =  0): REAL 3D Mysterious Investigation Corkboard (aged dark cork texture,
+                    walnut outer frame, 26 overlapping angled archival photos/Polaroids/
+                    redacted memos/charts/sticky notes, 3D brass pushpins, curved 3D
+                    crimson red Bezier strings casting real shadows), walnut desk,
+                    coaxial Shure SM7B boom mic, water glass.
+  - Set B (x = 12): Preserved approved crimson sofa + walnut acoustic slats + warm amber
+                    LED tubes + burgundy curtain + lamp + blue neon accent.
+  - Upgraded Host:  CC0 glasses01 + bodyparts05 beard/stubble (auto-detected with clean
+                    fallback), clean short hair, eyebrows01, eyelashes01, subdiv=1,
+                    16 MPFB2 faceunits01 shape keys (emotions + Rhubarb visemes A..H),
+                    10 reusable RF_Gesture_* Blender Actions (use_fake_user=True).
+  - Exports (--export-char): Standalone upright rest-pose Mixamo-ready character:
+      exports/relatefiles_host.glb
+      exports/relatefiles_host_mixamo.fbx
+      exports/relatefiles_host.blend
 
 Usage:
   blender -b --python-exit-code 1 --python studio/build_studio.py -- \
-    --out out/studio --mode stills --res-x 960 --res-y 540 --samples 24
+    --out out/studio --mode stills --res-x 960 --res-y 540 --samples 24 --export-char
 """
 import argparse
 import glob
@@ -40,16 +41,17 @@ def parse_args():
     p.add_argument("--samples", type=int, default=24)
     p.add_argument("--fps", type=int, default=30)
     p.add_argument("--duration", type=float, default=12.0)
+    p.add_argument("--export-char", action="store_true")
     return p.parse_args(argv)
 
 ARGS = parse_args()
 FPS = ARGS.fps
-TOTAL_FRAMES = max(30, int(round(ARGS.duration * FPS)))
+TOTAL_FRAMES = max(60, int(round(ARGS.duration * FPS)))
 HERO_FRAME = max(1, min(TOTAL_FRAMES, int(FPS * 2.5)))
 X_AXIS = Vector((1, 0, 0))
 
 # ---------------------------------------------------------------------------
-# Import MPFB2 cleanly (user_default on Linux CI, blender_org on macOS)
+# Import MPFB2 cleanly
 # ---------------------------------------------------------------------------
 MPFB_NAME = None
 for mod_name in ("bl_ext.user_default.mpfb", "bl_ext.blender_org.mpfb", "mpfb"):
@@ -78,7 +80,22 @@ def list_mh_assets(subdir):
     if not os.path.isdir(base):
         return []
     ext = ".mhmat" if "skins" in subdir else ".mhclo"
-    return sorted(os.path.relpath(fp, base).replace("\\", "/") for fp in glob.glob(os.path.join(base, "**", f"*{ext}"), recursive=True))
+    return sorted(
+        os.path.relpath(fp, base).replace("\\", "/")
+        for fp in glob.glob(os.path.join(base, "**", f"*{ext}"), recursive=True)
+    )
+
+def find_all_mhclo_matching(keywords, exclude=()):
+    base = mpfb_data_dir()
+    hits = []
+    for fp in sorted(glob.glob(os.path.join(base, "**", "*.mhclo"), recursive=True)):
+        rel = os.path.relpath(fp, base).replace("\\", "/")
+        low = rel.lower()
+        if any(ex.lower() in low for ex in exclude):
+            continue
+        if any(kw.lower() in low for kw in keywords):
+            hits.append((rel, fp))
+    return hits
 
 def find_mh_asset(subdir, keywords, exclude=()):
     all_files = list_mh_assets(subdir)
@@ -90,9 +107,12 @@ def find_mh_asset(subdir, keywords, exclude=()):
                 return rel
     return pool[0] if pool else None
 
+print("[ASSETS] subdirs:", sorted(os.listdir(mpfb_data_dir())) if os.path.isdir(mpfb_data_dir()) else [], flush=True)
 print("[ASSETS] skins:", list_mh_assets("skins")[:20], flush=True)
-print("[ASSETS] clothes:", list_mh_assets("clothes")[:30], flush=True)
-print("[ASSETS] hair:", list_mh_assets("hair")[:15], flush=True)
+print("[ASSETS] hair:", list_mh_assets("hair")[:25], flush=True)
+print("[ASSETS] glasses_hits:", [r for r, _ in find_all_mhclo_matching(["glass", "spectacle"], exclude=("sunglass", "goggle", "sci"))][:15], flush=True)
+print("[ASSETS] beard_hits:", [r for r, _ in find_all_mhclo_matching(["beard", "stubble", "goatee", "moustache", "mustache"])][:15], flush=True)
+print("[ASSETS] clothes_suits:", [c for c in list_mh_assets("clothes") if any(k in c.lower() for k in ("suit", "shirt", "polo", "blazer"))][:20], flush=True)
 
 # ---------------------------------------------------------------------------
 # Reset & Configure Blender 5.2 EEVEE + Moody AgX Documentary Look
@@ -131,23 +151,23 @@ try:
         scn.view_settings.look = "AgX - Medium High Contrast"
     except Exception:
         pass
-    scn.view_settings.exposure = -0.22
+    scn.view_settings.exposure = -0.20
 except Exception:
     scn.view_settings.view_transform = "Standard"
-    scn.view_settings.exposure = -0.2
+    scn.view_settings.exposure = -0.15
 
 world = bpy.data.worlds.new("StudioWorld")
 scn.world = world
 world.use_nodes = True
 bg = world.node_tree.nodes.get("Background")
 if bg:
-    bg.inputs[0].default_value = (0.025, 0.032, 0.055, 1.0)
+    bg.inputs[0].default_value = (0.025, 0.032, 0.052, 1.0)
     bg.inputs[1].default_value = 0.14
 
 # ---------------------------------------------------------------------------
 # Material & Geometry Helpers
 # ---------------------------------------------------------------------------
-def make_mat(name, color, rough=0.5, metallic=0.0, emission=None, em_strength=0.0, alpha=1.0, coat=0.0, bump_scale=0.0, bump_str=0.0):
+def make_mat(name, color, rough=0.5, metallic=0.0, emission=None, em_strength=0.0, alpha=1.0, coat=0.0, spec=0.5, bump_scale=0.0, bump_str=0.0):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     nt = m.node_tree
@@ -157,6 +177,8 @@ def make_mat(name, color, rough=0.5, metallic=0.0, emission=None, em_strength=0.
     bsdf.inputs["Metallic"].default_value = metallic
     if "Coat Weight" in bsdf.inputs:
         bsdf.inputs["Coat Weight"].default_value = coat
+    if "Specular IOR Level" in bsdf.inputs:
+        bsdf.inputs["Specular IOR Level"].default_value = spec
     if emission is not None and "Emission Color" in bsdf.inputs:
         bsdf.inputs["Emission Color"].default_value = (*emission, 1.0)
         bsdf.inputs["Emission Strength"].default_value = em_strength
@@ -176,114 +198,118 @@ def make_mat(name, color, rough=0.5, metallic=0.0, emission=None, em_strength=0.
         nt.links.new(bp.outputs["Normal"], bsdf.inputs["Normal"])
     return m
 
-def make_poster_collage_mat():
-    """Generate a rich, moody editorial documentary poster/evidence collage wall texture."""
-    import numpy as np
-    rng = np.random.default_rng(19)
-    w, h = 1280, 720
-    # Dark charcoal mounting board
-    arr = np.full((h, w, 4), 0.035, dtype=np.float32)
-    arr[:, :, 3] = 1.0
-
-    palette = [
-        (0.46, 0.08, 0.06), (0.08, 0.22, 0.42), (0.56, 0.30, 0.07),
-        (0.08, 0.30, 0.24), (0.28, 0.11, 0.38), (0.50, 0.47, 0.40),
-        (0.11, 0.13, 0.18), (0.48, 0.16, 0.09), (0.14, 0.32, 0.46),
-        (0.36, 0.06, 0.14), (0.22, 0.26, 0.18),
-    ]
-    cols, rows = 9, 5
-    cw, ch = w // cols, h // rows
-    for ry in range(rows):
-        for cx in range(cols):
-            pad_x = int(rng.integers(5, 11))
-            pad_y = int(rng.integers(5, 10))
-            x0, x1 = cx * cw + pad_x, (cx + 1) * cw - pad_x
-            y0, y1 = ry * ch + pad_y, (ry + 1) * ch - pad_y
-            if x1 <= x0 + 24 or y1 <= y0 + 24:
-                continue
-            col = np.array(palette[(ry * 7 + cx * 3 + int(rng.integers(0, 3))) % len(palette)], dtype=np.float32)
-            # Base card
-            arr[y0:y1, x0:x1, :3] = col * rng.uniform(0.70, 1.05)
-
-            # Editorial header banner + accent stripe
-            hdr_h = max(14, (y1 - y0) // 6)
-            arr[y0+4:y0+hdr_h, x0+6:x1-6, :3] = np.clip(col * 1.45, 0, 0.92)
-            # Fake headline text bars inside banner
-            bar_w = int((x1 - x0 - 20) * rng.uniform(0.45, 0.88))
-            arr[y0+8:y0+hdr_h-4, x0+10:x0+10+bar_w, :3] = (0.86, 0.82, 0.74)
-
-            # Photo box with gradient + dark editorial silhouette shape
-            px0, px1 = x0 + 8, x1 - 8
-            py0, py1 = y0 + hdr_h + 6, y1 - 24
-            if py1 > py0 + 18 and px1 > px0 + 18:
-                ph, pw_ = py1 - py0, px1 - px0
-                yy2 = np.linspace(0.0, 1.0, ph, dtype=np.float32)[:, None]
-                xx2 = np.linspace(0.0, 1.0, pw_, dtype=np.float32)[None, :]
-                grad = np.clip(
-                    (1.0 - 0.55 * yy2[:, :, None]) * col[None, None, :]
-                    + 0.14 * np.sin(xx2[:, :, None] * 6.0),
-                    0.02, 0.88,
-                )
-                # Subtle silhouette circle/shoulders (looks like archived portraits/diagrams!)
-                mode = (cx * 3 + ry) % 4
-                if mode == 0:
-                    dist = ((xx2 - 0.5) ** 2 + (yy2 - 0.36) ** 2)
-                    mask = (dist < 0.035) | (((xx2 - 0.5) ** 2 * 1.6 + (yy2 - 0.92) ** 2) < 0.14)
-                    grad[mask] *= 0.25
-                elif mode == 1:
-                    # Stylized bar chart graphic
-                    for bi in range(4):
-                        bx0 = int((0.15 + bi * 0.18) * pw_)
-                        bx1 = bx0 + max(4, int(0.10 * pw_))
-                        bh_ = int(rng.uniform(0.25, 0.75) * ph)
-                        grad[ph - bh_:ph - 2, bx0:bx1] = np.clip(col * 1.9 + 0.15, 0, 0.92)
-                elif mode == 2:
-                    # Stylized circular target / globe
-                    dist = ((xx2 - 0.5) ** 2 + (yy2 - 0.5) ** 2)
-                    ring = (dist > 0.05) & (dist < 0.075)
-                    grad[ring] = (0.85, 0.76, 0.56)
-                arr[py0:py1, px0:px1, :3] = grad
-
-            # Caption lines underneath photo
-            for li in range(2):
-                ly = y1 - 18 + li * 7
-                lw = int((x1 - x0 - 20) * rng.uniform(0.40, 0.85))
-                arr[ly:ly+3, x0+9:x0+9+lw, :3] = (0.72, 0.70, 0.65)
-
-            # Subtle polaroid/archive border on alternating posters
-            if (cx + ry) % 3 == 0:
-                arr[y0:y0+3, x0:x1, :3] = 0.62
-                arr[y1-3:y1, x0:x1, :3] = 0.62
-                arr[y0:y1, x0:x0+3, :3] = 0.62
-                arr[y0:y1, x1-3:x1, :3] = 0.62
-            else:
-                arr[y0:y0+2, x0:x1, :3] = 0.12
-                arr[y1-2:y1, x0:x1, :3] = 0.12
-                arr[y0:y1, x0:x0+2, :3] = 0.12
-                arr[y0:y1, x1-2:x1, :3] = 0.12
-
-    # Film grain + gentle edge vignette so collage feels deep & photographic
-    noise = rng.normal(0.0, 0.022, (h, w, 1)).astype(np.float32)
-    yy = np.linspace(-1.0, 1.0, h, dtype=np.float32)[:, None]
-    xx = np.linspace(-1.0, 1.0, w, dtype=np.float32)[None, :]
-    vig = np.clip(1.0 - 0.34 * (xx ** 2 + yy ** 2), 0.42, 1.0)[:, :, None]
-    arr[:, :, :3] = np.clip((arr[:, :, :3] + noise) * vig, 0.015, 0.95)
-
-    img = bpy.data.images.new("PosterCollageWall", width=w, height=h)
+def make_image_mat(name, arr, rough=0.92, spec=0.04, bump_str=0.0):
+    h, w, _ = arr.shape
+    img = bpy.data.images.new(name, width=w, height=h)
     img.pixels.foreach_set(arr.ravel())
     img.pack()
-
-    m = bpy.data.materials.new("PosterCollageMat")
+    m = bpy.data.materials.new(name)
     m.use_nodes = True
     nt = m.node_tree
     bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
-    bsdf.inputs["Roughness"].default_value = 0.95
+    bsdf.inputs["Roughness"].default_value = rough
     if "Specular IOR Level" in bsdf.inputs:
-        bsdf.inputs["Specular IOR Level"].default_value = 0.04
+        bsdf.inputs["Specular IOR Level"].default_value = spec
     tex = nt.nodes.new("ShaderNodeTexImage")
     tex.image = img
     nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+    if bump_str > 0:
+        bp = nt.nodes.new("ShaderNodeBump")
+        bp.inputs["Strength"].default_value = bump_str
+        nt.links.new(tex.outputs["Color"], bp.inputs["Height"])
+        nt.links.new(bp.outputs["Normal"], bsdf.inputs["Normal"])
     return m
+
+def make_cork_mat():
+    import numpy as np
+    rng = np.random.default_rng(42)
+    w, h = 1024, 576
+    base = np.zeros((h, w, 4), dtype=np.float32)
+    base[:, :, 3] = 1.0
+    # Rich dark-aged investigation corkboard palette
+    n1 = rng.normal(0.0, 0.045, (h, w)).astype(np.float32)
+    n2 = rng.uniform(-0.025, 0.025, (h // 4, w // 4)).astype(np.float32)
+    n2 = np.repeat(np.repeat(n2, 4, axis=0), 4, axis=1)
+    n3 = rng.uniform(-0.03, 0.03, (h // 16, w // 16)).astype(np.float32)
+    n3 = np.repeat(np.repeat(n3, 16, axis=0), 16, axis=1)
+    fleck = n1 + n2 + n3
+
+    yy = np.linspace(-1.0, 1.0, h, dtype=np.float32)[:, None]
+    xx = np.linspace(-1.0, 1.0, w, dtype=np.float32)[None, :]
+    vig = np.clip(1.0 - 0.52 * (xx ** 2 * 0.85 + (yy - 0.05) ** 2), 0.30, 1.0)
+
+    base[:, :, 0] = np.clip((0.18 + fleck) * vig, 0.03, 0.36)
+    base[:, :, 1] = np.clip((0.115 + fleck * 0.72) * vig, 0.02, 0.24)
+    base[:, :, 2] = np.clip((0.068 + fleck * 0.48) * vig, 0.01, 0.16)
+    return make_image_mat("MysteryCorkMat", base, rough=0.96, spec=0.02, bump_str=0.22)
+
+def make_evidence_card_mat(idx, kind):
+    import numpy as np
+    rng = np.random.default_rng(100 + idx * 17)
+    w, h = 256, 300 if kind == "polaroid" else 220
+    arr = np.ones((h, w, 4), dtype=np.float32)
+
+    if kind == "polaroid":
+        # Aged ivory Polaroid border
+        arr[:, :, :3] = (0.76, 0.72, 0.64)
+        px0, px1, py0, py1 = 16, w - 16, 48, h - 18
+        ph, pw_ = py1 - py0, px1 - px0
+        tone = float(rng.uniform(0.28, 0.55))
+        yy = np.linspace(0.0, 1.0, ph, dtype=np.float32)[:, None]
+        xx = np.linspace(0.0, 1.0, pw_, dtype=np.float32)[None, :]
+        sepia = np.array([1.0, 0.88, 0.70], dtype=np.float32) if idx % 2 == 0 else np.array([0.88, 0.90, 0.94], dtype=np.float32)
+        img = (tone * (1.0 - 0.55 * yy[:, :, None]) + 0.08 * np.sin(xx[:, :, None] * 8.0)) * sepia[None, None, :]
+        # Subject silhouette (portrait / building / UFO-like object)
+        mode = idx % 3
+        if mode == 0:
+            head_m = ((xx - 0.5) ** 2 + (yy - 0.62) ** 2) < 0.032
+            sh_m = (((xx - 0.5) ** 2 * 1.4 + (yy - 0.10) ** 2) < 0.16)
+            img[head_m | sh_m] *= 0.22
+        elif mode == 1:
+            b1 = (xx > 0.18) & (xx < 0.44) & (yy < 0.68)
+            b2 = (xx > 0.48) & (xx < 0.78) & (yy < 0.52)
+            img[b1 | b2] *= 0.28
+        else:
+            ring = np.abs(((xx - 0.5) ** 2 + (yy - 0.52) ** 2) - 0.06) < 0.012
+            img[ring] = (0.85, 0.22, 0.18)
+        grain = rng.normal(0.0, 0.03, (ph, pw_, 1)).astype(np.float32)
+        arr[py0:py1, px0:px1, :3] = np.clip(img + grain, 0.02, 0.95)
+        # Handwritten-style dark caption scribble in bottom margin
+        arr[18:24, 24:int(w * rng.uniform(0.45, 0.80)), :3] = (0.20, 0.18, 0.16)
+    elif kind == "memo":
+        # Redacted aged dossier memo with black censored bars + subtle red stamp
+        arr[:, :, :3] = (0.74, 0.68, 0.55)
+        arr[h-28:h-16, 18:135, :3] = (0.16, 0.14, 0.13)
+        arr[h-34:h-14, w-86:w-18, :3] = (0.58, 0.10, 0.09)
+        for row_y in range(28, h - 46, 18):
+            x_end = int(rng.uniform(0.58, 0.90) * w)
+            arr[row_y:row_y+6, 18:x_end, :3] = (0.26, 0.23, 0.20)
+            if rng.random() > 0.45:
+                rx0 = int(rng.uniform(22, max(26, x_end - 52)))
+                arr[row_y-2:row_y+8, rx0:rx0+int(rng.uniform(28, 62)), :3] = (0.04, 0.04, 0.045)
+    elif kind == "sticky":
+        col = (0.76, 0.62, 0.18) if idx % 2 == 0 else (0.72, 0.30, 0.22)
+        arr[:, :, :3] = col
+        for row_y in range(52, h - 40, 26):
+            arr[row_y:row_y+6, 26:int(w * rng.uniform(0.50, 0.84)), :3] = (0.12, 0.10, 0.08)
+    else:
+        # Dark slate blueprint / radar / graph chart
+        arr[:, :, :3] = (0.06, 0.10, 0.15)
+        for gy in range(20, h, 24):
+            arr[gy:gy+1, :, :3] = (0.14, 0.24, 0.32)
+        for gx in range(20, w, 24):
+            arr[:, gx:gx+1, :3] = (0.14, 0.24, 0.32)
+        for bi in range(6):
+            bx0 = 24 + bi * 35
+            bh_ = int(rng.uniform(35, h - 55))
+            arr[20:20+bh_, bx0:bx0+18, :3] = (0.82, 0.38, 0.14) if bi == 4 else (0.22, 0.62, 0.72)
+
+    # Subtle dark edge wear
+    arr[:4, :, :3] *= 0.62
+    arr[-4:, :, :3] *= 0.62
+    arr[:, :4, :3] *= 0.62
+    arr[:, -4:, :3] *= 0.62
+    return make_image_mat(f"EvCard_{idx}_{kind}", arr, rough=0.92, spec=0.03)
 
 def add_box(name, loc, size, mat, rot=(0, 0, 0), bevel=0.0):
     bpy.ops.mesh.primitive_cube_add(size=1.0, location=loc, rotation=rot)
@@ -297,7 +323,7 @@ def add_box(name, loc, size, mat, rot=(0, 0, 0), bevel=0.0):
         b.segments = 2
     return o
 
-def add_cyl(name, loc, r, depth, mat, rot=(0, 0, 0), seg=28):
+def add_cyl(name, loc, r, depth, mat, rot=(0, 0, 0), seg=24):
     bpy.ops.mesh.primitive_cylinder_add(vertices=seg, radius=r, depth=depth, location=loc, rotation=rot)
     o = bpy.context.active_object
     o.name = name
@@ -305,15 +331,114 @@ def add_cyl(name, loc, r, depth, mat, rot=(0, 0, 0), seg=28):
     bpy.ops.object.shade_smooth()
     return o
 
-def add_cyl_between(name, p1, p2, r, mat, seg=20):
+def add_cyl_between(name, p1, p2, r, mat, seg=18):
     v1, v2 = Vector(p1), Vector(p2)
     diff = v2 - v1
-    length = diff.length
-    if length < 1e-4:
+    if diff.length < 1e-4:
         return None
     mid = (v1 + v2) * 0.5
     rot = diff.normalized().to_track_quat("Z", "Y").to_euler()
-    return add_cyl(name, mid, r, length, mat, rot=rot, seg=seg)
+    return add_cyl(name, mid, r, diff.length, mat, rot=rot, seg=seg)
+
+def add_red_string(name, p1, p2, mat, sag=0.045):
+    v1, v2 = Vector(p1), Vector(p2)
+    mid = (v1 + v2) * 0.5 + Vector((0.0, -0.014, -sag))
+    cd = bpy.data.curves.new(name, "CURVE")
+    cd.dimensions = "3D"
+    cd.bevel_depth = 0.0034
+    cd.bevel_resolution = 3
+    cd.resolution_u = 12
+    sp = cd.splines.new("BEZIER")
+    sp.bezier_points.add(2)
+    pts = (v1, mid, v2)
+    for bp, co in zip(sp.bezier_points, pts):
+        bp.co = co
+        bp.handle_left_type = "AUTO"
+        bp.handle_right_type = "AUTO"
+    ob = bpy.data.objects.new(name, cd)
+    scn.collection.objects.link(ob)
+    ob.data.materials.append(mat)
+    return ob
+
+def build_mystery_corkboard(center_x=0.0, wall_y=1.38, center_z=1.28):
+    """Build a true 3D physical mysterious detective pin-and-red-string evidence wall!"""
+    board_w, board_h = 3.55, 2.02
+    cork_mat = make_cork_mat()
+    frame_mat = make_mat("CorkFrame", (0.09, 0.048, 0.025), rough=0.45, coat=0.18, bump_scale=28.0, bump_str=0.08)
+    brass_mat = make_mat("PushpinBrass", (0.86, 0.62, 0.18), rough=0.22, metallic=0.92)
+    red_pin_mat = make_mat("PushpinRed", (0.72, 0.06, 0.06), rough=0.30, metallic=0.12)
+    string_mat = make_mat("CrimsonYarn", (0.62, 0.028, 0.032), rough=0.88, spec=0.10)
+
+    # Cork slab + dark walnut perimeter frame
+    add_box("SetA_CorkBoard", (center_x, wall_y, center_z), (board_w, 0.026, board_h), cork_mat)
+    # Use a UV-clean plane flush in front so the cork texture maps 1:1 nicely
+    bpy.ops.mesh.primitive_plane_add(size=1.0, location=(center_x, wall_y - 0.015, center_z), rotation=(math.pi / 2, 0, 0))
+    cp = bpy.context.active_object
+    cp.name = "SetA_CorkFace"
+    cp.scale = (board_w, board_h, 1.0)
+    cp.data.materials.append(cork_mat)
+
+    fw = 0.065
+    add_box("SetA_CorkFrameT", (center_x, wall_y - 0.015, center_z + board_h * 0.5 + fw * 0.4), (board_w + fw * 2, 0.055, fw), frame_mat, bevel=0.008)
+    add_box("SetA_CorkFrameB", (center_x, wall_y - 0.015, center_z - board_h * 0.5 - fw * 0.4), (board_w + fw * 2, 0.055, fw), frame_mat, bevel=0.008)
+    add_box("SetA_CorkFrameL", (center_x - board_w * 0.5 - fw * 0.4, wall_y - 0.015, center_z), (fw, 0.055, board_h), frame_mat, bevel=0.008)
+    add_box("SetA_CorkFrameR", (center_x + board_w * 0.5 + fw * 0.4, wall_y - 0.015, center_z), (fw, 0.055, board_h), frame_mat, bevel=0.008)
+
+    rng = random.Random(2026)
+    # Curated grid with organic overlap so pins/strings frame cleanly on both sides of the host!
+    kinds = ["polaroid", "memo", "chart", "sticky"]
+    layout = [
+        (-1.42, 0.66, "polaroid"), (-0.98, 0.70, "memo"),     (-0.56, 0.64, "chart"),
+        ( 0.58, 0.66, "polaroid"), ( 1.02, 0.70, "memo"),     ( 1.44, 0.62, "polaroid"),
+        (-1.46, 0.24, "memo"),     (-1.04, 0.26, "polaroid"), (-0.64, 0.22, "sticky"),
+        (-0.22, 0.58, "memo"),     ( 0.20, 0.60, "chart"),
+        ( 0.66, 0.24, "chart"),    ( 1.08, 0.22, "polaroid"), ( 1.46, 0.20, "memo"),
+        (-1.38,-0.18, "chart"),    (-0.96,-0.22, "sticky"),   (-0.56,-0.18, "polaroid"),
+        ( 0.60,-0.20, "memo"),     ( 1.02,-0.18, "sticky"),   ( 1.42,-0.22, "chart"),
+        (-1.26,-0.60, "polaroid"), (-0.82,-0.62, "memo"),     ( 0.84,-0.62, "polaroid"), ( 1.28,-0.58, "memo"),
+    ]
+    pins = []
+    for idx, (ox, oz, kind) in enumerate(layout):
+        cw = 0.21 if kind == "sticky" else (0.31 if kind == "polaroid" else 0.34)
+        ch = 0.21 if kind == "sticky" else (0.36 if kind == "polaroid" else 0.27)
+        layer = idx % 3
+        py = wall_y - 0.024 - layer * 0.007
+        cx = center_x + ox + rng.uniform(-0.04, 0.04)
+        cz = center_z + oz + rng.uniform(-0.03, 0.03)
+        tilt = math.radians(rng.uniform(-8.5, 8.5))
+
+        bpy.ops.mesh.primitive_plane_add(size=1.0, location=(cx, py, cz), rotation=(math.pi / 2, tilt, 0))
+        card = bpy.context.active_object
+        card.name = f"SetA_EvCard_{idx:02d}"
+        card.scale = (cw, ch, 1.0)
+        card.data.materials.append(make_evidence_card_mat(idx, kind))
+
+        # 3D brass/crimson pushpin near top center of each card
+        pin_x = cx + math.sin(tilt) * (ch * 0.39)
+        pin_z = cz + math.cos(tilt) * (ch * 0.39)
+        pin_y = py - 0.014
+        pmat = red_pin_mat if idx % 3 == 0 else brass_mat
+        add_cyl(f"SetA_PinShaft_{idx:02d}", (pin_x, py - 0.006, pin_z), 0.003, 0.014, brass_mat, rot=(math.pi / 2, 0, 0), seg=10)
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=14, ring_count=10, radius=0.0115, location=(pin_x, pin_y, pin_z))
+        head = bpy.context.active_object
+        head.name = f"SetA_PinHead_{idx:02d}"
+        head.data.materials.append(pmat)
+        bpy.ops.object.shade_smooth()
+        pins.append(Vector((pin_x, pin_y - 0.004, pin_z)))
+
+    # Mysterious intersecting crimson red string web connecting clues across BOTH wings + overhead!
+    edges = [
+        (0, 1), (1, 2), (2, 9), (9, 10), (10, 3), (3, 4), (4, 5),
+        (0, 7), (1, 8), (2, 8), (7, 14), (7, 16), (8, 15), (6, 7),
+        (3, 11), (4, 12), (5, 13), (11, 17), (12, 18), (12, 19),
+        (14, 20), (16, 21), (17, 22), (18, 23),
+        (2, 7), (9, 11), (10, 12), (8, 16), (11, 18), (1, 6), (4, 13),
+        (7, 21), (12, 22), (6, 15), (13, 19), (20, 21), (22, 23),
+    ]
+    for ei, (a, b) in enumerate(edges):
+        sag = 0.028 + 0.028 * ((pins[a] - pins[b]).length)
+        add_red_string(f"SetA_RedString_{ei:02d}", pins[a], pins[b], string_mat, sag=min(0.085, sag))
+    print(f"[CORKBOARD] Built {len(layout)} 3D cards, {len(pins)} pushpins, {len(edges)} red strings", flush=True)
 
 def add_area(name, loc, target, energy, size, color=(1, 1, 1)):
     ld = bpy.data.lights.new(name, "AREA")
@@ -343,13 +468,11 @@ def add_camera(name, loc, target, focus_obj=None, lens=42.0, fstop=2.8):
     return cam
 
 def add_sm7b_boom_mic(prefix, head_w, anchor_p, cam_side=-1.0):
-    """Coaxial Shure SM7B broadcast mic aimed accurately at host's chin/mouth + articulated boom."""
     metal_blk = make_mat(f"{prefix}_MicBlk", (0.045, 0.048, 0.055), rough=0.32, metallic=0.85)
     trim_slv = make_mat(f"{prefix}_MicTrim", (0.34, 0.36, 0.40), rough=0.25, metallic=0.92)
     foam = make_mat(f"{prefix}_MicFoam", (0.032, 0.032, 0.036), rough=0.96, bump_scale=130.0, bump_str=0.22)
 
     mouth_target = head_w + Vector((0.0, -0.05, -0.075))
-    # Keep mic comfortably below chin so it never overlaps mouth/glasses!
     mic_origin = head_w + Vector((0.075 * cam_side, -0.32, -0.245))
     aim_dir = (mouth_target - mic_origin).normalized()
 
@@ -362,7 +485,6 @@ def add_sm7b_boom_mic(prefix, head_w, anchor_p, cam_side=-1.0):
         obj.parent = piv
         return obj
 
-    # ALL mic capsule segments sit strictly along local Z axis (zero offset stubs!)
     attach(add_cyl(f"{prefix}_MicBackCap", (0, 0, -0.076), 0.024, 0.016, trim_slv, seg=28))
     attach(add_cyl(f"{prefix}_MicBody", (0, 0, -0.012), 0.025, 0.115, metal_blk, seg=28))
     attach(add_cyl(f"{prefix}_MicTrimRing", (0, 0, 0.040), 0.0265, 0.009, trim_slv, seg=28))
@@ -374,7 +496,6 @@ def add_sm7b_boom_mic(prefix, head_w, anchor_p, cam_side=-1.0):
     bpy.ops.object.shade_smooth()
     attach(cap)
 
-    # U-yoke arms flanking body down to boom mount point
     for sx in (-0.036, 0.036):
         attach(add_box(f"{prefix}_YokeSide_{sx:.2f}", (sx, 0, -0.040), (0.008, 0.018, 0.088), metal_blk))
     attach(add_box(f"{prefix}_YokeBottom", (0, 0, -0.084), (0.080, 0.020, 0.010), metal_blk))
@@ -394,34 +515,17 @@ def add_sm7b_boom_mic(prefix, head_w, anchor_p, cam_side=-1.0):
     j = bpy.context.active_object
     j.name = f"{prefix}_BoomJoint"
     j.data.materials.append(metal_blk)
-    print(f"[MIC] {prefix} origin={tuple(round(v, 3) for v in mic_origin)} mount={tuple(round(v, 3) for v in mount_w)}", flush=True)
 
 # ---------------------------------------------------------------------------
-# MPFB2 Helpers: World Bbox, Material Tints, Glasses, Collar & Natural Acting
+# MPFB2 Helpers: Materials, Asset Attachment, Full Shape Keys & Gesture Library
 # ---------------------------------------------------------------------------
-def eval_world_bbox(obj):
-    dg = bpy.context.evaluated_depsgraph_get()
-    eo = obj.evaluated_get(dg)
-    me = eo.to_mesh()
-    try:
-        if len(me.vertices) == 0:
-            return None, None
-        mw = eo.matrix_world
-        xs, ys, zs = [], [], []
-        for v in me.vertices:
-            p = mw @ v.co
-            xs.append(p.x); ys.append(p.y); zs.append(p.z)
-        return Vector((min(xs), min(ys), min(zs))), Vector((max(xs), max(ys), max(zs)))
-    finally:
-        eo.to_mesh_clear()
-
 def eval_bone_head_w(rig, bone_name):
     dg = bpy.context.evaluated_depsgraph_get()
     er = rig.evaluated_get(dg)
     pb = er.pose.bones.get(bone_name)
     return (er.matrix_world @ pb.head) if pb else None
 
-def tint_material_multiply(obj, col, factor=1.0, rough=None, sss_weight=None):
+def tint_material_multiply(obj, col, factor=1.0, rough=None, sss_weight=None, spec=None):
     for slot in obj.material_slots:
         m = slot.material
         if not m or not m.use_nodes:
@@ -443,6 +547,8 @@ def tint_material_multiply(obj, col, factor=1.0, rough=None, sss_weight=None):
             bsdf.inputs["Base Color"].default_value = (*col, 1.0)
         if rough is not None:
             bsdf.inputs["Roughness"].default_value = rough
+        if spec is not None and "Specular IOR Level" in bsdf.inputs:
+            bsdf.inputs["Specular IOR Level"].default_value = spec
         if sss_weight is not None and "Subsurface Weight" in bsdf.inputs:
             bsdf.inputs["Subsurface Weight"].default_value = sss_weight
 
@@ -452,53 +558,47 @@ def add_displace(obj, strength):
     mod.mid_level = 0.0
     mod.direction = "NORMAL"
 
-def attach_glasses_at_eyes(prefix, rig, eye_obj):
-    """Build sleek dark rectangular hollow-rim eyeglasses mathematically centered over pupils."""
+def try_attach_mhclo(body, mhclo_abs_path, asset_type="Clothes"):
+    """Safely attach an extra MakeHuman .mhclo asset (e.g. glasses01 or bodyparts05 beard)."""
+    try:
+        hs_mod = __import__(f"{MPFB_NAME}.services.humanservice", fromlist=["HumanService"])
+        HumanService = hs_mod.HumanService
+        before = set(bpy.data.objects)
+        HumanService.add_mhclo_asset(
+            mhclo_abs_path, body, asset_type=asset_type, subdiv_levels=0, material_type="MAKESKIN"
+        )
+        added = [o for o in bpy.data.objects if o not in before]
+        print(f"[ATTACH] {os.path.basename(mhclo_abs_path)} -> {[o.name for o in added]}", flush=True)
+        return added
+    except Exception as e:
+        print(f"[ATTACH WARN] {os.path.basename(mhclo_abs_path)}: {e}", flush=True)
+        return []
+
+def attach_fallback_glasses(prefix, rig):
     frame_mat = make_mat(f"{prefix}_GlassFrame", (0.022, 0.022, 0.026), rough=0.20, metallic=0.25)
-    lens_mat = make_mat(f"{prefix}_GlassLens", (0.86, 0.93, 1.0), rough=0.04, alpha=0.045, coat=1.0)
-
+    lens_mat = make_mat(f"{prefix}_GlassLens", (0.86, 0.93, 1.0), rough=0.04, alpha=0.04, coat=1.0)
     bpy.context.view_layer.update()
-    if eye_obj is not None:
-        mn, mx = eval_world_bbox(eye_obj)
-        eye_c = (mn + mx) * 0.5
-        span_x = max(0.06, (mx.x - mn.x))
-        g_pos = Vector((eye_c.x, eye_c.y - 0.018, eye_c.z))
-    else:
-        hc = eval_bone_head_w(rig, "head")
-        eye_c = hc + Vector((0.0, -0.095, 0.049))
-        span_x = 0.082
-        g_pos = Vector((eye_c.x, eye_c.y - 0.016, eye_c.z))
-
+    hc = eval_bone_head_w(rig, "head")
+    g_pos = hc + Vector((0.0, -0.111, 0.049))
     g = bpy.data.objects.new(f"{prefix}_Glasses", None)
     scn.collection.objects.link(g)
     g.location = g_pos
 
-    lens_w = max(0.040, span_x * 0.46)
-    lens_h = lens_w * 0.60
-    half_gap = max(0.010, span_x * 0.13)
-    bar = 0.0046
-    dep = 0.0055
-
+    lens_w, lens_h, half_gap, bar, dep = 0.040, 0.024, 0.010, 0.0044, 0.0052
     def child(o):
         o.parent = g
         return o
-
     for side in (-1, 1):
         cx = side * (half_gap + lens_w * 0.5)
-        # 4 crisp rim bars per eye (hollow rectangular acetate frame!)
         child(add_box(f"{prefix}_RimT_{side}", (cx, 0, lens_h * 0.5), (lens_w + bar, dep, bar), frame_mat))
         child(add_box(f"{prefix}_RimB_{side}", (cx, 0, -lens_h * 0.5), (lens_w + bar, dep, bar), frame_mat))
         child(add_box(f"{prefix}_RimL_{side}", (cx - lens_w * 0.5, 0, 0), (bar, dep, lens_h + bar), frame_mat))
         child(add_box(f"{prefix}_RimR_{side}", (cx + lens_w * 0.5, 0, 0), (bar, dep, lens_h + bar), frame_mat))
         child(add_box(f"{prefix}_Lens_{side}", (cx, 0.001, 0), (lens_w - 0.002, 0.002, lens_h - 0.002), lens_mat))
-        # Temple arm extending backward toward ears (+Y)
         tx = side * (half_gap + lens_w + bar * 0.4)
-        child(add_box(f"{prefix}_Arm_{side}", (tx, 0.068, 0.006), (0.0045, 0.135, 0.006), frame_mat))
-
-    # Nose bridge
+        child(add_box(f"{prefix}_Arm_{side}", (tx, 0.068, 0.006), (0.0042, 0.135, 0.0058), frame_mat))
     child(add_box(f"{prefix}_Bridge", (0, -0.001, 0.006), (half_gap * 2.15, dep, bar * 1.1), frame_mat))
 
-    # Parent cleanly to head bone via CHILD_OF (avoids Blender bone-tail parenting offset!)
     bpy.context.view_layer.update()
     mw_before = g.matrix_world.copy()
     dg = bpy.context.evaluated_depsgraph_get()
@@ -509,55 +609,6 @@ def attach_glasses_at_eyes(prefix, rig, eye_obj):
         c.subtarget = "head"
         c.inverse_matrix = (er.matrix_world @ er.pose.bones["head"].matrix).inverted()
         g.matrix_world = mw_before
-    print(f"[GLASSES] {prefix} center={tuple(round(v, 3) for v in g_pos)} span_x={span_x:.3f}", flush=True)
-    return eye_c
-
-def attach_polo_collar(prefix, rig, collar_col):
-    """Add a neat dark espresso polo collar & placket ring anchored to neck_01/spine_03."""
-    mat = make_mat(f"{prefix}_PoloCollar", collar_col, rough=0.86, bump_scale=110.0, bump_str=0.10)
-    btn_mat = make_mat(f"{prefix}_PoloBtn", (0.16, 0.10, 0.08), rough=0.35)
-    bpy.context.view_layer.update()
-    neck_w = eval_bone_head_w(rig, "neck_01")
-    if neck_w is None:
-        return
-    c_pos = neck_w + Vector((0.0, -0.005, -0.025))
-    c_empty = bpy.data.objects.new(f"{prefix}_CollarRoot", None)
-    scn.collection.objects.link(c_empty)
-    c_empty.location = c_pos
-
-    bpy.ops.mesh.primitive_torus_add(
-        major_radius=0.072, minor_radius=0.017,
-        major_segments=32, minor_segments=14,
-        location=(0, 0.008, 0.010),
-        rotation=(math.radians(16), 0, 0),
-    )
-    tor = bpy.context.active_object
-    tor.name = f"{prefix}_CollarRing"
-    tor.scale = (1.06, 1.15, 1.35)
-    tor.data.materials.append(mat)
-    bpy.ops.object.shade_smooth()
-    tor.parent = c_empty
-
-    placket = add_box(f"{prefix}_Placket", (0, -0.080, -0.068), (0.026, 0.012, 0.115), mat, rot=(math.radians(-14), 0, 0))
-    placket.parent = c_empty
-    for bz in (-0.036, -0.068):
-        bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.0045, depth=0.006, location=(0, -0.087, bz), rotation=(math.radians(76), 0, 0))
-        b = bpy.context.active_object
-        b.name = f"{prefix}_Btn_{bz:.2f}"
-        b.data.materials.append(btn_mat)
-        b.parent = c_empty
-
-    bpy.context.view_layer.update()
-    mw_before = c_empty.matrix_world.copy()
-    dg = bpy.context.evaluated_depsgraph_get()
-    er = rig.evaluated_get(dg)
-    bn = "spine_03" if "spine_03" in er.pose.bones else "neck_01"
-    if bn in er.pose.bones:
-        c = c_empty.constraints.new("CHILD_OF")
-        c.target = rig
-        c.subtarget = bn
-        c.inverse_matrix = (er.matrix_world @ er.pose.bones[bn].matrix).inverted()
-        c_empty.matrix_world = mw_before
 
 def set_bone_world(rig, frame, name, x=0.0, y=0.0, z=0.0):
     pb = rig.pose.bones.get(name)
@@ -600,52 +651,80 @@ def set_leg_seated(rig, frame):
             PB[b].rotation_quaternion = R.inverted() @ Dp.inverted() @ D @ R
             PB[b].keyframe_insert("rotation_quaternion", frame=frame)
 
-def relax_fingers(rig, amt=0.38):
-    for side in ("_l", "_r"):
-        for fn, mult in (("index", 0.72), ("middle", 0.95), ("ring", 1.15), ("pinky", 1.32)):
-            for idx, k in ((1, 1.0), (2, 1.2), (3, 0.85)):
-                pb = rig.pose.bones.get(f"{fn}_0{idx}{side}")
-                if not pb:
-                    continue
-                pb.rotation_mode = "QUATERNION"
-                pb.rotation_quaternion = Quaternion(X_AXIS, amt * mult * k * 0.68)
-                pb.keyframe_insert("rotation_quaternion", frame=1)
+def set_hand_pose(rig, frame, side, preset="relaxed"):
+    """Key all finger joints for expressive pointing, counting 1-2-3, open palm, or relaxed grip."""
+    s = "_r" if side == "L" else "_l"
+    curls = {
+        "relaxed": {"index": 0.28, "middle": 0.36, "ring": 0.44, "pinky": 0.50},
+        "open":    {"index": 0.06, "middle": 0.08, "ring": 0.12, "pinky": 0.16},
+        "point":   {"index": 0.02, "middle": 1.15, "ring": 1.25, "pinky": 1.32},
+        "count1":  {"index": 0.02, "middle": 1.20, "ring": 1.28, "pinky": 1.35},
+        "count2":  {"index": 0.02, "middle": 0.04, "ring": 1.25, "pinky": 1.32},
+        "count3":  {"index": 0.02, "middle": 0.04, "ring": 0.08, "pinky": 1.25},
+        "chop":    {"index": 0.12, "middle": 0.14, "ring": 0.16, "pinky": 0.18},
+    }.get(preset, {"index": 0.3, "middle": 0.4, "ring": 0.45, "pinky": 0.5})
+    for fn, amt in curls.items():
+        for idx, k in ((1, 1.0), (2, 1.15), (3, 0.85)):
+            pb = rig.pose.bones.get(f"{fn}_0{idx}{s}")
+            if not pb:
+                continue
+            pb.rotation_mode = "QUATERNION"
+            pb.rotation_quaternion = Quaternion(X_AXIS, amt * k * 0.72)
+            pb.keyframe_insert("rotation_quaternion", frame=frame)
 
-def add_host_life(rig, body, seed=1):
-    """Compact, natural chest-level documentary explainer gestures (matching g01..g08.jpg)."""
-    rng = random.Random(seed)
-    relax_fingers(rig, 0.36)
-    for fr in (1, TOTAL_FRAMES // 2, TOTAL_FRAMES):
-        set_leg_seated(rig, fr)
+# 10 Reusable Documentary Explainer Gestures (arm + hand + spine/head attitude)
+GESTURE_LIBRARY = {
+    "RF_Gesture_Neutral":      dict(L=(-0.34, 0.00, -0.14, -1.24, "relaxed"), R=(-0.34, 0.00, -0.14, -1.24, "relaxed"), spine=(0.00, 0.00), neck=(-0.02, 0.00)),
+    "RF_Gesture_ExplainOpen":  dict(L=(-0.50, 0.04, -0.10, -1.06, "open"),    R=(-0.48, 0.04, -0.10, -1.08, "open"),    spine=(0.02, 0.00), neck=(-0.02, 0.02)),
+    "RF_Gesture_PointRight":   dict(L=(-0.34, 0.00, -0.14, -1.26, "relaxed"), R=(-0.72, 0.06, -0.06, -0.82, "point"),   spine=(0.03, -0.05), neck=(-0.01, -0.08)),
+    "RF_Gesture_Count1":       dict(L=(-0.34, 0.00, -0.14, -1.26, "relaxed"), R=(-0.62, 0.02, -0.10, -1.16, "count1"),  spine=(0.01, 0.02), neck=(-0.02, 0.04)),
+    "RF_Gesture_Count2":       dict(L=(-0.34, 0.00, -0.14, -1.26, "relaxed"), R=(-0.64, 0.02, -0.10, -1.12, "count2"),  spine=(0.01, 0.02), neck=(-0.02, 0.04)),
+    "RF_Gesture_Count3":       dict(L=(-0.34, 0.00, -0.14, -1.26, "relaxed"), R=(-0.66, 0.02, -0.10, -1.08, "count3"),  spine=(0.02, 0.03), neck=(-0.02, 0.05)),
+    "RF_Gesture_EmphasisChop": dict(L=(-0.48, 0.02, -0.12, -1.14, "chop"),    R=(-0.56, 0.02, -0.12, -1.08, "chop"),    spine=(0.04, 0.00), neck=(0.01, 0.00)),
+    "RF_Gesture_Shrug":        dict(L=(-0.44, 0.12, -0.04, -1.04, "open"),    R=(-0.44, 0.12, -0.04, -1.04, "open"),    spine=(-0.02, 0.00), neck=(-0.03, 0.04)),
+    "RF_Gesture_ThinkChin":    dict(L=(-0.36, 0.00, -0.14, -1.24, "relaxed"), R=(-0.82, -0.02, -0.18, -1.32, "count1"), spine=(0.02, -0.03), neck=(0.03, -0.06)),
+    "RF_Gesture_LeanIn":       dict(L=(-0.46, 0.03, -0.12, -1.10, "open"),    R=(-0.46, 0.03, -0.12, -1.10, "open"),    spine=(0.11, 0.00), neck=(-0.08, 0.00)),
+}
 
-    # Elbows stay close to ribcage; hands float comfortably in front of chest (~20-28cm apart)
-    gestures = [
-        (1,                  -0.36, 0.01, -0.14, -1.25,  -0.34, 0.01, -0.14, -1.20),
-        (HERO_FRAME,         -0.44, 0.02, -0.16, -1.18,  -0.38, 0.01, -0.14, -1.26),
-        (int(FPS * 5.2),     -0.34, 0.00, -0.14, -1.28,  -0.48, 0.02, -0.15, -1.12),
-        (int(FPS * 8.4),     -0.42, 0.02, -0.15, -1.20,  -0.40, 0.02, -0.16, -1.22),
-        (TOTAL_FRAMES,       -0.36, 0.01, -0.14, -1.25,  -0.34, 0.01, -0.14, -1.20),
-    ]
-    for fr, lf, ls, lw, le, rf, rs, rw, re_ in gestures:
-        fr = max(1, min(TOTAL_FRAMES, fr))
-        set_arm(rig, fr, "L", fwd=lf, spread=ls, wrap=lw, elbow=le)
-        set_arm(rig, fr, "R", fwd=rf, spread=rs, wrap=rw, elbow=re_)
+def apply_gesture(rig, frame, gname):
+    g = GESTURE_LIBRARY[gname]
+    set_leg_seated(rig, frame)
+    lf, ls, lw, le, lhand = g["L"]
+    rf, rs, rw, re_, rhand = g["R"]
+    set_arm(rig, frame, "L", fwd=lf, spread=ls, wrap=lw, elbow=le)
+    set_arm(rig, frame, "R", fwd=rf, spread=rs, wrap=rw, elbow=re_)
+    set_hand_pose(rig, frame, "L", lhand)
+    set_hand_pose(rig, frame, "R", rhand)
+    set_bone_world(rig, frame, "spine_01", x=g["spine"][0], z=g["spine"][1])
+    set_bone_world(rig, frame, "neck_01", x=g["neck"][0], z=g["neck"][1])
+    sh = 0.05 if "Shrug" in gname else 0.0
+    set_bone_world(rig, frame, "clavicle_l", y=-sh)
+    set_bone_world(rig, frame, "clavicle_r", y=sh)
 
-    # Subtle breathing + gentle head nod/look directly toward camera
-    for fr in range(1, TOTAL_FRAMES + 1, max(10, FPS // 2)):
-        t = fr / FPS
-        br = math.sin(t * 2.0 + seed)
-        sw = math.sin(t * 0.72 + seed)
-        set_bone_world(rig, fr, "spine_01", x=0.012 * br, z=0.016 * sw)
-        set_bone_world(rig, fr, "clavicle_l", y=-0.016 * br)
-        set_bone_world(rig, fr, "clavicle_r", y=0.016 * br)
-        set_bone_world(rig, fr, "neck_01", x=-0.02 + 0.03 * math.sin(t * 1.1 + seed), z=0.05 * math.sin(t * 0.6 + seed))
+def save_gesture_actions_library(rig):
+    """Store all 10 reusable documentary gestures as fake_user Actions inside the .blend."""
+    if not rig.animation_data:
+        rig.animation_data_create()
+    saved = 0
+    for gname in GESTURE_LIBRARY:
+        act = bpy.data.actions.get(gname)
+        if act is None:
+            act = bpy.data.actions.new(gname)
+        act.use_fake_user = True
+        rig.animation_data.action = act
+        apply_gesture(rig, 1, gname)
+        saved += 1
+    rig.animation_data.action = None
+    print(f"[ACTIONS] Saved {saved} reusable RF_Gesture_* Actions", flush=True)
 
+def bake_full_faceunits_shapekeys(body):
+    """Bake full MPFB2 expression + Rhubarb lip-sync viseme shape keys (A..H + emotions)."""
     try:
         import numpy as np
         units_dir = os.path.join(mpfb_data_dir(), "targets", "expression", "units")
         rdirs = glob.glob(os.path.join(units_dir, "*"))
         if not rdirs:
+            print("[FACE] No faceunits01 targets directory found", flush=True)
             return
         rdir = rdirs[0]
         me = body.data
@@ -657,10 +736,25 @@ def add_host_life(rig, body, seed=1):
         ref = ref.reshape(-1, 3)
 
         recipes = {
-            "blink": [("eye-left-closure", 1.0), ("eye-right-closure", 1.0)],
-            "smile": [("mouth-corner-puller", 0.75)],
-            "talk": [("mouth-open", 0.42)],
+            "blink":       [("eye-left-closure", 1.0), ("eye-right-closure", 1.0)],
+            "smile":       [("mouth-corner-puller", 0.85), ("cheek-raiser", 0.35)],
+            "smirk":       [("mouth-corner-puller-left", 0.85), ("brow-outer-raiser-right", 0.35)],
+            "brow_up":     [("brow-inner-raiser", 0.90), ("brow-outer-raiser", 0.75)],
+            "brow_furrow": [("brow-lowerer", 0.95)],
+            "serious":     [("brow-lowerer", 0.65), ("lip-tightener", 0.45)],
+            "surprise":    [("brow-inner-raiser", 0.95), ("mouth-open", 0.50)],
+            "talk":        [("mouth-open", 0.48)],
+            # Rhubarb Lip Sync visemes (used directly by scripts/lip_sync_rhubarb.py!)
+            "viseme_A":    [("lips-pressed-together", 0.70)],
+            "viseme_B":    [("mouth-open", 0.16), ("mouth-stretcher", 0.35)],
+            "viseme_C":    [("mouth-open", 0.42), ("mouth-stretcher", 0.25)],
+            "viseme_D":    [("mouth-open", 0.85), ("jaw-drop", 0.65)],
+            "viseme_E":    [("mouth-open", 0.46), ("lip-funneler", 0.65)],
+            "viseme_F":    [("lip-puckerer", 0.85), ("mouth-open", 0.20)],
+            "viseme_G":    [("lip-suck-bottom", 0.75), ("upper-lip-raiser", 0.30)],
+            "viseme_H":    [("mouth-open", 0.32), ("tongue-out", 0.20)],
         }
+        created = []
         for kn, items in recipes.items():
             d = np.zeros((n, 3), np.float32)
             ok = False
@@ -678,7 +772,44 @@ def add_host_life(rig, body, seed=1):
                 kb.slider_max = 2.0
                 kb.value = 0.0
                 kb.data.foreach_set("co", (ref + d * 0.1).ravel())
+                created.append(kn)
+        print(f"[FACE] Baked {len(created)} shape keys: {created}", flush=True)
+    except Exception as e:
+        print(f"[FACE] skipped: {e}", flush=True)
 
+def add_host_life(rig, body, seed=1):
+    """Expressive 12-sec hero timeline showcasing gestures, brow acting, blinks & visemes."""
+    rng = random.Random(seed)
+    save_gesture_actions_library(rig)
+
+    if not rig.animation_data:
+        rig.animation_data_create()
+    hero_act = bpy.data.actions.new(f"{rig.name}_HeroTimeline")
+    hero_act.use_fake_user = True
+    rig.animation_data.action = hero_act
+
+    timeline = [
+        (1,                  "RF_Gesture_Neutral"),
+        (HERO_FRAME,         "RF_Gesture_ExplainOpen"),
+        (int(FPS * 4.5),     "RF_Gesture_PointRight"),
+        (int(FPS * 6.5),     "RF_Gesture_Count1"),
+        (int(FPS * 7.8),     "RF_Gesture_Count2"),
+        (int(FPS * 9.0),     "RF_Gesture_Count3"),
+        (int(FPS * 10.4),    "RF_Gesture_ThinkChin"),
+        (TOTAL_FRAMES,       "RF_Gesture_Neutral"),
+    ]
+    for fr, gname in timeline:
+        apply_gesture(rig, max(1, min(TOTAL_FRAMES, fr)), gname)
+
+    # Gentle living breathing + head micro-motion
+    for fr in range(1, TOTAL_FRAMES + 1, max(12, FPS // 2)):
+        t = fr / FPS
+        br = math.sin(t * 2.0 + seed)
+        set_bone_world(rig, fr, "clavicle_l", y=-0.015 * br)
+        set_bone_world(rig, fr, "clavicle_r", y=0.015 * br)
+
+    bake_full_faceunits_shapekeys(body)
+    if body.data.shape_keys:
         kbs = body.data.shape_keys.key_blocks
         if "smile" in kbs:
             kbs["smile"].value = 0.25
@@ -690,50 +821,78 @@ def add_host_life(rig, body, seed=1):
                 for df, val in ((0, 0.0), (2, 1.0), (5, 0.0)):
                     kbs["blink"].value = val
                     kbs["blink"].keyframe_insert("value", frame=bf + df)
-        if "talk" in kbs:
+        if "brow_up" in kbs:
+            for fr, val in ((1, 0.0), (HERO_FRAME, 0.45), (int(FPS * 4.5), 0.15), (int(FPS * 9.0), 0.55), (int(FPS * 10.4), 0.0)):
+                kbs["brow_up"].value = val
+                kbs["brow_up"].keyframe_insert("value", frame=fr)
+        if "brow_furrow" in kbs:
+            for fr, val in ((1, 0.0), (int(FPS * 9.2), 0.0), (int(FPS * 10.4), 0.65), (TOTAL_FRAMES, 0.0)):
+                kbs["brow_furrow"].value = val
+                kbs["brow_furrow"].keyframe_insert("value", frame=fr)
+        # Subtle varied visemes on hero timeline (overwritten cleanly by lip_sync_rhubarb.py for real episodes!)
+        vis = [k for k in ("viseme_A", "viseme_B", "viseme_C", "viseme_D", "viseme_E", "viseme_F") if k in kbs]
+        if vis:
+            for tf in range(1, TOTAL_FRAMES, 8):
+                chosen = rng.choice(vis)
+                for vn in vis:
+                    kbs[vn].value = rng.uniform(0.32, 0.68) if vn == chosen else 0.0
+                    kbs[vn].keyframe_insert("value", frame=tf)
+        elif "talk" in kbs:
             for tf in range(1, TOTAL_FRAMES, 6):
-                kbs["talk"].value = rng.choice((0.05, 0.22, 0.42, 0.14, 0.30))
+                kbs["talk"].value = rng.choice((0.05, 0.25, 0.45, 0.15))
                 kbs["talk"].keyframe_insert("value", frame=tf)
-    except Exception as e:
-        print(f"[FACE] skipped: {e}", flush=True)
 
-def build_host(name, loc, seat_top_z, rot_z_deg=0.0, shirt_col=(0.055, 0.024, 0.018)):
+def select_host_assets():
+    skin = find_mh_asset("skins", ["middleage_indian", "south_asian", "middleage_asian_male", "young_asian_male", "young_caucasian_male", "male"])
+    # Prefer cleaner short haircut over messy spiky hair
+    hair = find_mh_asset(
+        "hair",
+        ["short02", "short01", "short03", "short04", "culturalibre_hair_01", "short"],
+        exclude=("female", "ponytail", "long", "braid", "bob", "afro", "shaggy", "cloud", "messy"),
+    )
+    eyes = find_mh_asset("eyes", ["low-poly", "high-poly"])
+    brows = find_mh_asset("eyebrows", ["eyebrow001", "eyebrow002", "eyebrow"])
+    lashes = find_mh_asset("eyelashes", ["eyelashes01", "eyelash"])
+    teeth = find_mh_asset("teeth", ["teeth_base", "teeth"])
+    shirt = find_mh_asset(
+        "clothes",
+        ["male_casualsuit01", "male_casualsuit02", "male_casualsuit", "polo", "short_sleeve_shirt", "male_elegantsuit01", "shirt"],
+        exclude=("female", "dress", "skirt", "bra", "bikini", "corset", "worksuit_f", "wedding"),
+    )
+    is_full_suit = bool(shirt and ("casualsuit" in shirt.lower() or "elegantsuit" in shirt.lower()))
+    pants = None if is_full_suit else find_mh_asset("clothes", ["pants", "jeans", "trouser", "slack"], exclude=("female", "skirt"))
+    shoes = find_mh_asset("clothes", ["shoes01", "shoes02", "sneaker", "shoes", "boot"], exclude=("heel", "female", "overknee"))
+
+    glasses_hits = find_all_mhclo_matching(["glasses", "spectacle"], exclude=("sunglass", "goggle", "sci", "round_sun"))
+    beard_hits = find_all_mhclo_matching(["beard", "stubble", "goatee"], exclude=("long", "santa", "wizard", "braid"))
+    return dict(
+        skin=skin, hair=hair, eyes=eyes, brows=brows, lashes=lashes, teeth=teeth,
+        shirt=shirt, is_full_suit=is_full_suit, pants=pants, shoes=shoes,
+        glasses_path=glasses_hits[0][1] if glasses_hits else None,
+        beard_path=beard_hits[0][1] if beard_hits else None,
+    )
+
+def build_host(name, loc, seat_top_z=None, rot_z_deg=0.0, shirt_col=(0.48, 0.25, 0.17), animate=True, subdiv=1):
     hs_mod = __import__(f"{MPFB_NAME}.services.humanservice", fromlist=["HumanService"])
     HumanService = hs_mod.HumanService
+    assets = select_host_assets()
+    print(f"[HOST {name}] {assets}", flush=True)
+
     info = HumanService._create_default_human_info_dict()
     info["phenotype"].update(gender=1.0, age=0.40, weight=0.52, muscle=0.58, height=0.52)
     info["name"] = name
     info["rig"] = "game_engine"
-
-    skin = find_mh_asset("skins", ["middleage_indian", "south_asian", "middleage_asian_male", "young_asian_male", "young_caucasian_male", "male"])
-    hair = find_mh_asset("hair", ["cortu_short_messy_hair", "short02", "short01", "short"], exclude=("female", "ponytail", "long"))
-    eyes = find_mh_asset("eyes", ["low-poly", "high-poly"])
-    brows = find_mh_asset("eyebrows", ["eyebrow001", "eyebrow"])
-    lashes = find_mh_asset("eyelashes", ["eyelashes01", "eyelash"])
-    teeth = find_mh_asset("teeth", ["teeth_base", "teeth"])
-    # Prefer structured male shirts/suits over scoop-neck/tight tops
-    shirt = find_mh_asset(
-        "clothes",
-        ["male_casualsuit01", "male_casualsuit", "polo", "short_sleeve_shirt", "male_elegantsuit", "shirt", "tshirt", "top"],
-        exclude=("female", "dress", "skirt", "bra", "bikini", "corset", "worksuit_f"),
-    )
-    is_full_suit = bool(shirt and ("casualsuit" in shirt.lower() or "elegantsuit" in shirt.lower()))
-    pants = None if is_full_suit else find_mh_asset("clothes", ["pants", "jeans", "trouser", "slack"], exclude=("female", "skirt"))
-    shoes = find_mh_asset("clothes", ["shoes", "sneaker", "boot"], exclude=("heel", "female"))
-
-    print(f"[HOST {name}] skin={skin} hair={hair} shirt={shirt} full_suit={is_full_suit} pants={pants} shoes={shoes}", flush=True)
-
-    if eyes: info["eyes"] = eyes
-    if brows: info["eyebrows"] = brows
-    if lashes: info["eyelashes"] = lashes
-    if teeth: info["teeth"] = teeth
-    if hair: info["hair"] = hair
-    if skin: info["skin_mhmat"] = skin
+    if assets["eyes"]: info["eyes"] = assets["eyes"]
+    if assets["brows"]: info["eyebrows"] = assets["brows"]
+    if assets["lashes"]: info["eyelashes"] = assets["lashes"]
+    if assets["teeth"]: info["teeth"] = assets["teeth"]
+    if assets["hair"]: info["hair"] = assets["hair"]
+    if assets["skin"]: info["skin_mhmat"] = assets["skin"]
     info["skin_material_type"] = "ENHANCED_SSS"
-    info["clothes"] = list(dict.fromkeys([c for c in (shirt, pants, shoes) if c]))
+    info["clothes"] = list(dict.fromkeys([c for c in (assets["shirt"], assets["pants"], assets["shoes"]) if c]))
 
     st = HumanService.get_default_deserialization_settings()
-    st["subdiv_levels"] = 0
+    st["subdiv_levels"] = subdiv
     body = HumanService.deserialize_from_dict(info, st)
     rig = body.parent
     rig.name = f"{name}_Rig"
@@ -741,64 +900,126 @@ def build_host(name, loc, seat_top_z, rot_z_deg=0.0, shirt_col=(0.055, 0.024, 0.
     rig.location = loc
     rig.rotation_euler = (0, 0, math.radians(rot_z_deg))
 
-    # Subtle natural warm South Asian skin tone + lower SSS noise for crisp EEVEE renders
-    tint_material_multiply(body, (0.76, 0.56, 0.44), factor=0.88, rough=0.58, sss_weight=0.10)
+    # Warm natural South Asian skin tone + gentle SSS (zero cyan blotches in EEVEE!)
+    tint_material_multiply(body, (0.78, 0.57, 0.44), factor=0.86, rough=0.52, sss_weight=0.14)
 
-    eye_obj = None
+    # Attach real CC0 beard/stubble (bodyparts05) and fitted eyeglasses (glasses01)!
+    if assets["beard_path"]:
+        for o in try_attach_mhclo(body, assets["beard_path"], asset_type="Clothes"):
+            tint_material_multiply(o, (0.04, 0.03, 0.025), factor=1.0, rough=0.88, spec=0.10)
+    glasses_loaded = False
+    if assets["glasses_path"]:
+        added = try_attach_mhclo(body, assets["glasses_path"], asset_type="Clothes")
+        if added:
+            glasses_loaded = True
+            for o in added:
+                tint_material_multiply(o, (0.03, 0.03, 0.035), factor=0.85, rough=0.20, spec=0.45)
+
     for ch in [o for o in bpy.data.objects if o.parent == rig and o is not body]:
         nl = ch.name.lower()
-        if eyes and ("eye" in nl and "brow" not in nl and "lash" not in nl):
-            eye_obj = ch
-        elif hair and os.path.basename(hair).split(".")[0].lower() in nl:
-            tint_material_multiply(ch, (0.035, 0.025, 0.02), factor=1.0, rough=0.84)
-        elif shirt and os.path.basename(shirt).split(".")[0].lower() in nl:
-            suit_tint = (0.48, 0.25, 0.17) if is_full_suit else shirt_col
-            tint_material_multiply(ch, suit_tint, factor=0.82 if is_full_suit else 1.0, rough=0.84)
-            add_displace(ch, 0.008 if is_full_suit else 0.015)
-        elif pants and os.path.basename(pants).split(".")[0].lower() in nl:
+        if assets["hair"] and os.path.basename(assets["hair"]).split(".")[0].lower() in nl:
+            tint_material_multiply(ch, (0.035, 0.025, 0.02), factor=1.0, rough=0.84, spec=0.14)
+        elif assets["shirt"] and os.path.basename(assets["shirt"]).split(".")[0].lower() in nl:
+            tint_material_multiply(ch, shirt_col, factor=0.82 if assets["is_full_suit"] else 1.0, rough=0.84)
+            add_displace(ch, 0.008 if assets["is_full_suit"] else 0.014)
+        elif assets["pants"] and os.path.basename(assets["pants"]).split(".")[0].lower() in nl:
             tint_material_multiply(ch, (0.035, 0.04, 0.055), factor=1.0, rough=0.88)
             add_displace(ch, 0.008)
 
-    add_host_life(rig, body, seed=1 if name == "Host_Desk" else 9)
+    if animate:
+        add_host_life(rig, body, seed=1 if name == "Host_Desk" else 9)
+    else:
+        bake_full_faceunits_shapekeys(body)
 
-    # Evaluate HERO_FRAME and snap thighs cleanly ONTO chair/sofa seat!
-    scn.frame_set(HERO_FRAME)
-    bpy.context.view_layer.update()
-    pelvis_w = eval_bone_head_w(rig, "pelvis")
-    if pelvis_w is not None:
-        # Seated MPFB2 thigh center sits ~0.07m below pelvis head
-        desired_pelvis_z = seat_top_z + 0.135
-        dz = desired_pelvis_z - pelvis_w.z
-        rig.location.z += dz
+    if seat_top_z is not None:
+        scn.frame_set(HERO_FRAME)
         bpy.context.view_layer.update()
-        print(f"[SNAP] {name} seat_top={seat_top_z:.3f} dz={dz:.3f} new_rig_z={rig.location.z:.3f}", flush=True)
+        pelvis_w = eval_bone_head_w(rig, "pelvis")
+        if pelvis_w is not None:
+            dz = (seat_top_z + 0.135) - pelvis_w.z
+            rig.location.z += dz
+            bpy.context.view_layer.update()
+            print(f"[SNAP] {name} seat_top={seat_top_z:.3f} dz={dz:.3f}", flush=True)
 
-    # Add synthetic polo collar only if NOT already wearing a structured suit
-    if not is_full_suit:
-        attach_polo_collar(name, rig, shirt_col)
-    eye_w = attach_glasses_at_eyes(name, rig, eye_obj)
-    head_w = eval_bone_head_w(rig, "head") or (eye_w + Vector((0, 0.08, -0.06)))
-    print(f"[HEAD] {name} head_w={tuple(round(v, 3) for v in head_w)} eye_w={tuple(round(v, 3) for v in eye_w)}", flush=True)
+    if not glasses_loaded and "head" in rig.pose.bones:
+        attach_fallback_glasses(name, rig)
+
+    head_w = eval_bone_head_w(rig, "head") or (Vector(loc) + Vector((0, 0, 1.50)))
+    eye_w = head_w + Vector((0.0, -0.095, 0.068))
     return rig, body, head_w, eye_w
 
+def export_standalone_character(out_dir):
+    """Build upright rest-pose Mixamo-ready copy of the RelateFiles host and export .glb/.fbx/.blend."""
+    exp_dir = os.path.join(out_dir, "exports")
+    os.makedirs(exp_dir, exist_ok=True)
+    rig, body, _, _ = build_host("RF_Host_Export", (0.0, 0.0, 0.0), seat_top_z=None, animate=False, subdiv=0)
+    save_gesture_actions_library(rig)
+    bpy.context.view_layer.update()
+
+    # Collect rig + all its children (body, hair, beard, glasses, suit, shoes, eyes, brows, teeth)
+    char_objs = [rig] + [o for o in bpy.data.objects if o.parent == rig]
+    # Also include fallback glasses empty + children if attached via CHILD_OF
+    for o in list(bpy.data.objects):
+        if o.name.startswith("RF_Host_Export_") and o not in char_objs:
+            char_objs.append(o)
+
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in char_objs:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = rig
+
+    glb_p = os.path.join(exp_dir, "relatefiles_host.glb")
+    try:
+        bpy.ops.export_scene.gltf(
+            filepath=glb_p, export_format="GLB", use_selection=True, export_yup=True, export_texcoords=True, export_materials="EXPORT"
+        )
+        print(f"[EXPORT] GLB saved ({os.path.getsize(glb_p)/1024/1024:.2f} MB) -> {glb_p}", flush=True)
+    except Exception as e:
+        print(f"[EXPORT WARN] GLB failed: {e}", flush=True)
+
+    fbx_p = os.path.join(exp_dir, "relatefiles_host_mixamo.fbx")
+    try:
+        bpy.ops.export_scene.fbx(
+            filepath=fbx_p, use_selection=True, path_mode="COPY", embed_textures=True,
+            add_leaf_bones=False, bake_anim=False, axis_forward="-Z", axis_up="Y",
+        )
+        print(f"[EXPORT] FBX saved ({os.path.getsize(fbx_p)/1024/1024:.2f} MB) -> {fbx_p}", flush=True)
+    except Exception as e:
+        print(f"[EXPORT WARN] FBX failed: {e}", flush=True)
+
+    blend_p = os.path.join(exp_dir, "relatefiles_host.blend")
+    try:
+        bpy.ops.file.pack_all()
+        blocks = set(char_objs) | {a for a in bpy.data.actions if a.name.startswith("RF_Gesture_")}
+        bpy.data.libraries.write(blend_p, blocks, fake_user=True)
+        print(f"[EXPORT] BLEND saved ({os.path.getsize(blend_p)/1024/1024:.2f} MB) -> {blend_p}", flush=True)
+    except Exception as e:
+        print(f"[EXPORT WARN] BLEND failed: {e}", flush=True)
+
+    # Clean up temporary upright export objects so relatefiles_studio.blend stays spotless!
+    for o in list(char_objs):
+        bpy.data.objects.remove(o, do_unlink=True)
+    bpy.ops.object.select_all(action="DESELECT")
+
 # ---------------------------------------------------------------------------
-# BUILD SET A (x = 0): Dark Walnut Desk + Moody Poster Collage Wall
+# Optionally export upright Mixamo-ready standalone character first
+# ---------------------------------------------------------------------------
+if ARGS.export_char:
+    export_standalone_character(ARGS.out)
+
+# ---------------------------------------------------------------------------
+# BUILD SET A (x = 0): Dark Walnut Desk + REAL 3D Mysterious Corkboard
 # ---------------------------------------------------------------------------
 walnut_mat = make_mat("WalnutDesk", (0.11, 0.058, 0.030), rough=0.38, coat=0.28, bump_scale=28.0, bump_str=0.08)
 steel_dark = make_mat("SteelDark", (0.075, 0.08, 0.095), rough=0.34, metallic=0.88)
 floor_dark = make_mat("FloorDark", (0.055, 0.06, 0.075), rough=0.45, coat=0.20)
 glass_mat = make_mat("WaterGlass", (0.78, 0.90, 0.98), rough=0.06, alpha=0.30, coat=1.0)
-wall_dark = make_mat("WallDark", (0.045, 0.05, 0.072), rough=0.88)
+wall_dark = make_mat("WallDark", (0.035, 0.04, 0.058), rough=0.92, spec=0.04)
 
 add_box("SetA_Floor", (0, 0, -0.05), (7.5, 6.5, 0.1), floor_dark)
 add_box("SetA_BackWall", (0, 1.48, 1.55), (7.5, 0.12, 3.4), wall_dark)
-bpy.ops.mesh.primitive_plane_add(size=1.0, location=(0, 1.40, 1.32), rotation=(math.pi / 2, 0, 0))
-pw = bpy.context.active_object
-pw.name = "SetA_PosterWall"
-pw.scale = (4.6, 2.55, 1.0)
-pw.data.materials.append(make_poster_collage_mat())
+build_mystery_corkboard(center_x=0.0, wall_y=1.39, center_z=1.34)
 
-# Desk + legs + water glass + chair
 add_box("SetA_DeskTop", (0, -0.38, 0.74), (1.95, 0.72, 0.055), walnut_mat, bevel=0.008)
 add_box("SetA_DeskLegL", (-0.86, -0.38, 0.36), (0.06, 0.60, 0.72), steel_dark)
 add_box("SetA_DeskLegR", (0.86, -0.38, 0.36), (0.06, 0.60, 0.72), steel_dark)
@@ -806,23 +1027,22 @@ add_cyl("SetA_WaterGlass", (0.44, -0.26, 0.84), 0.040, 0.135, glass_mat)
 add_box("SetA_ChairSeat", (0, 0.16, 0.46), (0.54, 0.52, 0.08), steel_dark, bevel=0.015)
 add_box("SetA_ChairBack", (0, 0.42, 0.82), (0.50, 0.08, 0.70), steel_dark, bevel=0.02)
 
-host_a_rig, host_a_body, head_a, eye_a = build_host("Host_Desk", (0.0, 0.18, 0.0), seat_top_z=0.50, shirt_col=(0.055, 0.024, 0.018))
+host_a_rig, host_a_body, head_a, eye_a = build_host("Host_Desk", (0.0, 0.18, 0.0), seat_top_z=0.50, animate=True, subdiv=1)
 add_sm7b_boom_mic("SetA", head_a, Vector((-0.56, -0.36, 0.77)), cam_side=-1.0)
 
-# Set A moody documentary lighting (warm key camera-left + clean soft cool rim away from wall!)
-add_area("SetA_Key", (-1.55, -1.75, 2.02), eye_a, 68.0, 1.35, (1.0, 0.86, 0.68))
+add_area("SetA_Key", (-1.55, -1.75, 2.02), eye_a, 72.0, 1.35, (1.0, 0.86, 0.68))
 add_area("SetA_RimCool", (1.65, 0.62, 1.98), eye_a, 32.0, 1.35, (0.50, 0.64, 1.0))
-add_area("SetA_WallWash", (0.0, -0.18, 2.38), (0, 1.40, 1.32), 14.0, 2.8, (0.82, 0.86, 1.0))
+add_area("SetA_BoardSpot", (0.0, -0.15, 2.38), (0, 1.38, 1.34), 22.0, 2.2, (1.0, 0.86, 0.66))
 add_area("SetA_FillSoft", (1.40, -1.65, 1.35), eye_a, 16.0, 1.8, (0.86, 0.90, 1.0))
 
 focus_a = bpy.data.objects.new("SetA_FocusEye", None)
 scn.collection.objects.link(focus_a)
 focus_a.location = eye_a
-cam_a = add_camera("Cam_A_Desk_Front", eye_a + Vector((0.04, -1.65, -0.02)), eye_a + Vector((0.0, 0.0, -0.10)), focus_a, lens=42.0, fstop=2.8)
+cam_a = add_camera("Cam_A_Desk_Front", eye_a + Vector((0.04, -1.68, -0.02)), eye_a + Vector((0.0, 0.0, -0.10)), focus_a, lens=40.0, fstop=2.8)
 cam_b = add_camera("Cam_B_Desk_Side34", eye_a + Vector((-0.98, -1.32, 0.02)), eye_a + Vector((0.0, 0.0, -0.10)), focus_a, lens=50.0, fstop=2.6)
 
 # ---------------------------------------------------------------------------
-# BUILD SET B (x = 12): Crimson Red Couch + Acoustic Slats + Amber LED Tubes
+# BUILD SET B (x = 12): Preserved Approved Red Couch + Slats + Amber LEDs
 # ---------------------------------------------------------------------------
 BX = 12.0
 sofa_mat = make_mat("CrimsonSofa", (0.30, 0.014, 0.016), rough=0.90, bump_scale=95.0, bump_str=0.14)
@@ -837,31 +1057,26 @@ add_box("SetB_Floor", (BX, 0, -0.05), (7.5, 6.5, 0.1), floor_dark)
 add_box("SetB_BackWall", (BX, 1.50, 1.55), (7.5, 0.12, 3.4), felt_dark)
 
 for i in range(-19, 20):
-    sx = BX + i * 0.11
-    add_box(f"SetB_Slat_{i}", (sx, 1.42, 1.45), (0.052, 0.038, 3.0), slat_mat)
+    add_box(f"SetB_Slat_{i}", (BX + i * 0.11, 1.42, 1.45), (0.052, 0.038, 3.0), slat_mat)
 for lx in (BX - 0.88, BX - 0.22, BX + 0.44, BX + 1.10):
     add_cyl(f"SetB_LED_{lx:.1f}", (lx, 1.40, 1.45), 0.014, 2.45, orange_led)
-
 for i in range(6):
     add_cyl(f"SetB_Curtain_{i}", (BX - 1.75 + i * 0.11, 1.18 + (i % 2) * 0.04, 1.45), 0.075, 3.0, curtain_mat, seg=16)
 
-# Plush Deep Crimson Sofa (seat top z = 0.52)
 add_box("SetB_SofaBase", (BX, 0.28, 0.22), (2.15, 0.84, 0.34), sofa_mat, bevel=0.04)
 add_box("SetB_SofaSeat", (BX, 0.24, 0.43), (2.00, 0.76, 0.18), sofa_mat, bevel=0.05)
 add_box("SetB_SofaBack", (BX, 0.64, 0.78), (2.10, 0.24, 0.68), sofa_mat, bevel=0.06)
 add_box("SetB_SofaArmL", (BX - 1.04, 0.26, 0.54), (0.20, 0.80, 0.48), sofa_mat, bevel=0.05)
 add_box("SetB_SofaArmR", (BX + 1.04, 0.26, 0.54), (0.20, 0.80, 0.48), sofa_mat, bevel=0.05)
 
-# Side table + glowing warm shade lamp + subtle blue neon bar
 add_cyl("SetB_SideTable", (BX + 1.38, 0.62, 0.34), 0.22, 0.68, walnut_mat)
 add_cyl("SetB_LampStem", (BX + 1.38, 0.62, 0.84), 0.018, 0.34, steel_dark)
 add_cyl("SetB_LampShade", (BX + 1.38, 0.62, 1.08), 0.16, 0.22, lamp_shade)
 add_box("SetB_BlueNeon", (BX + 1.85, 1.36, 1.50), (0.04, 0.04, 1.15), blue_neon)
 
-host_b_rig, host_b_body, head_b, eye_b = build_host("Host_Couch", (BX, 0.22, 0.0), seat_top_z=0.52, shirt_col=(0.055, 0.024, 0.018))
+host_b_rig, host_b_body, head_b, eye_b = build_host("Host_Couch", (BX, 0.22, 0.0), seat_top_z=0.52, animate=True, subdiv=1)
 add_sm7b_boom_mic("SetB", head_b, Vector((BX - 0.56, -0.34, 0.36)), cam_side=-1.0)
 
-# Set B soft orange-teal cinema lighting (gentle cool rim avoids cyan forearm noise!)
 add_area("SetB_Key", (BX + 1.45, -1.72, 2.02), eye_b, 68.0, 1.35, (1.0, 0.83, 0.62))
 add_area("SetB_RimCool", (BX - 1.55, 0.72, 1.92), eye_b, 30.0, 1.50, (0.38, 0.72, 1.0))
 add_area("SetB_LampGlow", (BX + 1.38, 0.62, 1.08), (BX, 0.25, 1.05), 28.0, 0.6, (1.0, 0.62, 0.24))
@@ -873,24 +1088,40 @@ focus_b.location = eye_b
 cam_c = add_camera("Cam_C_Couch_Front", eye_b + Vector((-0.06, -1.80, -0.02)), eye_b + Vector((0.0, 0.0, -0.12)), focus_b, lens=38.0, fstop=2.6)
 cam_d = add_camera("Cam_D_Couch_Side34", eye_b + Vector((1.02, -1.38, 0.02)), eye_b + Vector((0.0, 0.0, -0.10)), focus_b, lens=48.0, fstop=2.6)
 
-# Default active camera
+# Pack all textures cleanly inside relatefiles_studio.blend
 scn.camera = cam_a
-
-# Pack ALL MPFB2 skin/hair/clothes/poster textures cleanly inside relatefiles_studio.blend!
 os.makedirs(ARGS.out, exist_ok=True)
 bpy.ops.file.pack_all()
 blend_path = os.path.join(ARGS.out, "relatefiles_studio.blend")
 bpy.ops.wm.save_as_mainfile(filepath=blend_path)
 print(f"[STUDIO SAVED] {blend_path}", flush=True)
 
-# Render all 4 calibrated camera verification stills!
+# Render 4-camera verification stills + 4-pose expression showcase sheet!
 if ARGS.mode == "stills":
     stills_dir = os.path.join(ARGS.out, "stills")
+    expr_dir = os.path.join(ARGS.out, "expressions")
     os.makedirs(stills_dir, exist_ok=True)
+    os.makedirs(expr_dir, exist_ok=True)
+
     scn.frame_set(HERO_FRAME)
     for cam in (cam_a, cam_b, cam_c, cam_d):
         scn.camera = cam
         out_p = os.path.join(stills_dir, f"{cam.name}.png")
         scn.render.filepath = out_p
         bpy.ops.render.render(write_still=True)
-        print(f"[STILL] Rendered {cam.name} -> {out_p}", flush=True)
+        print(f"[STILL] Rendered {cam.name}", flush=True)
+
+    # Render 4 distinct expression + gesture showcase shots on Set A!
+    scn.camera = cam_a
+    expr_shots = [
+        ("Expr_1_ExplainOpen", HERO_FRAME),
+        ("Expr_2_PointRight",  int(FPS * 4.5)),
+        ("Expr_3_Count3",      int(FPS * 9.0)),
+        ("Expr_4_ThinkChin",   int(FPS * 10.4)),
+    ]
+    for label, fr in expr_shots:
+        scn.frame_set(max(1, min(TOTAL_FRAMES, fr)))
+        out_p = os.path.join(expr_dir, f"{label}.png")
+        scn.render.filepath = out_p
+        bpy.ops.render.render(write_still=True)
+        print(f"[EXPR] Rendered {label} (f{fr})", flush=True)

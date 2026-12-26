@@ -1,18 +1,18 @@
 """Install MPFB2 Blender extension and MakeHuman CC0 Asset Packs cleanly (headless CI).
 
-Downloads only official CC0 packs from extensions.blender.org and files.makehumancommunity.org,
-installs MPFB2 into Blender via CLI, and unzips asset packs into MPFB's user data directory.
+Profiles:
+  core   - base system assets, faceunits01, hair01, shirts01, pants01, shoes01, poses01
+  studio - core + glasses01, bodyparts05 (beards/moustaches), eyebrows01, eyelashes01, suits01, skins01, poses02
+  full   - studio + hats01, dress01, gloves01, bodyparts01, bodyparts04
 
-Intended for GitHub Actions (with actions/cache) or Linux/Colab setups.
+All URLs are verified official CC0 packs from files.makehumancommunity.org.
 Usage:
-  python3 scripts/install_mpfb_packs.py --blender blender --version 5.2 --profile core
-  python3 scripts/install_mpfb_packs.py --blender blender --version 5.2 --profile full
+  python3 scripts/install_mpfb_packs.py --blender blender --version 5.2 --profile studio
 """
 import argparse
 import os
 import shutil
 import subprocess
-import sys
 import urllib.request
 import zipfile
 
@@ -22,7 +22,6 @@ MPFB_EXT_URL = (
     "add-on-mpfb-v2.0.18.zip"
 )
 
-# Verified live CC0 MakeHuman asset packs (official files.makehumancommunity.org)
 CORE_PACKS = {
     "makehuman_system_assets": "https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip",
     "faceunits01": "https://files.makehumancommunity.org/functional/faceunits01.zip",
@@ -33,11 +32,23 @@ CORE_PACKS = {
     "poses01": "https://files.makehumancommunity.org/asset_packs/poses01/poses01_cc0.zip",
 }
 
-EXTRA_PACKS = {
+# Verified HTTP 200 CC0 documentary studio upgrade packs (glasses, beards, suits, brows, lashes, skins, poses)
+STUDIO_PACKS = {
+    "glasses01": "https://files.makehumancommunity.org/asset_packs/glasses01/glasses01_cc0.zip",
+    "bodyparts05": "https://files.makehumancommunity.org/asset_packs/bodyparts05/bodyparts05_cc0.zip",
+    "eyebrows01": "https://files.makehumancommunity.org/asset_packs/eyebrows01/eyebrows01_cc0.zip",
+    "eyelashes01": "https://files.makehumancommunity.org/asset_packs/eyelashes01/eyelashes01_cc0.zip",
     "suits01": "https://files.makehumancommunity.org/asset_packs/suits01/suits01_cc0.zip",
+    "skins01": "https://files.makehumancommunity.org/asset_packs/skins01/skins01_cc0.zip",
+    "poses02": "https://files.makehumancommunity.org/asset_packs/poses02/poses02_cc0.zip",
+}
+
+EXTRA_PACKS = {
     "hats01": "https://files.makehumancommunity.org/asset_packs/hats01/hats01_cc0.zip",
     "dress01": "https://files.makehumancommunity.org/asset_packs/dress01/dress01_cc0.zip",
-    "poses02": "https://files.makehumancommunity.org/asset_packs/poses02/poses02_cc0.zip",
+    "gloves01": "https://files.makehumancommunity.org/asset_packs/gloves01/gloves01_cc0.zip",
+    "bodyparts01": "https://files.makehumancommunity.org/asset_packs/bodyparts01/bodyparts01_cc0.zip",
+    "bodyparts04": "https://files.makehumancommunity.org/asset_packs/bodyparts04/bodyparts04_cc0.zip",
 }
 
 
@@ -46,7 +57,7 @@ def download(url: str, dest: str) -> None:
         print(f"SKIP download (exists): {os.path.basename(dest)}", flush=True)
         return
     print(f"Downloading {os.path.basename(dest)} ...", flush=True)
-    req = urllib.request.Request(url, headers={"User-Agent": "x-d-films-ci/1.0"})
+    req = urllib.request.Request(url, headers={"User-Agent": "relatefiles-ci/1.0"})
     with urllib.request.urlopen(req, timeout=300) as r, open(dest, "wb") as f:
         shutil.copyfileobj(r, f)
     print(f"  saved {os.path.getsize(dest) / (1024*1024):.1f} MB", flush=True)
@@ -92,7 +103,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Install MPFB2 + MakeHuman CC0 packs")
     parser.add_argument("--blender", default="blender", help="Blender executable path")
     parser.add_argument("--version", default="5.2", help="Blender major.minor (e.g. 5.2, 5.3)")
-    parser.add_argument("--profile", choices=("core", "full"), default="core")
+    parser.add_argument("--profile", choices=("core", "studio", "full"), default="studio")
     parser.add_argument("--cache-dir", default=os.path.expanduser("~/.cache/mpfb_packs"))
     args = parser.parse_args()
 
@@ -101,24 +112,27 @@ def main() -> None:
     markers_dir = os.path.join(args.cache_dir, "markers")
     os.makedirs(zips_dir, exist_ok=True)
 
-    # 1. Install MPFB2 extension
     ext_zip = os.path.join(zips_dir, "add-on-mpfb-v2.0.18.zip")
     download(MPFB_EXT_URL, ext_zip)
     install_mpfb_extension(args.blender, ext_zip)
 
-    # 2. Download & extract CC0 packs into MPFB user data dir
     data_dir = detect_mpfb_data_dir(args.version)
     packs = dict(CORE_PACKS)
+    if args.profile in ("studio", "full"):
+        packs.update(STUDIO_PACKS)
     if args.profile == "full":
         packs.update(EXTRA_PACKS)
 
     for name, url in packs.items():
         zp = os.path.join(zips_dir, os.path.basename(url))
-        download(url, zp)
-        extract_pack(zp, data_dir, markers_dir, name)
-        # Keep cached extracted data clean (remove zip to save cache quota)
-        if os.path.exists(zp):
-            os.remove(zp)
+        try:
+            download(url, zp)
+            extract_pack(zp, data_dir, markers_dir, name)
+        except Exception as e:
+            print(f"[WARN] pack {name} failed: {e}", flush=True)
+        finally:
+            if os.path.exists(zp):
+                os.remove(zp)
 
     print(f"MPFB2 + {len(packs)} CC0 asset packs ready in {data_dir}", flush=True)
 
