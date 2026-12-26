@@ -1,0 +1,110 @@
+name: RelateFiles — Build Dual-Set 3D Studio
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: "Branch"
+        type: string
+        default: "relatedfiles"
+      blender_version:
+        description: "Blender version (5.2.6 cached with MPFB2)"
+        type: string
+        default: "5.2.6"
+      res_x:
+        description: "Preview width (16:9 documentary)"
+        type: string
+        default: "960"
+      res_y:
+        description: "Preview height (16:9 documentary)"
+        type: string
+        default: "540"
+      samples:
+        description: "EEVEE samples per still"
+        type: string
+        default: "16"
+
+jobs:
+  build-studio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch }}
+
+      - name: Install headless Blender GL libs, ffmpeg, xvfb
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            curl xz-utils ffmpeg xvfb \
+            libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 \
+            libsm6 libice6 libfontconfig1 libgl1 libegl1 libgl1-mesa-dri
+
+      - name: Cache Blender binary
+        id: cache-blender
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/blender-${{ inputs.blender_version }}
+          key: blender-linux-x64-${{ inputs.blender_version }}
+
+      - name: Download Blender binary
+        if: steps.cache-blender.outputs.cache-hit != 'true'
+        env:
+          VER: ${{ inputs.blender_version }}
+        run: |
+          MAJOR_MINOR="$(echo "$VER" | cut -d. -f1,2)"
+          curl -fL --retry 3 -o "$RUNNER_TEMP/blender.tar.xz" \
+            "https://download.blender.org/release/Blender${MAJOR_MINOR}/blender-${VER}-linux-x64.tar.xz"
+          mkdir -p "$HOME/.local/blender-${VER}"
+          tar -xf "$RUNNER_TEMP/blender.tar.xz" -C "$HOME/.local/blender-${VER}" --strip-components=1
+          rm -f "$RUNNER_TEMP/blender.tar.xz"
+
+      - name: Cache MPFB2 + MakeHuman CC0 packs
+        id: cache-mpfb
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.config/blender
+            ~/.cache/mpfb_packs
+          key: mpfb2-v2.0.18-blender-${{ inputs.blender_version }}-core
+
+      - name: Install MPFB2 extension and MakeHuman CC0 packs
+        if: steps.cache-mpfb.outputs.cache-hit != 'true'
+        env:
+          VER: ${{ inputs.blender_version }}
+        run: |
+          MAJOR_MINOR="$(echo "$VER" | cut -d. -f1,2)"
+          python3 scripts/install_mpfb_packs.py \
+            --blender "$HOME/.local/blender-${VER}/blender" \
+            --version "$MAJOR_MINOR" \
+            --profile core
+
+      - name: Build relatefiles_studio.blend + render all 4 cameras (Cam A/B/C/D)
+        env:
+          VER: ${{ inputs.blender_version }}
+          RES_X: ${{ inputs.res_x }}
+          RES_Y: ${{ inputs.res_y }}
+          SAMPLES: ${{ inputs.samples }}
+        run: |
+          mkdir -p out/studio
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a "$HOME/.local/blender-${VER}/blender" -b \
+            --python-exit-code 1 \
+            --python studio/build_studio.py -- \
+            --out "$GITHUB_WORKSPACE/out/studio" \
+            --mode stills \
+            --res-x "$RES_X" \
+            --res-y "$RES_Y" \
+            --samples "$SAMPLES"
+          ffmpeg -y -v error -pattern_type glob -i "out/studio/stills/Cam_*.png" \
+            -vf "scale=640:-1,tile=2x2:margin=6:padding=6:color=0x0d1117" \
+            -frames:v 1 -q:v 2 out/studio/studio_contact_sheet.jpg
+          ls -lh out/studio/ out/studio/stills/
+
+      - name: Upload studio .blend + 4-camera contact sheet
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatefiles-studio-${{ github.run_id }}
+          path: out/studio
+          retention-days: 14

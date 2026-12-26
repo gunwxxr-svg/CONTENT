@@ -1,0 +1,82 @@
+name: RelateFiles — Extract Evidence Photos
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: "Branch containing extract_evidence_frames.py"
+        type: string
+        default: "relatedfiles"
+      release_tag:
+        description: "GitHub Release tag containing source documentary video asset"
+        type: string
+        default: ""
+      video_url:
+        description: "Direct video URL (used if release_tag is empty)"
+        type: string
+        default: ""
+      max_frames:
+        description: "Maximum evidence photos to extract"
+        type: string
+        default: "36"
+      scene_thresh:
+        description: "Scene-cut sensitivity (0.25-0.45)"
+        type: string
+        default: "0.32"
+
+permissions:
+  contents: read
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch }}
+
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends ffmpeg jq curl python3
+
+      - name: Download source documentary video
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+          URL: ${{ inputs.video_url }}
+          REPO: ${{ github.repository }}
+        run: |
+          mkdir -p src_vid
+          if [ -n "$TAG" ]; then
+            ASSETS=$(curl -sfL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${REPO}/releases/tags/${TAG}")
+            ASSET_ID=$(echo "$ASSETS" | jq -r '.assets[] | select(.name | test("\\.(mp4|mov|mkv)$"; "i")) | .id' | head -n 1)
+            test -n "$ASSET_ID" || { echo "No video asset in release $TAG"; exit 1; }
+            curl -sfL --retry 3 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" \
+              -o src_vid/source.mp4 "https://api.github.com/repos/${REPO}/releases/assets/${ASSET_ID}"
+          elif [ -n "$URL" ]; then
+            curl -sfL --retry 3 -o src_vid/source.mp4 "$URL"
+          else
+            echo "Provide release_tag or video_url"
+            exit 1
+          fi
+          ls -lh src_vid/source.mp4
+
+      - name: Extract real evidence photos + contact sheet
+        env:
+          MAX_F: ${{ inputs.max_frames }}
+          THRESH: ${{ inputs.scene_thresh }}
+        run: |
+          python3 scripts/extract_evidence_frames.py \
+            --video src_vid/source.mp4 \
+            --out out/evidence_photos \
+            --max-frames "$MAX_F" \
+            --scene-thresh "$THRESH"
+          ls -lh out/evidence_photos/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: relatefiles-evidence-${{ github.run_id }}
+          path: out/evidence_photos
+          retention-days: 14
