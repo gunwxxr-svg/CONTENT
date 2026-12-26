@@ -1,7 +1,8 @@
-// Launches a full-screen game window on Xvfb display (:99) for ZulunX Live ffmpeg x11grab capture.
+// Launches a 100% frameless fullscreen game window on Xvfb (:99) with ZERO tab/URL bar.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
 
 const [mode, targetUrl, camMode, camZoom, widthStr, heightStr] = process.argv.slice(2);
@@ -25,38 +26,36 @@ if (mode === 'snake' || !url) {
   }).listen(0, '127.0.0.1');
   await new Promise(resolve => server.once('listening', resolve));
   const port = server.address().port;
-  url = `http://127.0.0.1:${port}/snake_live.html?cam=${encodeURIComponent(camMode || 'follow')}&zoom=${encodeURIComponent(camZoom || '1.22')}`;
+  url = `http://127.0.0.1:${port}/snake_live.html?cam=${encodeURIComponent(camMode || 'follow')}&zoom=${encodeURIComponent(camZoom || '1.12')}`;
 }
 
-console.log(`[ZulunX Game] Launching ${url} (${W}x${H})`);
-const browser = await chromium.launch({
-  headless: false, // Render straight onto Xvfb (:99) for ffmpeg x11grab!
-  args: [
-    '--no-sandbox',
-    '--disable-setuid-sandbox',
-    '--disable-dev-shm-usage',
-    '--start-fullscreen', `--app=${url}`,
-    `--window-size=${W},${H}`,
-    '--window-position=0,0',
-    '--autoplay-policy=no-user-gesture-required',
-    '--disable-infobars',
-  ],
-});
+const exe = chromium.executablePath();
+console.log(`[ZulunX Game] Launching frameless --app=${url} (${W}x${H})`);
+const proc = spawn(exe, [
+  `--app=${url}`,
+  '--no-sandbox',
+  '--disable-setuid-sandbox',
+  '--disable-dev-shm-usage',
+  '--no-first-run',
+  '--no-default-browser-check',
+  '--disable-infobars',
+  '--disable-session-crashed-bubble',
+  '--autoplay-policy=no-user-gesture-required',
+  `--window-size=${W},${H}`,
+  '--window-position=0,0',
+  '--start-fullscreen',
+  '--kiosk',
+  '--user-data-dir=/tmp/zulunx_chrome_profile',
+], { stdio: 'inherit' });
 
-const context = await browser.newContext({ viewport: { width: W, height: H } });
-const page = await context.newPage();
-await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 });
-await page.addStyleTag({ content: '* { cursor: none !important; }' }).catch(() => {});
-await page.mouse.move(0, 0).catch(() => {});
-console.log('[ZulunX Game] Ready and streaming.');
-
-const cleanup = async () => {
-  await browser.close().catch(() => {});
+const cleanup = () => {
+  try { proc.kill('SIGTERM'); } catch {}
   if (server) server.close();
   process.exit(0);
 };
 process.on('SIGTERM', cleanup);
 process.on('SIGINT', cleanup);
-
-// Keep alive until parent ffmpeg/stream_live.sh terminates us
-await new Promise(() => {});
+proc.on('exit', (code) => {
+  if (server) server.close();
+  process.exit(code || 0);
+});

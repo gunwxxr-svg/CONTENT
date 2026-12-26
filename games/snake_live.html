@@ -257,7 +257,7 @@
 
     // Base fit scale leaving clean room for HUD top/bottom
     const padX = isPortrait ? 32 : 80;
-    const padY = isPortrait ? 220 : 148;
+    const padY = isPortrait ? 230 : 168;
     const fitScale = Math.min((W - padX * 2) / BOARD_W, (H - padY * 2) / BOARD_H);
 
     // Dynamic smart camera framing (smooth spring!)
@@ -270,7 +270,7 @@
       const growFactor = Math.min(1, snake.length / 80);
       targetZoom = BASE_ZOOM * (1 - growFactor * 0.25);
       if (isPortrait) targetZoom = Math.max(targetZoom, 1.38 * (1 - growFactor * 0.28));
-      const bias = 0.58;
+      const bias = 0.42;
       targetX = BOARD_W / 2 + (hx - BOARD_W / 2) * bias;
       targetY = BOARD_H / 2 + (hy - BOARD_H / 2) * bias;
     }
