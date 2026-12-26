@@ -1,0 +1,553 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>ZulunX Live — AI Snake ("Can I Become The King?")</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: radial-gradient(circle at 50% 35%, #23491c 0%, #10240f 65%, #071107 100%);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    color: #fff;
+  }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(() => {
+  const params = new URLSearchParams(location.search);
+  const CAM_MODE = params.get('cam') || 'follow'; // 'wide' | 'follow'
+  const BASE_ZOOM = Math.max(1.0, Math.min(2.2, parseFloat(params.get('zoom') || '1.22')));
+  const TITLE = params.get('title') || "CAN I BECOME THE KING?";
+
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+
+  function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  // Google Snake inspired board
+  const COLS = 18;
+  const ROWS = 14;
+  const CELL = 52;
+  const BOARD_W = COLS * CELL;
+  const BOARD_H = ROWS * CELL;
+  const WIN_SCORE = COLS * ROWS - 3;
+
+  // Game state
+  let snake = [];
+  let prevSnake = [];
+  let dir = { x: 1, y: 0 };
+  let apple = { x: 12, y: 7 };
+  let score = 0;
+  let best = 0;
+  let run = 1;
+  let crowns = 0;
+  let deadTimer = 0;
+  let winTimer = 0;
+  let tickAccum = 0;
+  const STEP_SEC = 0.095; // crisp watchable speed
+  let particles = [];
+  let popups = [];
+  let tGlobal = 0;
+
+  // Smooth spring camera state
+  let camX = BOARD_W / 2;
+  let camY = BOARD_H / 2;
+  let camZoom = 1.0;
+
+  function spawnApple() {
+    const occ = new Set(snake.map(s => `${s.x},${s.y}`));
+    const free = [];
+    for (let y = 0; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        if (!occ.has(`${x},${y}`)) free.push({ x, y });
+      }
+    }
+    if (free.length === 0) return null;
+    return free[Math.floor(Math.random() * free.length)];
+  }
+
+  function resetGame(isWin = false) {
+    if (isWin) crowns++;
+    else if (run > 0 && score > 0) run++;
+    snake = [
+      { x: 5, y: 7 },
+      { x: 4, y: 7 },
+      { x: 3, y: 7 },
+    ];
+    prevSnake = snake.map(s => ({ ...s }));
+    dir = { x: 1, y: 0 };
+    score = 0;
+    apple = spawnApple() || { x: 12, y: 7 };
+    particles = [];
+    popups = [];
+    deadTimer = 0;
+    winTimer = 0;
+  }
+
+  // BFS shortest path helper
+  function bfs(start, target, blockedSet) {
+    const q = [[start]];
+    const seen = new Set([`${start.x},${start.y}`]);
+    const dirs = [
+      { x: 1, y: 0 }, { x: -1, y: 0 },
+      { x: 0, y: 1 }, { x: 0, y: -1 },
+    ];
+    while (q.length) {
+      const path = q.shift();
+      const head = path[path.length - 1];
+      if (head.x === target.x && head.y === target.y) return path;
+      for (const d of dirs) {
+        const nx = head.x + d.x, ny = head.y + d.y;
+        const k = `${nx},${ny}`;
+        if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS) continue;
+        if (seen.has(k) || blockedSet.has(k)) continue;
+        seen.add(k);
+        q.push([...path, { x: nx, y: ny }]);
+      }
+    }
+    return null;
+  }
+
+  // Flood-fill reachable area (keeps AI from trapping itself!)
+  function reachableCount(start, blockedSet) {
+    const q = [start];
+    const seen = new Set([`${start.x},${start.y}`]);
+    const dirs = [
+      { x: 1, y: 0 }, { x: -1, y: 0 },
+      { x: 0, y: 1 }, { x: 0, y: -1 },
+    ];
+    while (q.length) {
+      const cur = q.shift();
+      for (const d of dirs) {
+        const nx = cur.x + d.x, ny = cur.y + d.y;
+        const k = `${nx},${ny}`;
+        if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS) continue;
+        if (seen.has(k) || blockedSet.has(k)) continue;
+        seen.add(k);
+        q.push({ x: nx, y: ny });
+      }
+    }
+    return seen.size;
+  }
+
+  function chooseAIMove() {
+    const head = snake[0];
+    const bodyExceptTail = new Set(snake.slice(0, -1).map(s => `${s.x},${s.y}`));
+    const pathToApple = apple ? bfs(head, apple, bodyExceptTail) : null;
+
+    if (pathToApple && pathToApple.length > 1) {
+      const next = pathToApple[1];
+      // Simulate taking the whole path to check if tail stays reachable (safe!)
+      const sim = [...snake];
+      for (let i = 1; i < pathToApple.length; i++) {
+        sim.unshift(pathToApple[i]);
+        if (i < pathToApple.length - 1) sim.pop();
+      }
+      const simBlocked = new Set(sim.slice(0, -1).map(s => `${s.x},${s.y}`));
+      if (bfs(sim[0], sim[sim.length - 1], simBlocked) || sim.length < 18) {
+        return { x: next.x - head.x, y: next.y - head.y };
+      }
+    }
+
+    // Fallback: pick safe neighbor maximizing reachable space / tail chase
+    const dirs = [
+      { x: 1, y: 0 }, { x: -1, y: 0 },
+      { x: 0, y: 1 }, { x: 0, y: -1 },
+    ];
+    let bestDir = null;
+    let bestScore = -1e9;
+    for (const d of dirs) {
+      const nx = head.x + d.x, ny = head.y + d.y;
+      const k = `${nx},${ny}`;
+      if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS) continue;
+      if (bodyExceptTail.has(k)) continue;
+      const area = reachableCount({ x: nx, y: ny }, new Set([k, ...snake.slice(0, -1).map(s => `${s.x},${s.y}`)]));
+      const distTail = Math.hypot(nx - snake[snake.length - 1].x, ny - snake[snake.length - 1].y);
+      const distApple = apple ? Math.hypot(nx - apple.x, ny - apple.y) : 0;
+      const sc = area * 10 + distTail * 0.6 - distApple * 0.12;
+      if (sc > bestScore) { bestScore = sc; bestDir = d; }
+    }
+    return bestDir || dir;
+  }
+
+  function step() {
+    if (deadTimer > 0 || winTimer > 0) return;
+    prevSnake = snake.map(s => ({ ...s }));
+    dir = chooseAIMove();
+    const nh = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
+
+    const hitWall = nh.x < 0 || nh.x >= COLS || nh.y < 0 || nh.y >= ROWS;
+    const hitSelf = snake.slice(0, -1).some(s => s.x === nh.x && s.y === nh.y);
+    if (hitWall || hitSelf) {
+      deadTimer = 2.1;
+      for (let i = 0; i < 26; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = 90 + Math.random() * 240;
+        particles.push({
+          x: (snake[0].x + 0.5) * CELL, y: (snake[0].y + 0.5) * CELL,
+          vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+          life: 0.7 + Math.random() * 0.4, maxLife: 1.0,
+          color: i % 2 ? '#59a6ff' : '#ffdf5e', r: 4 + Math.random() * 5,
+        });
+      }
+      return;
+    }
+
+    snake.unshift(nh);
+    if (apple && nh.x === apple.x && nh.y === apple.y) {
+      score++;
+      if (score > best) best = score;
+      const ax = (apple.x + 0.5) * CELL, ay = (apple.y + 0.5) * CELL;
+      for (let i = 0; i < 16; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = 70 + Math.random() * 190;
+        particles.push({
+          x: ax, y: ay, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+          life: 0.45 + Math.random() * 0.3, maxLife: 0.75,
+          color: i % 3 === 0 ? '#ffe066' : '#ff4d4d', r: 3 + Math.random() * 4,
+        });
+      }
+      popups.push({ x: ax, y: ay - 10, text: '+1', life: 0.75, maxLife: 0.75 });
+      apple = spawnApple();
+      if (!apple || score >= WIN_SCORE) {
+        winTimer = 3.2;
+      }
+    } else {
+      snake.pop();
+    }
+  }
+
+  function roundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function draw(alpha) {
+    const W = canvas.width, H = canvas.height;
+    const isPortrait = H > W;
+
+    // Rich dark-green studio backdrop
+    const bg = ctx.createRadialGradient(W * 0.5, H * 0.42, 40, W * 0.5, H * 0.5, Math.max(W, H) * 0.75);
+    bg.addColorStop(0, '#2a5a22');
+    bg.addColorStop(0.58, '#142d13');
+    bg.addColorStop(1, '#081408');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    // Compute smooth interpolated snake head for camera follow
+    const p0 = prevSnake[0] || snake[0];
+    const c0 = snake[0];
+    const hx = (p0.x + (c0.x - p0.x) * alpha + 0.5) * CELL;
+    const hy = (p0.y + (c0.y - p0.y) * alpha + 0.5) * CELL;
+
+    // Base fit scale leaving clean room for HUD top/bottom
+    const padX = isPortrait ? 32 : 80;
+    const padY = isPortrait ? 220 : 148;
+    const fitScale = Math.min((W - padX * 2) / BOARD_W, (H - padY * 2) / BOARD_H);
+
+    // Dynamic smart camera framing (smooth spring!)
+    let targetX = BOARD_W / 2;
+    let targetY = BOARD_H / 2;
+    let targetZoom = 1.0;
+
+    if (CAM_MODE === 'follow') {
+      // Gently pull back as the snake grows so the player always sees the danger!
+      const growFactor = Math.min(1, snake.length / 80);
+      targetZoom = BASE_ZOOM * (1 - growFactor * 0.25);
+      if (isPortrait) targetZoom = Math.max(targetZoom, 1.38 * (1 - growFactor * 0.28));
+      const bias = 0.58;
+      targetX = BOARD_W / 2 + (hx - BOARD_W / 2) * bias;
+      targetY = BOARD_H / 2 + (hy - BOARD_H / 2) * bias;
+    }
+
+    camX += (targetX - camX) * 0.08;
+    camY += (targetY - camY) * 0.08;
+    camZoom += (targetZoom - camZoom) * 0.06;
+
+    const scale = fitScale * camZoom;
+
+    ctx.save();
+    ctx.translate(W / 2, H / 2 + (isPortrait ? 18 : 22));
+    ctx.scale(scale, scale);
+    ctx.translate(-camX, -camY);
+
+    // Outer frame shadow & Google Snake border
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.55)';
+    ctx.shadowBlur = 40;
+    ctx.fillStyle = '#578a34';
+    roundRect(-22, -22, BOARD_W + 44, BOARD_H + 44, 18);
+    ctx.fill();
+    ctx.restore();
+
+    // Checkerboard green tiles
+    for (let y = 0; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        ctx.fillStyle = (x + y) % 2 === 0 ? '#aad751' : '#a2d149';
+        ctx.fillRect(x * CELL, y * CELL, CELL + 0.4, CELL + 0.4);
+      }
+    }
+
+    // Apple with bob + shine + leaf
+    if (apple) {
+      const bob = Math.sin(tGlobal * 5.2) * 2.5;
+      const ax = (apple.x + 0.5) * CELL;
+      const ay = (apple.y + 0.5) * CELL + bob;
+      ctx.fillStyle = 'rgba(0,0,0,0.18)';
+      ctx.beginPath();
+      ctx.ellipse(ax, (apple.y + 0.84) * CELL, CELL * 0.30, CELL * 0.10, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      const ag = ctx.createRadialGradient(ax - 5, ay - 6, 3, ax, ay, CELL * 0.38);
+      ag.addColorStop(0, '#ff7369');
+      ag.addColorStop(0.65, '#e73a2c');
+      ag.addColorStop(1, '#a91b14');
+      ctx.fillStyle = ag;
+      ctx.beginPath();
+      ctx.arc(ax, ay + 2, CELL * 0.36, 0, Math.PI * 2);
+      ctx.fill();
+      // Leaf
+      ctx.fillStyle = '#4fa63a';
+      ctx.beginPath();
+      ctx.ellipse(ax + 6, ay - 17, 8, 4.2, -0.5, 0, Math.PI * 2);
+      ctx.fill();
+      // Stem
+      ctx.strokeStyle = '#6c3e1b';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(ax, ay - 13);
+      ctx.lineTo(ax + 1, ay - 22);
+      ctx.stroke();
+      // Specular dot
+      ctx.fillStyle = 'rgba(255,255,255,0.65)';
+      ctx.beginPath();
+      ctx.ellipse(ax - 6, ay - 6, 4.5, 2.8, -0.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Snake smooth continuous body (Google Snake royal blue!)
+    const pts = snake.map((s, i) => {
+      const p = prevSnake[i] || s;
+      return {
+        x: (p.x + (s.x - p.x) * alpha + 0.5) * CELL,
+        y: (p.y + (s.y - p.y) * alpha + 0.5) * CELL,
+      };
+    });
+
+    // Soft ground shadow under snake
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(20,55,15,0.28)';
+    ctx.lineWidth = CELL * 0.78;
+    ctx.beginPath();
+    pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y + 5) : ctx.moveTo(p.x, p.y + 5));
+    ctx.stroke();
+
+    // Main vibrant blue body gradient
+    const sg = ctx.createLinearGradient(pts[0].x, pts[0].y, pts[pts.length - 1].x, pts[pts.length - 1].y);
+    sg.addColorStop(0, '#4f86f7');
+    sg.addColorStop(1, '#2658c8');
+    ctx.strokeStyle = sg;
+    ctx.lineWidth = CELL * 0.74;
+    ctx.beginPath();
+    pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
+    ctx.stroke();
+
+    // Gloss highlight stripe
+    ctx.strokeStyle = 'rgba(180,215,255,0.28)';
+    ctx.lineWidth = CELL * 0.24;
+    ctx.beginPath();
+    pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y - 4) : ctx.moveTo(p.x, p.y - 4));
+    ctx.stroke();
+
+    // Snake head + expressive eyes + occasional tongue
+    const head = pts[0];
+    const ang = Math.atan2(dir.y, dir.x);
+    ctx.save();
+    ctx.translate(head.x, head.y);
+    ctx.rotate(ang);
+    if (apple && Math.hypot(apple.x - c0.x, apple.y - c0.y) < 3 && Math.sin(tGlobal * 18) > 0) {
+      ctx.strokeStyle = '#ff4b5c';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(16, 0); ctx.lineTo(31, 0);
+      ctx.lineTo(37, -5); ctx.moveTo(31, 0); ctx.lineTo(37, 5);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#538cff';
+    ctx.beginPath();
+    ctx.arc(0, 0, CELL * 0.42, 0, Math.PI * 2);
+    ctx.fill();
+    // Eyes
+    for (const ey of [-11, 11]) {
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.arc(7, ey, 8.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#142442';
+      ctx.beginPath(); ctx.arc(9.8, ey, 4.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.arc(11.2, ey - 1.4, 1.5, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+
+    // Particles
+    for (const p of particles) {
+      const a = Math.max(0, p.life / p.maxLife);
+      ctx.globalAlpha = a;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r * a, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Floating +1 popups
+    for (const pop of popups) {
+      const a = Math.max(0, pop.life / pop.maxLife);
+      ctx.globalAlpha = a;
+      ctx.font = '800 28px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.strokeStyle = 'rgba(0,0,0,0.6)';
+      ctx.lineWidth = 4;
+      ctx.strokeText(pop.text, pop.x, pop.y);
+      ctx.fillStyle = '#fff066';
+      ctx.fillText(pop.text, pop.x, pop.y);
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.restore();
+
+    // ---------- Crisp Broadcast Live HUD ----------
+    const barH = isPortrait ? 128 : 82;
+    ctx.fillStyle = 'rgba(8, 18, 9, 0.78)';
+    ctx.fillRect(0, 0, W, barH);
+    ctx.fillStyle = 'rgba(130, 230, 90, 0.45)';
+    ctx.fillRect(0, barH - 2, W, 2);
+
+    // LIVE red pill
+    const pulse = 0.65 + 0.35 * Math.sin(tGlobal * 6);
+    ctx.fillStyle = '#e53935';
+    roundRect(24, 18, 108, 36, 18);
+    ctx.fill();
+    ctx.fillStyle = `rgba(255,255,255,${pulse})`;
+    ctx.beginPath(); ctx.arc(44, 36, 6, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.font = '800 18px system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('LIVE', 58, 42);
+
+    // Channel + Challenge title
+    ctx.font = isPortrait ? '800 24px system-ui, sans-serif' : '800 24px system-ui, sans-serif';
+    ctx.fillStyle = '#dfffb8';
+    ctx.textAlign = 'left';
+    ctx.fillText(`ZULUNX  ·  ${TITLE}`, isPortrait ? 24 : 150, isPortrait ? 96 : 44);
+
+    // Right stats pills
+    const stats = [
+      ['SCORE', score, '#ffdf5e'],
+      ['BEST', best, '#82e6ff'],
+      ['RUN', `#${run}`, '#fff'],
+      ['CROWNS', crowns, '#ffd54f'],
+    ];
+    let rx = W - 24;
+    ctx.textAlign = 'right';
+    for (let i = stats.length - 1; i >= 0; i--) {
+      const [label, val, col] = stats[i];
+      ctx.font = '700 12px system-ui, sans-serif';
+      ctx.fillStyle = 'rgba(255,255,255,0.62)';
+      ctx.fillText(label, rx, isPortrait ? 28 : 26);
+      ctx.font = '800 24px system-ui, sans-serif';
+      ctx.fillStyle = col;
+      ctx.fillText(String(val), rx, isPortrait ? 54 : 54);
+      rx -= isPortrait ? 96 : 112;
+    }
+
+    // Bottom King Progress bar
+    const progH = 54;
+    ctx.fillStyle = 'rgba(8, 18, 9, 0.72)';
+    ctx.fillRect(0, H - progH, W, progH);
+    const pct = Math.min(1, score / WIN_SCORE);
+    const bx = 28, bw = W - 56, by = H - 28;
+    ctx.fillStyle = 'rgba(255,255,255,0.16)';
+    roundRect(bx, by, bw, 10, 5);
+    ctx.fill();
+    const pg = ctx.createLinearGradient(bx, 0, bx + bw, 0);
+    pg.addColorStop(0, '#4f86f7');
+    pg.addColorStop(0.5, '#6eff8d');
+    pg.addColorStop(1, '#ffd54f');
+    ctx.fillStyle = pg;
+    roundRect(bx, by, Math.max(12, bw * pct), 10, 5);
+    ctx.fill();
+    ctx.font = '700 13px system-ui, sans-serif';
+    ctx.fillStyle = 'rgba(255,255,255,0.8)';
+    ctx.textAlign = 'left';
+    ctx.fillText(`KING PROGRESS: ${score} / ${WIN_SCORE}  (${(pct * 100).toFixed(1)}%)`, bx, H - 36);
+    ctx.textAlign = 'right';
+    ctx.fillText(`CAM: ${CAM_MODE.toUpperCase()}`, W - 28, H - 36);
+
+    // Win / Crash banners
+    if (winTimer > 0 || deadTimer > 0) {
+      ctx.fillStyle = 'rgba(0,0,0,0.48)';
+      ctx.fillRect(0, H / 2 - 70, W, 140);
+      ctx.textAlign = 'center';
+      ctx.font = '900 48px system-ui, sans-serif';
+      ctx.fillStyle = winTimer > 0 ? '#ffd54f' : '#ff6b6b';
+      ctx.fillText(winTimer > 0 ? 'KING ACHIEVED!' : `GAME OVER · SCORE ${score}`, W / 2, H / 2 - 4);
+      ctx.font = '700 22px system-ui, sans-serif';
+      ctx.fillStyle = '#fff';
+      ctx.fillText('RESTARTING NEXT RUN...', W / 2, H / 2 + 38);
+    }
+  }
+
+  let last = performance.now();
+  resetGame(false);
+  run = 1;
+
+  function loop(now) {
+    const dt = Math.min(0.1, (now - last) / 1000);
+    last = now;
+    tGlobal += dt;
+
+    if (deadTimer > 0) {
+      deadTimer -= dt;
+      if (deadTimer <= 0) resetGame(false);
+    } else if (winTimer > 0) {
+      winTimer -= dt;
+      if (winTimer <= 0) resetGame(true);
+    } else {
+      tickAccum += dt;
+      while (tickAccum >= STEP_SEC) {
+        tickAccum -= STEP_SEC;
+        step();
+      }
+    }
+
+    for (const p of particles) {
+      p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.94; p.vy *= 0.94; p.life -= dt;
+    }
+    particles = particles.filter(p => p.life > 0);
+    for (const pop of popups) { pop.y -= 48 * dt; pop.life -= dt; }
+    popups = popups.filter(p => p.life > 0);
+
+    draw(Math.min(1, tickAccum / STEP_SEC));
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
