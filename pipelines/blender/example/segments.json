@@ -1,0 +1,82 @@
+[
+ {
+  "n": 1,
+  "text": "He stood on the gallows for murdering his best friend, but he swore he never touched him.",
+  "start": 0,
+  "mood": "ominous low drone with a slow heartbeat drum",
+  "end": 4.96,
+  "frames": 149
+ },
+ {
+  "n": 2,
+  "text": "You see, fifteen years earlier, the two men rode off together to find work on the railroad.",
+  "start": 4.96,
+  "mood": "warm hopeful fingerpicked acoustic guitar",
+  "end": 10,
+  "frames": 151
+ },
+ {
+  "n": 3,
+  "text": "But only one came back, driving his friend's horses.",
+  "start": 10,
+  "mood": "the same acoustic guitar turning uneasy and hollow",
+  "end": 13.12,
+  "frames": 94
+ },
+ {
+  "n": 4,
+  "text": "Then a body turned up, wearing his friend's clothes.",
+  "start": 13.12,
+  "mood": "dark low string swell, a cold discovery",
+  "end": 16.16,
+  "frames": 91
+ },
+ {
+  "n": 5,
+  "text": "So he was arrested, and sentenced to hang.",
+  "start": 16.16,
+  "mood": "heavy solemn drum hits, judgement",
+  "end": 18.4,
+  "frames": 67
+ },
+ {
+  "n": 6,
+  "text": "He begged them to keep looking. But the trapdoor opened.",
+  "start": 18.4,
+  "mood": "strings rising in tension to an abrupt cut-off",
+  "end": 21.68,
+  "frames": 98
+ },
+ {
+  "n": 7,
+  "text": "Now, four years later, according to the story, a stranger walked into town asking for him.",
+  "start": 21.68,
+  "mood": "sparse mysterious piano notes, curiosity",
+  "end": 26.72,
+  "frames": 151
+ },
+ {
+  "n": 8,
+  "text": "It was his best friend.",
+  "start": 26.72,
+  "mood": "one shocking low piano and string hit that rings out",
+  "end": 28.16,
+  "frames": 43
+ },
+ {
+  "n": 9,
+  "text": "He had run off to escape a wedding, and never knew anyone had died for him.",
+  "start": 28.16,
+  "mood": "wry pizzicato strings with a faint church organ",
+  "end": 32.4,
+  "frames": 127
+ },
+ {
+  "n": 10,
+  "text": "And the state did pardon the hanged man. Exactly one hundred years too late.",
+  "start": 32.4,
+  "mood": "melancholic slow piano resolving softly to silence",
+  "end": 37.198367,
+  "frames": 144
+ }
+]

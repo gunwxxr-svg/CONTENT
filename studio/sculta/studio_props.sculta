@@ -1,0 +1,19 @@
+# RelateFiles Dual-Set Studio — Hard-Surface Props Blueprint (Sculta-Pipe)
+# Used with `sculta` (pure-Rust CSG modeling engine) to rapidly export clean manifold .glb props
+# imported directly into `studio/build_studio.py` alongside MPFB2 humans.
+#
+# Run (when sculta CLI is installed):
+#   sculta eval studio/sculta/studio_props.sculta --export assets/props/studio_desk.glb
+
+# 1. Studio Host Desk (Set A) — beveled walnut desktop + dark steel legs
+box 1.80 0.78 0.055 | bevel 0.008 | translate 0 0 0.74
+union (box 0.06 0.68 0.72 | translate -0.82 0 0.36)
+union (box 0.06 0.68 0.72 | translate  0.82 0 0.36)
+union (box 1.58 0.04 0.36 | translate  0 0.28 0.50)
+
+# 2. Shure-style Broadcast Microphone Body (exported standalone as mic.glb)
+# cylinder 0.026 0.16 | bevel 0.006 | rotate x 90
+# union (sphere 0.028 | translate 0 -0.08 0)
+
+# 3. Acoustic Vertical Slat Panel Module (Set B Red Couch Lounge)
+# box 0.045 0.035 2.80 | bevel 0.004

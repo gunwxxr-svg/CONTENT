@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en" data-resolution="portrait">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1080, height=1920" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { margin: 0; width: 1080px; height: 1920px; overflow: hidden; background: #000; }
+      #root { position: relative; width: 100%; height: 100%; }
+      video { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; object-fit: contain; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="37.1667" data-width="1080" data-height="1920">
+      <video id="scene-01" class="clip" src="assets/scene_01.mp4" muted playsinline data-start="0.0000" data-duration="4.9667" data-track-index="1" style="z-index:1"></video>
+      <video id="scene-02" class="clip" src="assets/scene_02.mp4" muted playsinline data-start="4.9667" data-duration="5.0333" data-track-index="1" style="z-index:2"></video>
+      <video id="scene-03" class="clip" src="assets/scene_03.mp4" muted playsinline data-start="10.0000" data-duration="3.1333" data-track-index="1" style="z-index:3"></video>
+      <video id="scene-04" class="clip" src="assets/scene_04.mp4" muted playsinline data-start="13.1333" data-duration="3.0333" data-track-index="1" style="z-index:4"></video>
+      <video id="scene-05" class="clip" src="assets/scene_05.mp4" muted playsinline data-start="16.1667" data-duration="2.2333" data-track-index="1" style="z-index:5"></video>
+      <video id="scene-06" class="clip" src="assets/scene_06.mp4" muted playsinline data-start="18.4000" data-duration="3.2667" data-track-index="1" style="z-index:6"></video>
+      <video id="scene-07" class="clip" src="assets/scene_07.mp4" muted playsinline data-start="21.6667" data-duration="5.0333" data-track-index="1" style="z-index:7"></video>
+      <video id="scene-08" class="clip" src="assets/scene_08.mp4" muted playsinline data-start="26.7000" data-duration="1.4333" data-track-index="1" style="z-index:8"></video>
+      <video id="scene-09" class="clip" src="assets/scene_09.mp4" muted playsinline data-start="28.1333" data-duration="4.2333" data-track-index="1" style="z-index:9"></video>
+      <video id="scene-10" class="clip" src="assets/scene_10.mp4" muted playsinline data-start="32.3667" data-duration="4.8000" data-track-index="1" style="z-index:10"></video>
+      <div id="captions" data-composition-id="captions" data-composition-src="compositions/captions.html" data-track-kind="captions"
+        data-start="0" data-duration="37.1667" data-track-index="2" data-width="1080" data-height="1920" style="z-index:20"></div>
+      <audio id="vo" class="clip" src="assets/vo.mp3" data-start="0" data-duration="37.1667" data-volume="1" data-track-index="3"></audio>
+      <audio id="bgm-01" class="clip" src="assets/bgm_01.mp3" data-start="0.000" data-duration="4.960" data-volume="0.22" data-track-index="4"></audio>
+      <audio id="bgm-02" class="clip" src="assets/bgm_02.mp3" data-start="4.960" data-duration="5.040" data-volume="0.22" data-track-index="4"></audio>
+      <audio id="bgm-03" class="clip" src="assets/bgm_03.mp3" data-start="10.000" data-duration="3.120" data-volume="0.22" data-track-index="4"></audio>
+      <audio id="bgm-04" class="clip" src="assets/bgm_04.mp3" data-start="13.120" data-duration="3.040" data-volume="0.22" data-track-index="4"></audio>
+      <audio id="bgm-05" class="clip" src="assets/bgm_05.mp3" data-start="16.160" data-duration="2.240" data-volume="0.22" data-track-index="4"></audio>
+      <audio id="bgm-06" class="clip" src="assets/bgm_06.mp3" data-start="18.400" data-duration="3.280" data-volume="0.22" data-track-index="4"></audio>
+      <audio id="bgm-07" class="clip" src="assets/bgm_07.mp3" data-start="21.680" data-duration="5.040" data-volume="0.22" data-track-index="4"></audio>
+      <audio id="bgm-08" class="clip" src="assets/bgm_08.mp3" data-start="26.720" data-duration="1.440" data-volume="0.22" data-track-index="4"></audio>
+      <audio id="bgm-09" class="clip" src="assets/bgm_09.mp3" data-start="28.160" data-duration="4.240" data-volume="0.22" data-track-index="4"></audio>
+      <audio id="bgm-10" class="clip" src="assets/bgm_10.mp3" data-start="32.400" data-duration="4.798" data-volume="0.22" data-track-index="4"></audio>
+    </div>
+    <script>
+      window.__timelines["main"] = gsap.timeline({ paused: true });
+    </script>
+  </body>
+</html>
