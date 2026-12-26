@@ -413,7 +413,7 @@ add_box("ChronoPad", (-0.20, 0.0, 1.03), (0.24, 0.18, 0.025), rubber_mat)
 import_sculta_glb("chrono_gate.glb", "Sculta_ChronoGate", loc=(-0.20, 0.0, 1.04))
 
 # Sculta heavy steel ballistic armor test rig
-import_sculta_glb("ballistic_rig.glb", "Sculta_BallisticRig", loc=(0.58, 0.0, 0.0))
+ballistic_rig = import_sculta_glb("ballistic_rig.glb", "Sculta_BallisticRig", loc=(0.58, 0.0, 0.0))
 
 # Warm amber key vs cool cyan rim lighting (crisp Zack D separation!)
 add_area("KeyLight", (-2.0, -2.6, 2.60), (0.05, 0.25, 1.24), 255.0, 1.8, (1.0, 0.91, 0.78))
@@ -615,8 +615,8 @@ host_rig, host_body = build_mpfb_human(
     pants_col=(0.07, 0.08, 0.11),
     hair_col=(0.16, 0.12, 0.08),
 )
-host_rig.location = (0.04, 1.06, 0.0)
-host_rig.rotation_euler = (0, 0, math.radians(-18))
+host_rig.location = (0.28, 1.48, 0.0)
+host_rig.rotation_euler = (0, 0, math.radians(-22))
 
 f0_s, f0_e = seg_range(0)
 f1_s, f1_e = seg_range(1)
@@ -688,10 +688,13 @@ casing.location = (-0.82, -0.45, 0.03); casing.rotation_euler = (4.8, 9.2, 3.6)
 casing.keyframe_insert("location", frame=F(t_fire + 1.10)); casing.keyframe_insert("rotation_euler", frame=F(t_fire + 1.10))
 key_vis_tree(casing, F(f1_s), False)
 
-# Muzzle flash star + momentary bright orange point light
-muzzle_mat = make_mat("MuzzleFlash", (1.0, 0.78, 0.25), emission=(1.0, 0.62, 0.14), em_strength=14.0, alpha=0.92)
-muzzle_cone = add_cyl("MuzzleFlashCone", (-0.51, 0.02, 1.245), 0.055, 0.22, muzzle_mat, rot=(0, math.pi / 2, 0), seg=12)
-muzzle_core = bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=0.058, location=(-0.56, 0.02, 1.245))
+# Tapered cinematic muzzle flash cone + core burst + momentary warm point light
+muzzle_mat = make_mat("MuzzleFlash", (1.0, 0.62, 0.14), emission=(1.0, 0.48, 0.06), em_strength=7.5, alpha=0.90)
+bpy.ops.mesh.primitive_cone_add(vertices=12, radius1=0.068, radius2=0.008, depth=0.22,
+                                location=(-0.48, 0.02, 1.245), rotation=(0, math.pi / 2, 0))
+muzzle_cone = bpy.context.active_object; muzzle_cone.name = "MuzzleFlashCone"; muzzle_cone.data.materials.append(muzzle_mat)
+bpy.ops.object.shade_smooth()
+muzzle_core = bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=0.048, location=(-0.56, 0.02, 1.245))
 muzzle_ball = bpy.context.active_object; muzzle_ball.name = "MuzzleFlashBall"; muzzle_ball.data.materials.append(muzzle_mat)
 muzzle_ld = bpy.data.lights.new("MuzzleLight", "POINT")
 muzzle_ld.energy = 140.0; muzzle_ld.color = (1.0, 0.64, 0.22); muzzle_ld.shadow_soft_size = 0.08
@@ -742,6 +745,12 @@ for mo in (macro_dome, macro_key, macro_rim):
     key_vis(mo, F(f2_s - 0.15), True)
     key_vis(mo, F(f6_s - 0.10), False)
 
+# Cleanly hide characters + rig uprights during macro cutaway so ZERO silhouette/bars block layers!
+for bg_root in (shooter_rig, host_rig, ballistic_rig, pistol):
+    key_vis_tree(bg_root, 1, True)
+    key_vis_tree(bg_root, F(f2_s - 0.15), False)
+    key_vis_tree(bg_root, F(f6_s - 0.10), True)
+
 # Ceramic shatter shards (white hex/angular chips flying off ceramic strike!)
 rng = random.Random(2026)
 shard_mat = make_mat("CeramicShard", (0.90, 0.93, 0.96), rough=0.22, metallic=0.05,
@@ -778,9 +787,9 @@ bpy.ops.mesh.primitive_torus_add(major_radius=0.052, minor_radius=0.0065,
                                  location=(0.665, ARMOR_Y, ARMOR_Z), rotation=(0, math.pi / 2, 0))
 vtx_ring = bpy.context.active_object; vtx_ring.name = "VertexShockRing"; vtx_ring.data.materials.append(vtx_ring_mat)
 
-# Molten UHMWPE capture collar that glows orange when hot, cools ice-blue when trapped!
-melt_mat = make_mat("UHMWPEMelt", (1.0, 0.48, 0.10), rough=0.14, coat=0.9,
-                    emission=(1.0, 0.42, 0.08), em_strength=4.5, alpha=0.88)
+# Molten UHMWPE capture collar: vivid molten orange (no AgX whiteout!) -> cools crystal-blue!
+melt_mat = make_mat("UHMWPEMelt", (1.0, 0.30, 0.04), rough=0.18, coat=0.9,
+                    emission=(1.0, 0.28, 0.02), em_strength=2.8, alpha=0.92)
 bpy.ops.mesh.primitive_torus_add(major_radius=0.036, minor_radius=0.017,
                                  location=(0.888, ARMOR_Y, ARMOR_Z), rotation=(0, math.pi / 2, 0))
 melt_collar = bpy.context.active_object; melt_collar.name = "UHMWPEMeltCollar"
@@ -872,35 +881,37 @@ for sp, ang, dist in sparks:
     key_loc(sp, t_cer_hit + 0.75, (0.20, math.cos(ang) * dist, ARMOR_Z + math.sin(ang) * dist))
     key_vis(sp, F(t_cer_hit + 0.9), False)
 
-# E) Kevlar concentric kinetic energy spread ripples!
+# E) Kevlar concentric kinetic energy spread ripples (vivid amber ring wave!)
 key_alpha(kev_ring_mat, 1, 0.0)
-key_alpha(kev_ring_mat, F(t_kev_hit), 0.92)
-key_alpha(kev_ring_mat, F(f3_e - 0.3), 0.0)
+key_alpha(kev_ring_mat, F(t_kev_hit), 0.95)
+key_alpha(kev_ring_mat, F(t_kev_hit + 1.2), 0.85)
+key_alpha(kev_ring_mat, F(f3_e - 0.2), 0.0)
 for i, kr in enumerate(kev_rings):
     key_vis(kr, 1, False)
     ts = t_kev_hit + i * 0.25
     key_vis(kr, F(ts), True)
-    key_scale(kr, ts, 0.35)
-    key_scale(kr, f3_e - 0.2, 2.9 + i * 0.45)
+    key_scale(kr, ts, 0.45)
+    key_scale(kr, f3_e - 0.2, 3.0 + i * 0.45)
     key_vis(kr, F(f4_s + 0.2), False)
 
 # F) Vertex composite cyan shock ring!
 key_vis(vtx_ring, 1, False)
 key_vis(vtx_ring, F(t_vtx_hit), True)
-key_scale(vtx_ring, t_vtx_hit, 0.35)
+key_scale(vtx_ring, t_vtx_hit, 0.45)
 key_scale(vtx_ring, f4_e - 0.2, 3.0)
 key_alpha(vtx_ring_mat, 1, 0.0)
 key_alpha(vtx_ring_mat, F(t_vtx_hit), 0.95)
+key_alpha(vtx_ring_mat, F(t_vtx_hit + 0.9), 0.85)
 key_alpha(vtx_ring_mat, F(f4_e), 0.0)
 key_vis(vtx_ring, F(f5_s + 0.2), False)
 
-# G) Molten UHMWPE capture collar: molten orange -> cools crystal-blue lock!
+# G) Molten UHMWPE capture collar: fiery molten orange -> cools crystal-blue lock!
 key_vis(melt_collar, 1, False)
 key_vis(melt_collar, F(t_pe_hit), True)
-key_scale(melt_collar, t_pe_hit, 0.25)
+key_scale(melt_collar, t_pe_hit, 0.28)
 key_scale(melt_collar, t_pe_hit + 1.2, 1.35)
-key_emission(melt_mat, t_pe_hit, (1.0, 0.42, 0.08), 5.5)
-key_emission(melt_mat, f5_e - 0.6, (0.28, 0.85, 1.0), 1.8)
+key_emission(melt_mat, t_pe_hit, (1.0, 0.26, 0.02), 3.0)
+key_emission(melt_mat, f5_e - 0.6, (0.20, 0.78, 1.0), 1.6)
 key_vis(melt_collar, F(f6_s + 0.4), False)
 
 
@@ -932,37 +943,37 @@ def key_cam(sec, pos, target, lens=35.0):
     tgt.keyframe_insert("location", frame=fr)
 
 
-OPEN_POS = (-0.52, -3.15, 1.48)
-OPEN_TGT = (-0.08, 0.25, 1.24)
+OPEN_POS = (-0.34, -3.72, 1.48)
+OPEN_TGT = (-0.32, 0.18, 1.22)
 
-# Beat 0: Establishing lab + firing gun -> track bullet through chrono
-key_cam(0.0, OPEN_POS, OPEN_TGT, lens=34)
-key_cam(t_fire + 0.35, (-0.38, -2.55, 1.42), (-0.18, 0.08, 1.24), lens=38)
-key_cam(f0_e, (0.12, -2.15, 1.38), (0.36, 0.06, 1.24), lens=40)
+# Beat 0: Full establishing lab — Shooter, pistol, chrono, Host & rig ALL in frame!
+key_cam(0.0, OPEN_POS, OPEN_TGT, lens=28)
+key_cam(t_fire + 0.35, (-0.30, -3.05, 1.44), (-0.22, 0.08, 1.24), lens=32)
+key_cam(f0_e, (0.14, -2.35, 1.38), (0.34, 0.06, 1.24), lens=38)
 
 # Beat 1: Outer shell peels off & 4 Sculta layers fan apart (show Host MPFB2 + 4 layers!)
-key_cam(f1_s + 1.6, (0.28, -1.92, 1.42), (0.48, 0.14, 1.26), lens=40)
-key_cam(f1_e, (0.38, -1.38, 1.36), (0.52, 0.0, 1.24), lens=42)
+key_cam(f1_s + 1.6, (0.30, -1.98, 1.42), (0.48, 0.14, 1.26), lens=38)
+key_cam(f1_e, (0.36, -1.42, 1.36), (0.54, 0.0, 1.24), lens=42)
 
-# Beat 2: Macro dive into Ceramic hex impact & bullet deformation
-key_cam(f2_s + 1.2, (0.18, -0.78, 1.30), (0.31, 0.0, 1.24), lens=48)
-key_cam(f2_e, (0.42, -0.74, 1.28), (0.38, 0.0, 1.24), lens=48)
+# Beat 2: Unobstructed macro dive into Ceramic hex impact & bullet deformation
+key_cam(f2_s + 1.2, (0.04, -0.82, 1.30), (0.29, 0.0, 1.24), lens=46)
+key_cam(f2_e, (0.30, -0.78, 1.28), (0.36, 0.0, 1.24), lens=46)
 
-# Beat 3: Golden Aramid / Kevlar stretch & energy ripples
-key_cam(f3_s + 2.0, (0.28, -0.82, 1.32), (0.50, 0.0, 1.24), lens=46)
-key_cam(f3_e, (0.62, -0.78, 1.30), (0.54, 0.0, 1.24), lens=46)
+# Beat 3: Golden Aramid / Kevlar stretch & energy ripples (3/4 front-left angle!)
+key_cam(f3_s + 2.0, (0.20, -0.84, 1.32), (0.48, 0.0, 1.24), lens=45)
+key_cam(f3_e, (0.42, -0.80, 1.30), (0.52, 0.0, 1.24), lens=45)
 
-# Beat 4: Vertex updated composite layer + cyan shockwave
-key_cam(f4_s + 1.8, (0.48, -0.76, 1.30), (0.66, 0.0, 1.24), lens=48)
-key_cam(f4_e, (0.76, -0.76, 1.30), (0.72, 0.0, 1.24), lens=48)
+# Beat 4: Vertex updated composite layer + cyan shockwave (crystal clear view!)
+key_cam(f4_s + 1.8, (0.38, -0.78, 1.30), (0.68, 0.0, 1.24), lens=46)
+key_cam(f4_e, (0.54, -0.76, 1.30), (0.72, 0.0, 1.24), lens=46)
 
 # Beat 5: UHMWPE molten polyethylene capture & solid lock hero close-up
-key_cam(f5_s + 2.0, (0.68, -0.72, 1.30), (0.84, 0.0, 1.24), lens=50)
-key_cam(f5_e, (0.98, -0.78, 1.34), (0.84, 0.0, 1.24), lens=46)
+key_cam(f5_s + 2.0, (0.60, -0.76, 1.30), (0.89, 0.0, 1.24), lens=48)
+key_cam(f5_e, (0.74, -0.78, 1.32), (0.89, 0.0, 1.24), lens=46)
 
 # Beat 6: Seamless loop pull-back returning to EXACT opening frame!
-key_cam(f6_s + 1.0, (0.18, -2.30, 1.44), (0.18, 0.16, 1.24), lens=36)
-key_cam(f6_e, OPEN_POS, OPEN_TGT, lens=34)
+key_cam(f6_s + 1.0, (0.12, -2.55, 1.44), (0.04, 0.14, 1.24), lens=32)
+key_cam(f6_e, OPEN_POS, OPEN_TGT, lens=28)
 
 os.makedirs(ARGS.out, exist_ok=True)
 bpy.ops.file.pack_all()
@@ -981,9 +992,9 @@ if ARGS.mode == "stills":
     scn.render.image_settings.file_format = "PNG"
     sample_times = [
         0.1, t_fire + 0.08, t_fire + 0.55,
-        f1_s + 2.6, t_cer_hit + 0.15, f2_e - 0.3,
-        t_kev_hit + 0.45, f3_e - 0.4, t_vtx_hit + 0.25,
-        t_pe_hit + 0.6, f5_e - 0.3, f6_e - 0.1,
+        f1_s + 2.8, t_cer_hit + 0.18, f2_e - 0.3,
+        t_kev_hit + 0.85, f3_e - 0.5, t_vtx_hit + 0.65,
+        t_pe_hit + 0.75, f5_e - 0.35, f6_e - 0.1,
     ]
     for idx, ts in enumerate(sample_times):
         fr = F(ts)
