@@ -243,72 +243,139 @@ def make_cork_mat():
     base[:, :, 2] = np.clip((0.068 + fleck * 0.48) * vig, 0.01, 0.16)
     return make_image_mat("MysteryCorkMat", base, rough=0.96, spec=0.02, bump_str=0.22)
 
-def make_evidence_card_mat(idx, kind):
+_COLLAGE_CACHE = {}
+
+def load_source_collage():
+    """Load user-provided mystery wall collage once into a float32 RGBA numpy array (Blender bottom-up)."""
+    if "arr" in _COLLAGE_CACHE:
+        return _COLLAGE_CACHE["arr"]
+    import numpy as np
+    candidates = [
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "mystery_source_collage.jpg"),
+        os.path.join(os.getcwd(), "studio", "assets", "mystery_source_collage.jpg"),
+    ]
+    for cp in candidates:
+        if os.path.isfile(cp):
+            img = bpy.data.images.load(cp, check_existing=True)
+            w, h = img.size[0], img.size[1]
+            arr = np.empty(w * h * 4, dtype=np.float32)
+            img.pixels.foreach_get(arr)
+            arr = arr.reshape((h, w, 4)).copy()
+            _COLLAGE_CACHE["arr"] = arr
+            print(f"[COLLAGE] Loaded real mystery collage {w}x{h} from {cp}", flush=True)
+            return arr
+    _COLLAGE_CACHE["arr"] = None
+    print("[COLLAGE WARN] mystery_source_collage.jpg not found, falling back to procedural cards", flush=True)
+    return None
+
+# Exact top-down normalized (x0, y0, x1, y1) crops from studio/assets/mystery_source_collage.jpg (1280x720)
+REAL_MYSTERY_CROPS = [
+    (0.388, 0.035, 0.478, 0.155),  # 00 Giant All-Seeing Eye
+    (0.478, 0.018, 0.556, 0.145),  # 01 Dark Eclipse Moon
+    (0.558, 0.022, 0.625, 0.165),  # 02 Blue Light-Beam Sky Portal
+    (0.685, 0.020, 0.770, 0.165),  # 03 Dark Silhouette Hooded Figure
+    (0.244, 0.155, 0.326, 0.300),  # 04 Vintage Star Wheel / Compass
+    (0.326, 0.142, 0.398, 0.310),  # 05 Sepia Historical Portrait
+    (0.398, 0.158, 0.472, 0.305),  # 06 Hand-drawn Occult Geometry Sketch
+    (0.475, 0.145, 0.546, 0.325),  # 07 Red & Teal Distressed Poster
+    (0.618, 0.148, 0.696, 0.312),  # 08 Red Occult Pyramid Poster
+    (0.696, 0.162, 0.772, 0.308),  # 09 Vintage Orange Magic Poster
+    (0.162, 0.295, 0.252, 0.435),  # 10 Dark Eclipse Planet Orb
+    (0.424, 0.315, 0.514, 0.450),  # 11 White Card w/ Human Silhouettes
+    (0.612, 0.310, 0.694, 0.460),  # 12 Deep Crimson Film-Strip Grid
+    (0.772, 0.295, 0.840, 0.440),  # 13 Glowing Angel/Beam Silhouette
+    (0.420, 0.565, 0.510, 0.680),  # 14 Glowing Red Eye in Darkness
+    (0.514, 0.465, 0.598, 0.588),  # 15 White Glowing UFO/Diamond Beam
+    (0.688, 0.438, 0.815, 0.560),  # 16 Blue Radar Disc + Silhouette
+    (0.422, 0.452, 0.512, 0.565),  # 17 Blue Cosmic Nebula
+    (0.514, 0.588, 0.604, 0.695),  # 18 Purple/Blue Tech UI Grid
+    (0.684, 0.560, 0.778, 0.665),  # 19 Night Horizon Blue Lights
+    (0.715, 0.665, 0.786, 0.768),  # 20 Eerie Orange Glowing Face
+    (0.162, 0.438, 0.244, 0.562),  # 21 Dark Group Silhouette Photo
+    (0.254, 0.295, 0.334, 0.422),  # 22 Purple/Orange Surreal Landscape
+    (0.548, 0.162, 0.616, 0.335),  # 23 Vintage Cloaked Figure Sketch
+]
+
+def make_evidence_card_mat(idx, kind, crop_cursor=None):
     import numpy as np
     rng = np.random.default_rng(100 + idx * 17)
     w, h = 256, 300 if kind == "polaroid" else 220
-    arr = np.ones((h, w, 4), dtype=np.float32)
 
-    if kind == "polaroid":
-        # Aged ivory Polaroid border
-        arr[:, :, :3] = (0.76, 0.72, 0.64)
-        px0, px1, py0, py1 = 16, w - 16, 48, h - 18
-        ph, pw_ = py1 - py0, px1 - px0
-        tone = float(rng.uniform(0.28, 0.55))
-        yy = np.linspace(0.0, 1.0, ph, dtype=np.float32)[:, None]
-        xx = np.linspace(0.0, 1.0, pw_, dtype=np.float32)[None, :]
-        sepia = np.array([1.0, 0.88, 0.70], dtype=np.float32) if idx % 2 == 0 else np.array([0.88, 0.90, 0.94], dtype=np.float32)
-        img = (tone * (1.0 - 0.55 * yy[:, :, None]) + 0.08 * np.sin(xx[:, :, None] * 8.0)) * sepia[None, None, :]
-        # Subject silhouette (portrait / building / UFO-like object)
-        mode = idx % 3
-        if mode == 0:
-            head_m = ((xx - 0.5) ** 2 + (yy - 0.62) ** 2) < 0.032
-            sh_m = (((xx - 0.5) ** 2 * 1.4 + (yy - 0.10) ** 2) < 0.16)
-            img[head_m | sh_m] *= 0.22
-        elif mode == 1:
-            b1 = (xx > 0.18) & (xx < 0.44) & (yy < 0.68)
-            b2 = (xx > 0.48) & (xx < 0.78) & (yy < 0.52)
-            img[b1 | b2] *= 0.28
-        else:
-            ring = np.abs(((xx - 0.5) ** 2 + (yy - 0.52) ** 2) - 0.06) < 0.012
-            img[ring] = (0.85, 0.22, 0.18)
-        grain = rng.normal(0.0, 0.03, (ph, pw_, 1)).astype(np.float32)
-        arr[py0:py1, px0:px1, :3] = np.clip(img + grain, 0.02, 0.95)
-        # Handwritten-style dark caption scribble in bottom margin
-        arr[18:24, 24:int(w * rng.uniform(0.45, 0.80)), :3] = (0.20, 0.18, 0.16)
-    elif kind == "memo":
-        # Redacted aged dossier memo with black censored bars + subtle red stamp
-        arr[:, :, :3] = (0.74, 0.68, 0.55)
+    # Preserve ALL cream redacted dossier memo cards with red stamp/lines + keep bottom-right red-ring Polaroid!
+    if kind == "memo":
+        arr = np.ones((h, w, 4), dtype=np.float32)
+        arr[:, :, :3] = (0.76, 0.71, 0.60)
         arr[h-28:h-16, 18:135, :3] = (0.16, 0.14, 0.13)
-        arr[h-34:h-14, w-86:w-18, :3] = (0.58, 0.10, 0.09)
-        for row_y in range(28, h - 46, 18):
+        arr[h-34:h-14, w-86:w-18, :3] = (0.64, 0.10, 0.09)
+        arr[h-44:h-40, 18:w-18, :3] = (0.60, 0.11, 0.10)
+        for row_y in range(28, h - 52, 18):
             x_end = int(rng.uniform(0.58, 0.90) * w)
-            arr[row_y:row_y+6, 18:x_end, :3] = (0.26, 0.23, 0.20)
+            arr[row_y:row_y+6, 18:x_end, :3] = (0.24, 0.22, 0.19)
             if rng.random() > 0.45:
                 rx0 = int(rng.uniform(22, max(26, x_end - 52)))
                 arr[row_y-2:row_y+8, rx0:rx0+int(rng.uniform(28, 62)), :3] = (0.04, 0.04, 0.045)
-    elif kind == "sticky":
-        col = (0.76, 0.62, 0.18) if idx % 2 == 0 else (0.72, 0.30, 0.22)
-        arr[:, :, :3] = col
-        for row_y in range(52, h - 40, 26):
-            arr[row_y:row_y+6, 26:int(w * rng.uniform(0.50, 0.84)), :3] = (0.12, 0.10, 0.08)
-    else:
-        # Dark slate blueprint / radar / graph chart
-        arr[:, :, :3] = (0.06, 0.10, 0.15)
-        for gy in range(20, h, 24):
-            arr[gy:gy+1, :, :3] = (0.14, 0.24, 0.32)
-        for gx in range(20, w, 24):
-            arr[:, gx:gx+1, :3] = (0.14, 0.24, 0.32)
-        for bi in range(6):
-            bx0 = 24 + bi * 35
-            bh_ = int(rng.uniform(35, h - 55))
-            arr[20:20+bh_, bx0:bx0+18, :3] = (0.82, 0.38, 0.14) if bi == 4 else (0.22, 0.62, 0.72)
+        arr[:4, :, :3] *= 0.62
+        arr[-4:, :, :3] *= 0.62
+        arr[:, :4, :3] *= 0.62
+        arr[:, -4:, :3] *= 0.62
+        return make_image_mat(f"EvCard_{idx}_memo", arr, rough=0.92, spec=0.03)
 
-    # Subtle dark edge wear
-    arr[:4, :, :3] *= 0.62
-    arr[-4:, :, :3] *= 0.62
-    arr[:, :4, :3] *= 0.62
-    arr[:, -4:, :3] *= 0.62
+    if idx == 29:
+        # Keep the iconic white Polaroid with red ring/lines right beside the water glass!
+        arr = np.ones((h, w, 4), dtype=np.float32)
+        arr[:, :, :3] = (0.80, 0.77, 0.71)
+        px0, px1, py0, py1 = 16, w - 16, 48, h - 18
+        ph, pw_ = py1 - py0, px1 - px0
+        yy = np.linspace(0.0, 1.0, ph, dtype=np.float32)[:, None]
+        xx = np.linspace(0.0, 1.0, pw_, dtype=np.float32)[None, :]
+        img = (0.22 * (1.0 - 0.35 * yy[:, :, None]) + 0.03 * np.sin(xx[:, :, None] * 6.0)) * np.array([1.0, 0.92, 0.80], dtype=np.float32)[None, None, :]
+        ring = np.abs(((xx - 0.5) ** 2 + (yy - 0.52) ** 2) - 0.065) < 0.013
+        img[ring] = (0.86, 0.16, 0.14)
+        arr[py0:py1, px0:px1, :3] = np.clip(img, 0.02, 0.95)
+        # Twin crimson marker lines in white margin
+        arr[26:30, 26:w-32, :3] = (0.72, 0.12, 0.11)
+        arr[15:19, 26:w-76, :3] = (0.72, 0.12, 0.11)
+        arr[:4, :, :3] *= 0.65
+        arr[-4:, :, :3] *= 0.65
+        arr[:, :4, :3] *= 0.65
+        arr[:, -4:, :3] *= 0.65
+        return make_image_mat(f"EvCard_{idx}_redring", arr, rough=0.92, spec=0.03)
+
+    # Crop REAL mystery photograph directly from user's uploaded collage!
+    src = load_source_collage()
+    if src is not None and crop_cursor is not None:
+        H, W, _ = src.shape
+        x0, y0_top, x1, y1_bot = REAL_MYSTERY_CROPS[crop_cursor % len(REAL_MYSTERY_CROPS)]
+        r0 = max(0, min(H - 8, int(round((1.0 - y1_bot) * H))))
+        r1 = max(r0 + 8, min(H, int(round((1.0 - y0_top) * H))))
+        c0 = max(0, min(W - 8, int(round(x0 * W))))
+        c1 = max(c0 + 8, min(W, int(round(x1 * W))))
+        patch = np.ascontiguousarray(src[r0:r1, c0:c1, :3], dtype=np.float32)
+
+        if kind == "polaroid":
+            ph_s, pw_s, _ = patch.shape
+            margin_side = max(6, int(pw_s * 0.07))
+            margin_top = max(6, int(ph_s * 0.07))
+            margin_bot = max(14, int(ph_s * 0.22))
+            arr = np.ones((ph_s + margin_top + margin_bot, pw_s + margin_side * 2, 4), dtype=np.float32)
+            arr[:, :, :3] = (0.78, 0.74, 0.66)
+            arr[margin_bot:margin_bot + ph_s, margin_side:margin_side + pw_s, :3] = patch
+            # Subtle caption mark in white Polaroid bottom strip
+            ch_b = max(2, margin_bot // 6)
+            arr[margin_bot // 3:margin_bot // 3 + ch_b, margin_side + 4:margin_side + int(pw_s * rng.uniform(0.45, 0.78)), :3] = (0.20, 0.18, 0.16)
+        else:
+            arr = np.ones((patch.shape[0], patch.shape[1], 4), dtype=np.float32)
+            arr[:, :, :3] = patch
+
+        arr[:3, :, :3] *= 0.60
+        arr[-3:, :, :3] *= 0.60
+        arr[:, :3, :3] *= 0.60
+        arr[:, -3:, :3] *= 0.60
+        return make_image_mat(f"EvCard_{idx}_real_{crop_cursor}", np.ascontiguousarray(arr, dtype=np.float32), rough=0.90, spec=0.04)
+
+    # Fallback if source collage missing
+    arr = np.ones((h, w, 4), dtype=np.float32)
+    arr[:, :, :3] = (0.20, 0.18, 0.16)
     return make_image_mat(f"EvCard_{idx}_{kind}", arr, rough=0.92, spec=0.03)
 
 def add_box(name, loc, size, mat, rot=(0, 0, 0), bevel=0.0):
@@ -398,6 +465,7 @@ def build_mystery_corkboard(center_x=0.0, wall_y=1.38, center_z=1.28):
         (-1.60,-0.62, "sticky"),   (-1.26,-0.60, "polaroid"), (-0.82,-0.62, "memo"),     ( 0.84,-0.62, "polaroid"), ( 1.28,-0.58, "memo"),
     ]
     pins = []
+    real_cursor = 0
     for idx, (ox, oz, kind) in enumerate(layout):
         cw = 0.21 if kind == "sticky" else (0.31 if kind == "polaroid" else 0.34)
         ch = 0.21 if kind == "sticky" else (0.36 if kind == "polaroid" else 0.27)
@@ -411,7 +479,10 @@ def build_mystery_corkboard(center_x=0.0, wall_y=1.38, center_z=1.28):
         card = bpy.context.active_object
         card.name = f"SetA_EvCard_{idx:02d}"
         card.scale = (cw, ch, 1.0)
-        card.data.materials.append(make_evidence_card_mat(idx, kind))
+        use_crop = (kind != "memo" and idx != 29)
+        card.data.materials.append(make_evidence_card_mat(idx, kind, crop_cursor=real_cursor if use_crop else None))
+        if use_crop:
+            real_cursor += 1
 
         # 3D brass/crimson pushpin near top center of each card
         pin_x = cx + math.sin(tilt) * (ch * 0.39)
@@ -870,11 +941,8 @@ def select_host_assets():
     )
     if not glasses_hits:
         glasses_hits = find_all_mhclo_matching(["glasses"], exclude=("sunglass", "goggle", "doc_ock", "3d_glasses", "leopard"))
-    # Prefer natural trimmed/scruffy beard (avoid faun / viking / wizard beards!)
-    beard_hits = find_all_mhclo_matching(
-        ["scruffy_beard", "stubble"],
-        exclude=("faun", "viking", "long", "santa", "wizard", "braid", "moustache"),
-    )
+    # Clean-shaven face per user preference ("dadhi beard hta clean face shi tha")
+    beard_hits = []
     return dict(
         skin=skin, hair=hair, eyes=eyes, brows=brows, lashes=lashes, teeth=teeth,
         shirt=shirt, is_full_suit=is_full_suit, pants=pants, shoes=shoes,
