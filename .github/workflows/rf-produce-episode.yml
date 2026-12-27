@@ -1,0 +1,176 @@
+name: RelateFiles — Produce Complete Documentary Episode
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: "Branch"
+        type: string
+        default: "relatedfiles"
+      manifest:
+        description: "Episode manifest JSON path"
+        type: string
+        default: "examples/ep00_demo_manifest.json"
+      wiki_queries:
+        description: "Optional Wikimedia Commons PD photo queries (pipe-separated, e.g. Nikola Tesla portrait|Wardenclyffe Tower)"
+        type: string
+        default: "Nikola Tesla portrait"
+      res_x:
+        description: "Output width"
+        type: string
+        default: "1280"
+      res_y:
+        description: "Output height"
+        type: string
+        default: "720"
+      samples:
+        description: "EEVEE samples per host frame"
+        type: string
+        default: "16"
+      blender_version:
+        description: "Blender version"
+        type: string
+        default: "5.2.6"
+
+jobs:
+  produce-episode:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch }}
+
+      - name: Install system libs (Blender GL, ffmpeg, xvfb, Pillow, edge-tts)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            curl unzip xz-utils ffmpeg xvfb fonts-dejavu-core fonts-liberation \
+            libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 \
+            libsm6 libice6 libfontconfig1 libgl1 libegl1 libgl1-mesa-dri
+          python3 -m pip install -q --break-system-packages pillow numpy edge-tts
+
+      - name: Cache Blender binary
+        id: cache-blender
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/blender-${{ inputs.blender_version }}
+          key: blender-linux-x64-${{ inputs.blender_version }}
+
+      - name: Download Blender binary
+        if: steps.cache-blender.outputs.cache-hit != 'true'
+        env:
+          VER: ${{ inputs.blender_version }}
+        run: |
+          MAJOR_MINOR="$(echo "$VER" | cut -d. -f1,2)"
+          curl -fL --retry 3 -o "$RUNNER_TEMP/blender.tar.xz" \
+            "https://download.blender.org/release/Blender${MAJOR_MINOR}/blender-${VER}-linux-x64.tar.xz"
+          mkdir -p "$HOME/.local/blender-${VER}"
+          tar -xf "$RUNNER_TEMP/blender.tar.xz" -C "$HOME/.local/blender-${VER}" --strip-components=1
+          rm -f "$RUNNER_TEMP/blender.tar.xz"
+
+      - name: Cache MPFB2 + MakeHuman CC0 packs (studio)
+        id: cache-mpfb
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.config/blender
+            ~/.cache/mpfb_packs
+          key: mpfb2-v2.0.18-blender-${{ inputs.blender_version }}-studio
+
+      - name: Install MPFB2 studio packs if cache miss
+        if: steps.cache-mpfb.outputs.cache-hit != 'true'
+        env:
+          VER: ${{ inputs.blender_version }}
+        run: |
+          MAJOR_MINOR="$(echo "$VER" | cut -d. -f1,2)"
+          python3 scripts/install_mpfb_packs.py \
+            --blender "$HOME/.local/blender-${VER}/blender" \
+            --version "$MAJOR_MINOR" \
+            --profile studio
+
+      - name: Cache Rhubarb Lip Sync v1.14.0
+        id: cache-rhubarb
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/rhubarb
+          key: rhubarb-lip-sync-v1.14.0-linux-x64
+
+      - name: Download Rhubarb if cache miss
+        if: steps.cache-rhubarb.outputs.cache-hit != 'true'
+        run: |
+          curl -fL --retry 3 -o "$RUNNER_TEMP/rhubarb.zip" \
+            "https://github.com/DanielSWolf/rhubarb-lip-sync/releases/download/v1.14.0/Rhubarb-Lip-Sync-1.14.0-Linux.zip"
+          mkdir -p "$RUNNER_TEMP/rh_ext" "$HOME/.local/rhubarb"
+          unzip -q "$RUNNER_TEMP/rhubarb.zip" -d "$RUNNER_TEMP/rh_ext"
+          mv "$RUNNER_TEMP/rh_ext"/Rhubarb-Lip-Sync-*/* "$HOME/.local/rhubarb/"
+          chmod +x "$HOME/.local/rhubarb/rhubarb"
+          rm -rf "$RUNNER_TEMP/rhubarb.zip" "$RUNNER_TEMP/rh_ext"
+
+      - name: Cache dual-set relatefiles_studio.blend
+        id: cache-studio
+        uses: actions/cache@v4
+        with:
+          path: studio/relatefiles_studio.blend
+          key: rf-studio-v6-clean-corkboard-${{ inputs.blender_version }}
+
+      - name: Build relatefiles_studio.blend if cache miss
+        if: steps.cache-studio.outputs.cache-hit != 'true'
+        env:
+          VER: ${{ inputs.blender_version }}
+        run: |
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a "$HOME/.local/blender-${VER}/blender" -b \
+            --python-exit-code 1 \
+            --python studio/build_studio.py -- \
+            --out "$GITHUB_WORKSPACE/studio" \
+            --mode blend_only \
+            --samples 16
+
+      - name: Fetch Wikimedia PD photos + synthesize CC0 BGM & SFX packs
+        env:
+          WIKI_Q: ${{ inputs.wiki_queries }}
+        run: |
+          python3 scripts/build_bgm_pack.py --out assets/bgm_pack
+          python3 scripts/build_sfx_pack.py --out assets/sfx_pack || true
+          if [ -n "$WIKI_Q" ]; then
+            IFS='|' read -ra QS <<< "$WIKI_Q"
+            python3 scripts/auto_extract_evidence.py --wiki "${QS[@]}" --out assets/evidence_photos
+          fi
+          ls -lh assets/bgm_pack/ assets/evidence_photos/ || true
+
+      - name: Produce complete documentary episode MP4 (Host + Rhubarb Lip-Sync + Cards + VO + BGM)
+        env:
+          VER: ${{ inputs.blender_version }}
+          MANIFEST: ${{ inputs.manifest }}
+          RES_X: ${{ inputs.res_x }}
+          RES_Y: ${{ inputs.res_y }}
+          SAMPLES: ${{ inputs.samples }}
+          FISH_AUDIO_API_KEY: ${{ secrets.FISH_AUDIO_API_KEY }}
+          FISH_VOICE_ID: ${{ secrets.FISH_VOICE_ID }}
+        run: |
+          mkdir -p out/episode
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3 scripts/build_episode.py \
+            --manifest "$MANIFEST" \
+            --out "$GITHUB_WORKSPACE/out/episode" \
+            --studio "$GITHUB_WORKSPACE/studio/relatefiles_studio.blend" \
+            --blender "$HOME/.local/blender-${VER}/blender" \
+            --bgm "$GITHUB_WORKSPACE/assets/bgm_pack/dark_mystery_drone.wav" \
+            --res-x "$RES_X" \
+            --res-y "$RES_Y" \
+            --samples "$SAMPLES"
+          FINAL_MP4="$(ls out/episode/*_final.mp4 | head -n 1)"
+          ffmpeg -y -v error -i "$FINAL_MP4" \
+            -vf "fps=0.5,scale=640:-1,tile=3x3:margin=6:padding=6:color=0x0d1117" \
+            -frames:v 1 -q:v 2 out/episode/episode_contact_sheet.jpg
+          ls -lh out/episode/
+
+      - name: Upload episode preview contact sheet + final MP4
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatefiles-episode-${{ github.run_id }}
+          path: |
+            out/episode/*_final.mp4
+            out/episode/episode_contact_sheet.jpg
+            out/episode/captions.srt
+          retention-days: 14
