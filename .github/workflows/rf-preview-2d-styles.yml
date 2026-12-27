@@ -26,7 +26,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
 
       - name: Cache 2D skills kit (GSAP + Three.js + Playwright)
         id: cache-2dkit
@@ -52,8 +52,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: relatefiles-2d-gallery-${{ github.run_id }}
-          path: |
-            out/gallery/sheet_*.jpg
-            out/gallery/0*.png
-            out/gallery/1*.png
+          path: out/gallery/sheet_*.jpg
           retention-days: 14
