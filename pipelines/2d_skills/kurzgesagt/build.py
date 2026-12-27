@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parents[1] / 'kit'))
+sys.path.insert(0, str(HERE.parent / 'kit'))
 import anim  # noqa: E402
 
 DEFAULTS = {'lines': ['Could every planet fit', 'between Earth and the Moon?', 'At its farthest, yes.'], 'tag': 'They all fit'}

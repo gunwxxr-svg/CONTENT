@@ -22,9 +22,9 @@ import subprocess
 import sys
 
 
-def run(cmd):
+def run(cmd, timeout=None):
     print(f"[CMD] {' '.join(str(c) for c in cmd)}", flush=True)
-    subprocess.check_call([str(c) for c in cmd])
+    subprocess.check_call([str(c) for c in cmd], timeout=timeout)
 
 
 def format_srt_ts(sec: float) -> str:
@@ -183,7 +183,7 @@ def main():
             with open(spec_p, "w", encoding="utf-8") as f:
                 json.dump(spec_data, f, indent=2)
             try:
-                run([sys.executable, builder, spec_p])
+                run([sys.executable, builder, spec_p], timeout=240)
                 normalize_clip(raw_clip, out_clip, args.res_x, args.res_y, args.fps, dur, portrait_frame=True)
             except Exception as e:
                 print(f"[SKILL_2D WARN] {skill_name} failed ({e}) — falling back to animated card!", flush=True)
