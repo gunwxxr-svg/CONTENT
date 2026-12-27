@@ -156,17 +156,18 @@ jobs:
             --mode blend_only \
             --samples 16
 
-      - name: Fetch real Wikipedia PD photos + synthesize CC0 BGM & SFX packs
+      - name: Fetch CC0 Poly Haven backgrounds + Wikipedia PD photos + CC0 BGM & SFX packs
         env:
           WIKI_Q: ${{ inputs.wiki_queries }}
         run: |
+          python3 scripts/fetch_creator_backgrounds.py --out assets/creator_backgrounds || true
           python3 scripts/build_bgm_pack.py --out assets/bgm_pack
           python3 scripts/build_sfx_pack.py --out assets/sfx_pack || true
           if [ -n "$WIKI_Q" ]; then
             IFS='|' read -ra QS <<< "$WIKI_Q"
             python3 scripts/auto_extract_evidence.py --wiki "${QS[@]}" --out assets/evidence_photos
           fi
-          ls -lh assets/bgm_pack/ assets/evidence_photos/ || true
+          ls -lh assets/creator_backgrounds/ assets/bgm_pack/ assets/evidence_photos/ || true
 
       - name: Produce detailed RelateFiles documentary (NO captions, ALL skills aligned!)
         env:

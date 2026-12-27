@@ -1,0 +1,34 @@
+name: RelateFiles — Fetch CC0 Creator Backgrounds
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: "Branch"
+        type: string
+        default: "relatedfiles"
+
+jobs:
+  fetch-backgrounds:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch }}
+
+      - name: Install Pillow & numpy
+        run: python3 -m pip install -q --break-system-packages pillow numpy
+
+      - name: Fetch 8 real 2K CC0 Poly Haven textures + Cream Graph + Vintage Newsprint
+        run: |
+          python3 scripts/fetch_creator_backgrounds.py --out assets/creator_backgrounds
+          ls -lh assets/creator_backgrounds/
+
+      - name: Upload creator background pack + visual contact sheet
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatefiles-backgrounds-${{ github.run_id }}
+          path: assets/creator_backgrounds
+          retention-days: 14
