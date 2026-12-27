@@ -67,11 +67,11 @@ def fetch_wikimedia_image(query: str, out_dir: str, idx: int) -> dict | None:
         "format": "json",
         "generator": "search",
         "gsrnamespace": "6",
-        "gsrsearch": f"{query} filetype:bitmap",
-        "gsrlimit": "6",
+        "gsrsearch": query,
+        "gsrlimit": "10",
         "prop": "imageinfo",
         "iiprop": "url|size|mime|extmetadata",
-        "iiurlwidth": "1440",
+        "iiurlwidth": "1280",
     })
     req = urllib.request.Request(api, headers={"User-Agent": "RelateFilesDocBot/1.0 (https://github.com/gunwxxr-svg/CONTENT)"})
     with urllib.request.urlopen(req, timeout=20) as r:

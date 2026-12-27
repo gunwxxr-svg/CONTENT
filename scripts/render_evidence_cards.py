@@ -122,22 +122,22 @@ def render_static_card(spec: dict) -> Image.Image:
         sh = Image.new("RGBA", card_rot.size, (0, 0, 0, 0))
         sh.paste((0, 0, 0, 165), mask=card_rot.split()[3])
         sh = sh.filter(ImageFilter.GaussianBlur(22))
+        note = spec.get("caption", "")
         out = bg.convert("RGBA")
-        px = (W - card_rot.width) // 2 - 40
-        py = (H - card_rot.height) // 2
+        px = (W - card_rot.width) // 2 - (260 if note else 0)
+        py = (H - card_rot.height) // 2 - 20
         out.alpha_composite(sh, (px + 18, py + 24))
         out.alpha_composite(card_rot, (px, py))
 
-        # Optional side caption kicker
-        note = spec.get("caption", "")
+        # Optional side caption kicker positioned cleanly right of tilted Polaroid
         if note:
+            tx = max(1160, px + card_rot.width + 64)
             d = ImageDraw.Draw(out)
-            d.rectangle((1280, 380, 1288, 690), fill=(212, 62, 46, 255))
-            d.text((1316, 405), spec.get("kicker", "ARCHIVED FILE").upper(), fill=(232, 168, 72, 255), font=load_font(26, True))
-            # Wrap text cleanly
+            d.rectangle((tx, 340, tx + 8, 660), fill=(212, 62, 46, 255))
+            d.text((tx + 34, 362), spec.get("kicker", "ARCHIVED FILE").upper(), fill=(232, 168, 72, 255), font=load_font(26, True))
             words, lines, cur = note.split(), [], ""
             for w_ in words:
-                if len(cur + " " + w_) > 22:
+                if len(cur + " " + w_) > 20:
                     lines.append(cur)
                     cur = w_
                 else:
@@ -145,7 +145,7 @@ def render_static_card(spec: dict) -> Image.Image:
             if cur:
                 lines.append(cur)
             for li, ln in enumerate(lines[:5]):
-                d.text((1316, 458 + li * 48), ln, fill=(242, 238, 228, 255), font=load_font(36, False))
+                d.text((tx + 34, 416 + li * 48), ln, fill=(242, 238, 228, 255), font=load_font(34, False))
         return add_vignette(out)
 
     if style == "red_circle":
@@ -196,11 +196,26 @@ def render_static_card(spec: dict) -> Image.Image:
         if cur:
             lines.append(cur)
         body_font = load_font(38, False)
+        hl_tokens = [t.lower().strip(".,;:") for t in hl_text.split() if len(t) > 2]
+        full_lower = " ".join(lines).lower()
+        hl_span = None
+        if hl_text and hl_text.lower() in full_lower:
+            s_i = full_lower.index(hl_text.lower())
+            hl_span = (s_i, s_i + len(hl_text))
+        char_pos = 0
         for i, ln in enumerate(lines[:7]):
             ly = y0 + 250 + i * 70
-            if hl_text and hl_text.lower() in ln.lower():
+            ln_end = char_pos + len(ln)
+            if hl_span and ln_end > hl_span[0] and char_pos < hl_span[1]:
+                hx0 = max(0, hl_span[0] - char_pos)
+                hx1 = min(len(ln), hl_span[1] - char_pos)
+                bx0 = d.textbbox((x0 + 70, ly), ln[:hx0], font=body_font)[2]
+                bx1 = d.textbbox((x0 + 70, ly), ln[:hx1], font=body_font)[2]
+                d.rectangle((bx0 - 4, ly - 2, bx1 + 6, ly + 48), fill=(242, 208, 62))
+            elif not hl_span and hl_tokens and any(tok in ln.lower() for tok in hl_tokens):
                 d.rectangle((x0 + 62, ly - 4, x1 - 90, ly + 48), fill=(242, 208, 62))
             d.text((x0 + 70, ly), ln, fill=(32, 30, 28), font=body_font)
+            char_pos = ln_end + 1
         # Stamp badge
         d.rectangle((x1 - 310, y1 - 125, x1 - 70, y1 - 55), outline=(168, 30, 26), width=5)
         d.text((x1 - 190, y1 - 90), spec.get("stamp", "VERIFIED").upper(), fill=(168, 30, 26), font=load_font(30, True), anchor="mm")
@@ -241,18 +256,21 @@ def render_static_card(spec: dict) -> Image.Image:
         left_lbl = str(spec.get("left_label", "BASELINE")).upper()
         right_val = str(spec.get("right_val", "27"))
         right_lbl = str(spec.get("right_label", "TODAY")).upper()
+        # Auto-scale metric font cleanly so "300KW" / "100%" never touches box borders!
+        lv_sz = 165 if len(left_val) <= 3 else (130 if len(left_val) <= 5 else 96)
+        rv_sz = 165 if len(right_val) <= 3 else (130 if len(right_val) <= 5 else 96)
         # Left card
-        d.rounded_rectangle((220, 290, 880, 820), radius=24, fill=(18, 26, 38), outline=(72, 92, 118), width=3)
-        d.text((550, 420), left_lbl, fill=(170, 188, 212), font=load_font(34, True), anchor="mm")
-        d.text((550, 610), left_val, fill=(236, 242, 248), font=load_font(170, True), anchor="mm")
+        d.rounded_rectangle((210, 270, 880, 790), radius=24, fill=(18, 26, 38), outline=(72, 92, 118), width=3)
+        d.text((545, 395), left_lbl, fill=(170, 188, 212), font=load_font(34, True), anchor="mm")
+        d.text((545, 585), left_val, fill=(236, 242, 248), font=load_font(lv_sz, True), anchor="mm")
         # Right card (accented)
-        d.rounded_rectangle((1040, 290, 1700, 820), radius=24, fill=(20, 34, 52), outline=(68, 178, 240), width=4)
-        d.text((1370, 420), right_lbl, fill=(108, 206, 255), font=load_font(34, True), anchor="mm")
-        d.text((1370, 610), right_val, fill=(255, 255, 255), font=load_font(170, True), anchor="mm")
-        d.text((W // 2, 555), "VS", fill=(232, 162, 64), font=load_font(44, True), anchor="mm")
+        d.rounded_rectangle((1040, 270, 1710, 790), radius=24, fill=(20, 34, 52), outline=(68, 178, 240), width=4)
+        d.text((1375, 395), right_lbl, fill=(108, 206, 255), font=load_font(34, True), anchor="mm")
+        d.text((1375, 585), right_val, fill=(255, 255, 255), font=load_font(rv_sz, True), anchor="mm")
+        d.text((W // 2, 535), "VS", fill=(232, 162, 64), font=load_font(44, True), anchor="mm")
         sub = spec.get("caption", "")
         if sub:
-            d.text((W // 2, 920), sub, fill=(180, 192, 208), font=load_font(32, False), anchor="mm")
+            d.text((W // 2, 865), sub, fill=(180, 192, 208), font=load_font(28, False), anchor="mm")
         return add_vignette(bg)
 
     # quote_card

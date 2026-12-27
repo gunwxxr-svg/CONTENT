@@ -187,8 +187,8 @@ def main():
     build_captions_srt(scenes, srt_p)
     sub_vf = (
         f"subtitles='{os.path.abspath(srt_p)}':"
-        "force_style='FontName=DejaVu Sans,FontSize=20,Bold=1,PrimaryColour=&H00FFFFFF,"
-        "OutlineColour=&H00000000,Outline=2,Shadow=1,Alignment=2,MarginV=42'"
+        "force_style='FontName=DejaVu Sans,FontSize=16,Bold=1,PrimaryColour=&H00FFFFFF,"
+        "OutlineColour=&H00000000,Outline=2,Shadow=1,Alignment=2,MarginV=24'"
     )
 
     final_mp4 = os.path.join(args.out, f"{ep.get('episode_id', 'relatefiles_ep')}_final.mp4")
