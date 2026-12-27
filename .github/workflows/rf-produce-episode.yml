@@ -12,19 +12,23 @@ on:
         type: string
         default: "examples/ep00_demo_manifest.json"
       wiki_queries:
-        description: "Optional Wikimedia Commons PD photo queries (pipe-separated, e.g. Nikola Tesla portrait|Wardenclyffe Tower)"
+        description: "Pipe-separated Wikipedia/Commons real photo queries"
         type: string
-        default: "Nikola Tesla portrait"
+        default: "Nikola Tesla|Wardenclyffe Tower"
+      setup_2d_kit:
+        description: "Setup GSAP + Three.js + Playwright for pipelines/2d_skills (true/false)"
+        type: string
+        default: "true"
       res_x:
         description: "Output width"
         type: string
-        default: "960"
+        default: "1280"
       res_y:
         description: "Output height"
         type: string
-        default: "540"
+        default: "720"
       fps:
-        description: "FPS (12-15 fast CPU preview, 30 GPU/final)"
+        description: "FPS (12-15 fast CPU proof, 30 GPU/final)"
         type: string
         default: "12"
       samples:
@@ -46,7 +50,7 @@ jobs:
         with:
           ref: ${{ inputs.branch }}
 
-      - name: Install system libs (Blender GL, ffmpeg, xvfb, Pillow, edge-tts)
+      - name: Install system libs (Blender GL, ffmpeg, xvfb, Node, Pillow, edge-tts)
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends \
@@ -54,6 +58,27 @@ jobs:
             libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 \
             libsm6 libice6 libfontconfig1 libgl1 libegl1 libgl1-mesa-dri
           python3 -m pip install -q --break-system-packages pillow numpy edge-tts
+
+      - name: Setup Node 20 for pipelines/2d_skills (GSAP / Three.js / HyperFrames)
+        if: inputs.setup_2d_kit == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Cache 2D skills kit (node_modules + GSAP + Playwright Chromium)
+        if: inputs.setup_2d_kit == 'true'
+        id: cache-2dkit
+        uses: actions/cache@v4
+        with:
+          path: |
+            pipelines/2d_skills/kit/node_modules
+            pipelines/2d_skills/kit/vendor
+            ~/.cache/ms-playwright
+          key: rf-2dkit-gsap-three-pw-v1
+
+      - name: Install 2D skills kit (one-time)
+        if: inputs.setup_2d_kit == 'true' && steps.cache-2dkit.outputs.cache-hit != 'true'
+        run: bash pipelines/2d_skills/kit/setup.sh
 
       - name: Cache Blender binary
         id: cache-blender
@@ -112,7 +137,7 @@ jobs:
           chmod +x "$HOME/.local/rhubarb/rhubarb"
           rm -rf "$RUNNER_TEMP/rhubarb.zip" "$RUNNER_TEMP/rh_ext"
 
-      - name: Cache dual-set relatefiles_studio.blend
+      - name: Cache dual-set relatefiles_studio.blend (v6 UNTOUCHED approved studio)
         id: cache-studio
         uses: actions/cache@v4
         with:
@@ -131,7 +156,7 @@ jobs:
             --mode blend_only \
             --samples 16
 
-      - name: Fetch Wikimedia PD photos + synthesize CC0 BGM & SFX packs
+      - name: Fetch real Wikipedia PD photos + synthesize CC0 BGM & SFX packs
         env:
           WIKI_Q: ${{ inputs.wiki_queries }}
         run: |
@@ -143,7 +168,7 @@ jobs:
           fi
           ls -lh assets/bgm_pack/ assets/evidence_photos/ || true
 
-      - name: Produce complete documentary episode MP4 (Host + Rhubarb Lip-Sync + Cards + VO + BGM)
+      - name: Produce detailed RelateFiles documentary (NO captions, ALL skills aligned!)
         env:
           VER: ${{ inputs.blender_version }}
           MANIFEST: ${{ inputs.manifest }}
@@ -164,19 +189,19 @@ jobs:
             --res-x "$RES_X" \
             --res-y "$RES_Y" \
             --fps "$FPS" \
+            --card-fps 24 \
             --samples "$SAMPLES"
           FINAL_MP4="$(ls out/episode/*_final.mp4 | head -n 1)"
           ffmpeg -y -v error -i "$FINAL_MP4" \
-            -vf "fps=0.5,scale=640:-1,tile=3x3:margin=6:padding=6:color=0x0d1117" \
+            -vf "fps=0.35,scale=640:-1,tile=3x4:margin=6:padding=6:color=0x0d1117" \
             -frames:v 1 -q:v 2 out/episode/episode_contact_sheet.jpg
           ls -lh out/episode/
 
-      - name: Upload episode preview contact sheet + final MP4
+      - name: Upload detailed episode MP4 + contact sheet (NO burned captions)
         uses: actions/upload-artifact@v4
         with:
           name: relatefiles-episode-${{ github.run_id }}
           path: |
             out/episode/*_final.mp4
             out/episode/episode_contact_sheet.jpg
-            out/episode/captions.srt
           retention-days: 14
