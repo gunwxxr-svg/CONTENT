@@ -1,0 +1,53 @@
+{
+  "episode_id": "ep00_demo_tesla",
+  "title": "The Forgotten Tower of Nikola Tesla",
+  "scenes": [
+    {
+      "type": "chapter_title",
+      "duration": 3.0,
+      "kicker": "RELATEFILES · CASE 00",
+      "title": "THE FORGOTTEN TOWER",
+      "subtitle": "How One Experiment Almost Changed Electricity Forever",
+      "narration": "What if one scientist tried to give the entire world free wireless power?"
+    },
+    {
+      "type": "3d_host",
+      "camera": "Cam_A_Desk_Front",
+      "start_frame": 50,
+      "duration": 4.0,
+      "narration": "In nineteen oh one, Nikola Tesla started building a massive mystery tower on Long Island."
+    },
+    {
+      "type": "evidence_card",
+      "style": "polaroid",
+      "image": "assets/evidence_photos/wiki_01_nikola_tesla_portrait.jpg",
+      "label": "NIKOLA TESLA",
+      "date": "NEW YORK · 1901",
+      "kicker": "ARCHIVED DOSSIER",
+      "caption": "Claimed Earth itself could carry wireless energy across oceans.",
+      "duration": 4.0,
+      "narration": "Behind closed doors, his notebooks described turning the planet itself into a giant conductor."
+    },
+    {
+      "type": "stat_compare",
+      "title": "WARDENCLYFFE TOWER SCALE",
+      "left_val": "57M",
+      "left_label": "TOWER HEIGHT",
+      "right_val": "300KW",
+      "right_label": "POWER TARGET",
+      "caption": "Funded initially for transatlantic radio — dismantled before completion.",
+      "duration": 3.5,
+      "narration": "Fifty seven meters tall, aimed at broadcasting power with zero cables."
+    },
+    {
+      "type": "highlight_doc",
+      "kicker": "DECLASSIFIED SUMMARY",
+      "headline": "Funding Cut Suddenly",
+      "body": "When investors learned the tower might transmit free electricity instead of paid radio messages, financing stopped overnight and the steel dome was scrapped in nineteen seventeen.",
+      "highlight": "free electricity instead of paid radio",
+      "stamp": "ARCHIVED",
+      "duration": 4.0,
+      "narration": "Once investors realized there was no meter to charge people, the money vanished overnight."
+    }
+  ]
+}

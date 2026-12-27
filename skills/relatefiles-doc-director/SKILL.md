@@ -29,26 +29,41 @@ When the user sends a **script** (plus optional reference video), produce a **co
    - Clean lower-third bold captions (`scripts/burn_captions.py`) with **NO top progress/week badge**.
    - Loudness normalized to **`-14 LUFS`** with subtle CC0 Foley SFX (`scripts/build_sfx_pack.py`).
 
+## Complete Production Toolset (Ready End-to-End)
+
+- **3D Studio (`studio/build_studio.py` + `relatefiles_studio.blend`):** Clean-shaven MPFB2 host, real 3D mystery pin-and-red-string corkboard (`Set A`: `Cam_A`/`Cam_B`), crimson acoustic couch lounge (`Set B`: `Cam_C`/`Cam_D`), 10 `RF_Gesture_*` Actions, clear optical glasses.
+- **Open-Source Mocap Library (`scripts/fetch_open_mocap.py` + `scripts/retarget_mocap.py`):** 95 commercial-safe CMU BVH clips + 46 Quaternius CC0 animations (141 total, cached via `rf-fetch-animations.yml`) + `--upper-body-only` Blender retargeter for CMU `.bvh` and user Mixamo `.fbx` clips. *(Opt-in non-commercial R&D fetcher: `scripts/fetch_nc_test_mocap.py` — isolated, NEVER use in monetized uploads.)*
+- **Auto Audio Lip-Sync (`scripts/lip_sync_rhubarb.py`):** Rhubarb Lip Sync v1.14.0 (`--recognizer phonetic`, works on English & Hinglish!).
+- **Transcript-Synced Evidence + Wikimedia PD Fetcher (`scripts/auto_extract_evidence.py`):** Pulls exact timestamped frames from source videos AND fetches real Public Domain / CC historical photos from Wikimedia Commons.
+- **Motion-Graphics Card Engine (`scripts/render_evidence_cards.py`):** `polaroid`, `red_circle`, `highlight_doc`, `chapter_title`, `stat_compare`, `quote_card` (`1920×1080 @ 30fps`, Ken Burns + vignette).
+- **CC0 Procedural Documentary BGM Pack (`scripts/build_bgm_pack.py`):** 5 royalty-free tracks (`dark_mystery_drone`, `investigative_pulse`, `chapter_sting`, `tension_riser`, `soft_outro_pad`) with sidechain auto-ducking under narration!
+- **One-Click Episode Director (`scripts/build_episode.py` + `rf-produce-episode.yml`):** Turns any `episode.json` manifest (see `examples/ep00_demo_manifest.json`) into a finished `-14 LUFS` documentary MP4 with clean lower-third captions (NO top bar!).
+
 ## End-to-End Scene-By-Scene Pipeline
 
-1. **Extract Evidence & Sprite Sheets** (if reference video supplied):
+1. **Fetch / Extract Evidence Photos:**
    ```bash
-   python3 scripts/extract_evidence_frames.py --video <ref.mp4> --out assets/evidence_photos --max-frames 30
+   python3 scripts/auto_extract_evidence.py --video <ref.mp4> --cues cues.json --wiki "Nikola Tesla portrait" --out assets/evidence_photos
    ```
    (Or trigger `.github/workflows/rf-extract-evidence.yml` on GitHub Actions for huge videos!)
-2. **Generate Single-Take Uncut VO + Beat Timings:**
+2. **Generate CC0 BGM + SFX Packs:**
    ```bash
-   python3 scripts/build_sfx_pack.py --out out/sfx
-   python3 scripts/build_audio.py --lines episodes/<ep>/lines.json --sfx-dir out/sfx --out-dir out/audio --model s3-pro-free
+   python3 scripts/build_bgm_pack.py --out assets/bgm_pack
+   python3 scripts/build_sfx_pack.py --out assets/sfx_pack
    ```
-3. **Plan Alternating Beat Sheet (`storyboard.json`):**
-   - Follow `references/documentary_pacing_spec.md` (alternate every **5–12s** between **3D Studio Host**, **2D Animation**, and **Real Evidence Photo Ken Burns cards**).
-4. **Build/Render Each Visual Type:**
-   - **Studio Host shots:** `studio/render_studio_shots.py` opening `relatefiles_studio.blend` (`Cam_A`/`Cam_B` for main facts, `Cam_C`/`Cam_D` red couch for reflective/twist/closing moments!).
-   - **2D Documentary scenes:** `skills/doc-video-to-2d-animation/scripts/render.py` (`format: "landscape"` for full docs) OR `video_to_toon.py` on extracted footage clips.
-   - **Real Evidence Photo cards:** passed directly to `scripts/assemble_doc.py` (smooth slow Ken Burns zoom + dark vignette!).
-5. **Assemble Final Documentary:**
+3. **Optional: Retarget Mocap / Mixamo FBX Onto Seated Host:**
    ```bash
-   python3 scripts/assemble_doc.py --plan episodes/<ep>/edit_plan.json --audio out/audio/final_mix.m4a --timing out/audio/timing.json --out out/final_doc.mp4
+   blender -b studio/relatefiles_studio.blend --python scripts/retarget_mocap.py -- \
+     --target-rig Host_Desk_Rig --input animations/open_mocap/cmu_bvh/storytelling/138_11.bvh \
+     --upper-body-only --out out/studio_mocap.blend
    ```
-6. **Verify Contact Sheet & Deliver!** Always inspect contact sheet before handing over the final MP4.
+4. **Build Complete Episode (`episode.json` -> final MP4):**
+   ```bash
+   python3 scripts/build_episode.py \
+     --manifest examples/ep00_demo_manifest.json \
+     --studio studio/relatefiles_studio.blend \
+     --bgm assets/bgm_pack/dark_mystery_drone.wav \
+     --out out/ep00
+   ```
+   (Automatically runs single-take **FREE Fish Audio** `s3-pro-free` → `s2.1-pro-free` → `edge-tts`, Rhubarb lip-sync, Blender host shots, animated evidence/chapter/stat cards, auto-ducked BGM, and clean lower-third captions at `-14 LUFS`!)
+5. **Verify Contact Sheet & Deliver!** Always visually inspect `episode_contact_sheet.jpg` before handing over the final MP4.
