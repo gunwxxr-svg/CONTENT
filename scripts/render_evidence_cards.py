@@ -142,23 +142,50 @@ def render_animated_video(spec: dict, out_mp4: str, W: int = 1920, H: int = 1080
     dark_full = Image.new("RGB", (W, H), (0, 0, 0))
     particles = make_particles(42, seed=hash(spec.get("title", style)) & 0xFFFF)
 
-    # Pre-load reusable background & images once (super fast!)
+    # Tactile Creator Backgrounds (ZERO Blueprint Grid, ZERO Dot-Grid, ZERO plain black!)
+    bg_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "creator_backgrounds")
+    custom_bg = spec.get("background")
+    def _load_bg(fname, fallback_fn):
+        for cand in (custom_bg, os.path.join(bg_dir, fname)):
+            if cand and os.path.isfile(cand):
+                return cover_fit(Image.open(cand).convert("RGB"), W, H)
+        return fallback_fn()
+
+    def _cream_paper():
+        im = Image.new("RGB", (W, H), (239, 232, 216))
+        dg = ImageDraw.Draw(im)
+        for x in range(0, W, max(16, int(36 * sx))):
+            dg.line((x, 0, x, H), fill=(214, 206, 188), width=1)
+        for y in range(0, H, max(16, int(36 * sy))):
+            dg.line((0, y, W, y), fill=(214, 206, 188), width=1)
+        dg.line((int(110 * sx), 0, int(110 * sx), H), fill=(212, 118, 108), width=max(2, int(3 * sf)))
+        return im
+
+    def _newsprint():
+        im = Image.new("RGB", (W, H), (222, 212, 192))
+        return Image.blend(im, Image.new("RGB", (W, H), (44, 38, 32)), 0.16)
+
+    def _warm_walnut():
+        return make_radial_bg(W, H, (68, 46, 32), (24, 17, 13))
+
     src_p = spec.get("image")
     photo = Image.open(src_p).convert("RGB") if (src_p and os.path.isfile(src_p)) else None
     if style == "chapter_title":
-        base_bg = make_radial_bg(W, H, (34, 42, 58), (5, 7, 11))
+        base_bg = Image.blend(_load_bg("bg_deep_wood.jpg", _warm_walnut), Image.new("RGB", (W, H), (22, 18, 16)), 0.35)
     elif style == "stat_compare":
-        base_bg = make_radial_bg(W, H, (32, 48, 68), (8, 12, 18))
+        base_bg = Image.blend(_load_bg("bg_concrete_wall.jpg", _newsprint), Image.new("RGB", (W, H), (28, 32, 38)), 0.38)
     elif style == "timeline":
-        base_bg = make_radial_bg(W, H, (28, 36, 48), (6, 9, 14))
+        base_bg = Image.blend(_load_bg("bg_dark_wood_table.jpg", _warm_walnut), Image.new("RGB", (W, H), (26, 20, 16)), 0.28)
     elif style == "highlight_doc":
-        base_bg = make_radial_bg(W, H, (38, 30, 22), (8, 8, 10))
+        base_bg = _load_bg("bg_cream_graph.jpg", _cream_paper)
     elif style == "quote_card":
-        base_bg = make_radial_bg(W, H, (30, 22, 28), (6, 7, 10))
+        base_bg = Image.blend(_load_bg("bg_brown_leather.jpg", _warm_walnut), Image.new("RGB", (W, H), (22, 16, 14)), 0.28)
+    elif style == "polaroid":
+        base_bg = _load_bg("bg_newsprint.jpg", _newsprint)
+        if photo is not None and spec.get("blur_bg"):
+            base_bg = Image.blend(cover_fit(photo, W, H).filter(ImageFilter.GaussianBlur(int(24 * sf))), base_bg, 0.65)
     else:
-        base_bg = make_radial_bg(W, H, (28, 24, 20), (7, 7, 10))
-        if photo is not None and style == "polaroid":
-            base_bg = Image.blend(cover_fit(photo, W, H).filter(ImageFilter.GaussianBlur(int(26 * sf))), base_bg, 0.72)
+        base_bg = _load_bg("bg_cream_graph.jpg", _cream_paper)
 
     # Pre-build Polaroid card sprite
     pol_sprite = None
@@ -261,16 +288,19 @@ def render_animated_video(spec: dict, out_mp4: str, W: int = 1920, H: int = 1080
                 px_, py_ = cx_pos + c_rot.width // 2, cy_pos + int(42 * sy)
                 d.ellipse((px_ - pr, py_ - pr, px_ + pr, py_ + pr), fill=(214, 34, 32, 255), outline=(255, 196, 180, 220), width=max(1, int(2 * sf)))
 
-            # Side dossier caption slides in cleanly right of Polaroid (zero overlap!)
+            # Side dossier caption slides in cleanly right of Polaroid (crisp dark ink on newsprint desk!)
             if note and t > 0.50:
                 sp = ease_out_cubic((t - 0.50) / 0.55)
                 tx = int(W * 0.60 + (1.0 - sp) * 60 * sx)
                 a_ = int(255 * sp)
                 bh_ = int(310 * sy * sp)
-                d.rectangle((tx, int(350 * sy), tx + max(4, int(8 * sx)), int(350 * sy) + bh_), fill=(224, 62, 46, a_))
-                d.text((tx + int(32 * sx), int(368 * sy)), spec.get("kicker", "ARCHIVED DOSSIER").upper(), fill=(238, 174, 72, a_), font=load_font(26 * sf, True))
+                dark_bg = bool(spec.get("blur_bg"))
+                d.rectangle((tx, int(350 * sy), tx + max(4, int(8 * sx)), int(350 * sy) + bh_), fill=(184, 34, 28, a_))
+                k_col = (238, 174, 72, a_) if dark_bg else (164, 32, 26, a_)
+                t_col = (244, 240, 232, a_) if dark_bg else (28, 24, 22, a_)
+                d.text((tx + int(32 * sx), int(368 * sy)), spec.get("kicker", "ARCHIVED DOSSIER").upper(), fill=k_col, font=load_font(26 * sf, True))
                 for li, ln in enumerate(wrap_lines(note, 22)[:5]):
-                    d.text((tx + int(32 * sx), int(424 * sy + li * 48 * sy)), ln, fill=(244, 240, 232, a_), font=load_font(34 * sf, False))
+                    d.text((tx + int(32 * sx), int(424 * sy + li * 48 * sy)), ln, fill=t_col, font=load_font(34 * sf, True))
 
         elif style == "red_circle":
             if photo is not None:
