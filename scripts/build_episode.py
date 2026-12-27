@@ -70,6 +70,7 @@ def main():
     p.add_argument("--res-x", type=int, default=1920)
     p.add_argument("--res-y", type=int, default=1080)
     p.add_argument("--fps", type=int, default=30)
+    p.add_argument("--host-fps", type=int, default=0, help="Optional lower fps for CPU host shots (0=same as --fps)")
     p.add_argument("--samples", type=int, default=20)
     args = p.parse_args()
 
@@ -133,8 +134,9 @@ def main():
 
         if kind == "3d_host":
             cam = sc.get("camera", "Cam_A_Desk_Front")
+            h_fps = args.host_fps if args.host_fps > 0 else args.fps
             start_fr = int(sc.get("start_frame", 1))
-            end_fr = start_fr + max(15, int(round(dur * args.fps))) - 1
+            end_fr = start_fr + max(10, int(round(dur * h_fps))) - 1
             raw_clip = os.path.join(clips_dir, f"raw_{i:02d}_host.mp4")
             run([
                 args.blender, "-b", studio_blend,
@@ -147,6 +149,7 @@ def main():
                 "--res-x", str(args.res_x),
                 "--res-y", str(args.res_y),
                 "--samples", str(args.samples),
+                "--fps", str(h_fps),
             ])
             normalize_clip(raw_clip, out_clip, args.res_x, args.res_y, args.fps, dur)
         elif kind in ("evidence_card", "chapter_title", "stat_compare", "red_circle", "highlight_doc", "quote_card"):

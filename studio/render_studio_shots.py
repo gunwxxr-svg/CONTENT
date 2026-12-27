@@ -24,6 +24,7 @@ p.add_argument("--out", required=True)
 p.add_argument("--res-x", type=int, default=1920)
 p.add_argument("--res-y", type=int, default=1080)
 p.add_argument("--samples", type=int, default=24)
+p.add_argument("--fps", type=int, default=0, help="Override scene FPS if > 0")
 p.add_argument("--engine", choices=("eevee", "cycles"), default="eevee")
 args = p.parse_args(argv)
 
@@ -33,6 +34,8 @@ if not cam:
     raise SystemExit(f"Camera '{args.cam}' not found. Available: {[o.name for o in bpy.data.objects if o.type=='CAMERA']}")
 
 scn.camera = cam
+if args.fps > 0:
+    scn.render.fps = args.fps
 scn.frame_start = max(1, args.start)
 scn.frame_end = max(scn.frame_start, args.end)
 scn.render.resolution_x = args.res_x
