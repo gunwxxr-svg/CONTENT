@@ -99,11 +99,11 @@ def parse_bvh_meta(path: str) -> dict:
             if s.startswith("ROOT ") or s.startswith("JOINT "):
                 joints.append(s.split(None, 1)[1])
             elif s.startswith("Frames:"):
-                m = re.search(r"(\d+)", s)
+                m = re.search(r"(\d+)", s.split(":", 1)[1])
                 if m:
                     frames = int(m.group(1))
             elif s.startswith("Frame Time:"):
-                m = re.search(r"([0-9.eE+-]+)", s)
+                m = re.search(r"([0-9.eE+-]+)", s.split(":", 1)[1])
                 if m:
                     frame_time = float(m.group(1))
                 break
