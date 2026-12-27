@@ -1,0 +1,73 @@
+name: RelateFiles — Fetch Open-Source Mocap Library
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: "Branch"
+        type: string
+        default: "relatedfiles"
+      blender_version:
+        description: "Blender version for retarget smoke test"
+        type: string
+        default: "5.2.6"
+
+jobs:
+  fetch-mocap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch }}
+
+      - name: Cache open-source mocap library
+        id: cache-mocap
+        uses: actions/cache@v4
+        with:
+          path: animations/open_mocap
+          key: rf-open-mocap-cmu89-quaternius-v1
+
+      - name: Download CMU BVH (95 clips) + Quaternius CC0 glTF Library
+        run: |
+          python3 scripts/fetch_open_mocap.py --out animations/open_mocap --workers 8
+          mkdir -p out/summary
+          cp -f animations/open_mocap/summary.json out/summary/
+          cp -f animations/open_mocap/manifest.json out/summary/
+          ls -lh animations/open_mocap/ out/summary/
+          du -sh animations/open_mocap/ animations/open_mocap/cmu_bvh/* animations/open_mocap/quaternius_cc0/ || true
+
+      - name: Cache Blender binary
+        id: cache-blender
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/blender-${{ inputs.blender_version }}
+          key: blender-linux-x64-${{ inputs.blender_version }}
+
+      - name: Verify Blender retargeter syntax & CMU bone parsing
+        if: steps.cache-blender.outputs.cache-hit == 'true'
+        env:
+          VER: ${{ inputs.blender_version }}
+        run: |
+          python3 -m py_compile scripts/retarget_mocap.py
+          "$HOME/.local/blender-${VER}/blender" -b --python-exit-code 1 --python-expr "
+          import bpy
+          bpy.ops.import_anim.bvh(filepath='animations/open_mocap/cmu_bvh/storytelling/138_11.bvh')
+          arm = next(o for o in bpy.data.objects if o.type == 'ARMATURE')
+          print('CMU_138_11_BONES:', len(arm.pose.bones), [b.name for b in arm.pose.bones[:16]])
+          "
+
+      - name: Upload small JSON summary (instant inspect)
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatefiles-mocap-summary-${{ github.run_id }}
+          path: out/summary
+          retention-days: 14
+
+      - name: Upload FULL commercial-safe mocap & animation library (CMU BVH + Quaternius CC0)
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatefiles-mocap-library-${{ github.run_id }}
+          path: animations/open_mocap
+          retention-days: 14
