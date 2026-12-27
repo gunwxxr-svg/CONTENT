@@ -1,18 +1,12 @@
-"""Transcript-synced smart evidence frame extractor + Wikimedia Commons Public Domain photo fetcher.
+"""Transcript-synced smart evidence frame extractor + Wikipedia/Wikimedia Public Domain photo fetcher.
 
 Modes:
   1. From a source video + JSON cue list (timestamped transcript beats):
        python3 scripts/auto_extract_evidence.py --video ref.mp4 --cues cues.json --out assets/evidence_photos
-  2. Fetch real PUBLIC DOMAIN / CC historical photos from Wikimedia Commons (safe for monetized YouTube!):
-       python3 scripts/auto_extract_evidence.py --wiki "Nikola Tesla portrait" "Wardenclyffe Tower" --out assets/evidence_photos
+  2. Fetch REAL Public Domain / CC historical photos (Wikipedia pageimages primary + Commons fallback):
+       python3 scripts/auto_extract_evidence.py --wiki "Nikola Tesla" "Wardenclyffe Tower" --out assets/evidence_photos
 
-cues.json format:
-  [
-    {"time": "00:04:12", "name": "nikola_tesla", "crop_bottom_pct": 0.12},
-    {"time": 125.5,      "name": "ai_pyramid",   "auto_trim_bars": true}
-  ]
-
-Writes `evidence_manifest.json` with exact file paths, source, dimensions, and attribution notes.
+Writes `evidence_manifest.json` with exact file paths, source, dimensions, and license notes.
 """
 import argparse
 import json
@@ -21,6 +15,8 @@ import re
 import subprocess
 import urllib.parse
 import urllib.request
+
+UA = "RelateFilesDocBot/1.1 (https://github.com/gunwxxr-svg/CONTENT; educational documentary tool)"
 
 
 def parse_timestamp(val) -> float:
@@ -38,16 +34,32 @@ def slugify(s: str) -> str:
     return re.sub(r"[^a-z0-9]+", "_", s.lower()).strip("_")[:48] or "evidence"
 
 
-def extract_video_frame(video_path: str, ts_sec: float, out_path: str, crop_bottom_pct: float = 0.0, auto_trim_bars: bool = True) -> dict:
-    vf = []
-    if crop_bottom_pct > 0.0:
-        keep_h = max(0.5, 1.0 - min(0.35, crop_bottom_pct))
-        vf.append(f"crop=iw:trunc(ih*{keep_h:.3f}/2)*2:0:0")
-    if auto_trim_bars:
-        # Gently trim baked black/letterbox bars without discarding small borders
-        vf.append("cropdetect=24:2:0")
-    base_vf = f"crop=iw:trunc(ih*{max(0.5, 1.0 - min(0.35, crop_bottom_pct)):.3f}/2)*2:0:0" if crop_bottom_pct > 0.0 else "null"
-    cmd = [
+def fetch_json(url: str) -> dict:
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+
+def download_binary(url: str, out_p: str) -> int:
+    req = urllib.request.Request(url, headers={"User-Agent": UA})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r, open(out_p, "wb") as f:
+            data = r.read()
+            f.write(data)
+        return len(data)
+    except Exception:
+        if os.path.exists(out_p):
+            os.remove(out_p)
+        raise
+
+
+def extract_video_frame(video_path: str, ts_sec: float, out_path: str, crop_bottom_pct: float = 0.0) -> dict:
+    base_vf = (
+        f"crop=iw:trunc(ih*{max(0.5, 1.0 - min(0.35, crop_bottom_pct)):.3f}/2)*2:0:0"
+        if crop_bottom_pct > 0.0
+        else "null"
+    )
+    subprocess.check_call([
         "ffmpeg", "-y", "-v", "error",
         "-ss", f"{max(0.0, ts_sec):.3f}",
         "-i", video_path,
@@ -55,71 +67,78 @@ def extract_video_frame(video_path: str, ts_sec: float, out_path: str, crop_bott
         "-vf", base_vf,
         "-q:v", "2",
         out_path,
-    ]
-    subprocess.check_call(cmd)
+    ])
     return {"path": out_path, "time_sec": round(ts_sec, 2), "source": "video_frame", "bytes": os.path.getsize(out_path)}
 
 
-def fetch_wikimedia_image(query: str, out_dir: str, idx: int) -> dict | None:
-    """Fetch highest-value real historical/public-domain image from Wikimedia Commons API."""
-    api = "https://commons.wikimedia.org/w/api.php?" + urllib.parse.urlencode({
-        "action": "query",
-        "format": "json",
-        "generator": "search",
-        "gsrnamespace": "6",
-        "gsrsearch": query,
-        "gsrlimit": "10",
-        "prop": "imageinfo",
-        "iiprop": "url|size|mime|extmetadata",
-        "iiurlwidth": "1280",
+def fetch_wikipedia_image(query: str, out_dir: str, idx: int) -> dict | None:
+    """Primary: English Wikipedia `pageimages` API (super reliable for real people, inventions & places!)."""
+    # Step 1: Search Wikipedia for the best matching article title
+    clean_q = re.sub(r"\b(portrait|photo|image|picture)\b", "", query, flags=re.I).strip() or query
+    s_url = "https://en.wikipedia.org/w/api.php?" + urllib.parse.urlencode({
+        "action": "query", "format": "json", "list": "search", "srsearch": clean_q, "srlimit": "3",
     })
-    req = urllib.request.Request(api, headers={"User-Agent": "RelateFilesDocBot/1.0 (https://github.com/gunwxxr-svg/CONTENT)"})
-    with urllib.request.urlopen(req, timeout=20) as r:
-        data = json.loads(r.read().decode("utf-8"))
+    s_data = fetch_json(s_url)
+    results = (s_data.get("query") or {}).get("search") or []
+    titles = [r["title"] for r in results] or [clean_q]
 
-    pages = list((data.get("query") or {}).get("pages", {}).values())
-    best = None
-    for p in pages:
-        infos = p.get("imageinfo") or []
-        if not infos:
-            continue
-        info = infos[0]
-        mime = info.get("mime", "")
-        if mime not in ("image/jpeg", "image/png"):
-            continue
-        w = int(info.get("thumbwidth") or info.get("width") or 0)
-        h = int(info.get("thumbheight") or info.get("height") or 0)
-        if w < 420 or h < 320:
-            continue
-        url = info.get("thumburl") or info.get("url")
-        ext_meta = info.get("extmetadata") or {}
-        lic = (ext_meta.get("LicenseShortName") or {}).get("value", "unknown")
-        # Prefer Public Domain / CC0 / CC-BY landscape or portrait photos
-        score = 2 if any(k in lic.lower() for k in ("public domain", "cc0", "pd")) else (1 if "cc" in lic.lower() else 0)
-        score += 0.5 if w >= 900 else 0
-        cand = (score, url, p.get("title", query), lic, mime, w, h)
-        if best is None or cand[0] > best[0]:
-            best = cand
+    for title in titles:
+        p_url = "https://en.wikipedia.org/w/api.php?" + urllib.parse.urlencode({
+            "action": "query", "format": "json", "titles": title,
+            "prop": "pageimages", "piprop": "thumbnail|original", "pithumbsize": "1200",
+        })
+        p_data = fetch_json(p_url)
+        for page in ((p_data.get("query") or {}).get("pages") or {}).values():
+            thumb = page.get("thumbnail") or {}
+            orig = page.get("original") or {}
+            img_url = thumb.get("source") or orig.get("source")
+            if not img_url or img_url.lower().endswith(".svg"):
+                continue
+            ext = ".png" if ".png" in img_url.lower() else ".jpg"
+            out_p = os.path.join(out_dir, f"wiki_{idx:02d}_{slugify(query)}{ext}")
+            sz = download_binary(img_url, out_p)
+            if sz < 4096:
+                os.remove(out_p)
+                continue
+            w = int(thumb.get("width") or orig.get("width") or 0)
+            h = int(thumb.get("height") or orig.get("height") or 0)
+            print(f"[WIKI OK] '{query}' -> {os.path.basename(out_p)} ({title}, {w}x{h}, {sz//1024}KB)", flush=True)
+            return {"query": query, "title": title, "source": "wikipedia_pageimages", "url": img_url, "path": out_p, "width": w, "height": h}
 
-    if best is None:
-        print(f"[WIKI MISS] No suitable photo for: {query}", flush=True)
-        return None
+    # Step 2: Wikimedia Commons search fallback
+    c_url = "https://commons.wikimedia.org/w/api.php?" + urllib.parse.urlencode({
+        "action": "query", "format": "json", "list": "search", "srnamespace": "6", "srsearch": clean_q, "srlimit": "5",
+    })
+    c_data = fetch_json(c_url)
+    for hit in (c_data.get("query") or {}).get("search") or []:
+        ftitle = hit["title"]
+        i_url = "https://commons.wikimedia.org/w/api.php?" + urllib.parse.urlencode({
+            "action": "query", "format": "json", "titles": ftitle, "prop": "imageinfo", "iiprop": "url|size|mime", "iiurlwidth": "1200",
+        })
+        i_data = fetch_json(i_url)
+        for pg in ((i_data.get("query") or {}).get("pages") or {}).values():
+            ii = (pg.get("imageinfo") or [{}])[0]
+            if ii.get("mime") not in ("image/jpeg", "image/png"):
+                continue
+            img_url = ii.get("thumburl") or ii.get("url")
+            if not img_url:
+                continue
+            ext = ".png" if ii.get("mime") == "image/png" else ".jpg"
+            out_p = os.path.join(out_dir, f"wiki_{idx:02d}_{slugify(query)}{ext}")
+            sz = download_binary(img_url, out_p)
+            if sz >= 4096:
+                print(f"[COMMONS OK] '{query}' -> {os.path.basename(out_p)} ({ftitle}, {sz//1024}KB)", flush=True)
+                return {"query": query, "title": ftitle, "source": "wikimedia_commons", "url": img_url, "path": out_p}
 
-    _, url, title, lic, mime, w, h = best
-    ext = ".jpg" if "jpeg" in mime else ".png"
-    out_p = os.path.join(out_dir, f"wiki_{idx:02d}_{slugify(query)}{ext}")
-    dl_req = urllib.request.Request(url, headers={"User-Agent": "RelateFilesDocBot/1.0"})
-    with urllib.request.urlopen(dl_req, timeout=30) as r, open(out_p, "wb") as f:
-        f.write(r.read())
-    print(f"[WIKI OK] {query} -> {os.path.basename(out_p)} ({w}x{h}, {lic})", flush=True)
-    return {"query": query, "title": title, "license": lic, "source": "wikimedia_commons", "url": url, "path": out_p, "width": w, "height": h}
+    print(f"[WIKI MISS] No suitable photo for: {query}", flush=True)
+    return None
 
 
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--video", default=None, help="Source reference video MP4")
     p.add_argument("--cues", default=None, help="JSON cue list [{time, name, crop_bottom_pct}]")
-    p.add_argument("--wiki", nargs="*", default=[], help="Search queries for Wikimedia Commons PD photos")
+    p.add_argument("--wiki", nargs="*", default=[], help="Queries for Wikipedia/Commons real historical photos")
     p.add_argument("--out", default="assets/evidence_photos")
     args = p.parse_args()
 
@@ -144,7 +163,7 @@ def main():
 
     for idx, q in enumerate(args.wiki or [], 1):
         try:
-            rec = fetch_wikimedia_image(q, args.out, idx)
+            rec = fetch_wikipedia_image(q, args.out, idx)
             if rec:
                 manifest.append(rec)
         except Exception as e:

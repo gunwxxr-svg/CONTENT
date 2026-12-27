@@ -1,11 +1,11 @@
 {
-  "episode_id": "ep00_demo_tesla",
+  "episode_id": "ep01_tesla_full_animated",
   "title": "The Forgotten Tower of Nikola Tesla",
   "scenes": [
     {
       "type": "chapter_title",
       "duration": 3.0,
-      "kicker": "RELATEFILES · CASE 00",
+      "kicker": "RELATEFILES · CASE 01",
       "title": "THE FORGOTTEN TOWER",
       "subtitle": "How One Experiment Almost Changed Electricity Forever",
       "narration": "What if one scientist tried to give the entire world free wireless power?"
@@ -14,13 +14,12 @@
       "type": "3d_host",
       "camera": "Cam_A_Desk_Front",
       "start_frame": 50,
-      "duration": 4.0,
+      "duration": 3.5,
       "narration": "In nineteen oh one, Nikola Tesla started building a massive mystery tower on Long Island."
     },
     {
-      "type": "evidence_card",
-      "style": "polaroid",
-      "image": "assets/evidence_photos/wiki_01_nikola_tesla_portrait.jpg",
+      "type": "polaroid",
+      "image": "assets/evidence_photos/wiki_01_nikola_tesla.jpg",
       "label": "NIKOLA TESLA",
       "date": "NEW YORK · 1901",
       "kicker": "ARCHIVED DOSSIER",
@@ -29,15 +28,51 @@
       "narration": "Behind closed doors, his notebooks described turning the planet itself into a giant conductor."
     },
     {
+      "type": "red_circle",
+      "image": "assets/evidence_photos/wiki_02_wardenclyffe_tower.jpg",
+      "cx": 0.50,
+      "cy": 0.34,
+      "radius": 0.24,
+      "label": "57M COPPER DOME",
+      "duration": 3.5,
+      "narration": "This massive dome sat fifty seven meters above a deep underground shaft."
+    },
+    {
+      "type": "skill_2d",
+      "skill": "graph",
+      "duration": 4.0,
+      "spec": {
+        "label": "Reported Project Cost (USD)",
+        "values": [15, 38, 62, 95, 130, 185],
+        "labels": ["1901", "1902", "1903", "1904", "1905", "1906"],
+        "final": 185000,
+        "prefix": "$",
+        "dark": true
+      },
+      "narration": "As expenses climbed toward one hundred eighty five thousand dollars, investors grew nervous."
+    },
+    {
+      "type": "timeline",
+      "title": "THE FALL OF WARDENCLYFFE",
+      "events": [
+        {"year": "1899", "label": "Colorado Lab"},
+        {"year": "1901", "label": "Tower Built"},
+        {"year": "1906", "label": "Site Abandoned"},
+        {"year": "1917", "label": "Scrapped"}
+      ],
+      "duration": 4.0,
+      "narration": "By nineteen oh six funding collapsed, and eleven years later the tower was torn down."
+    },
+    {
       "type": "stat_compare",
       "title": "WARDENCLYFFE TOWER SCALE",
       "left_val": "57M",
       "left_label": "TOWER HEIGHT",
       "right_val": "300KW",
       "right_label": "POWER TARGET",
-      "caption": "Funded initially for transatlantic radio — dismantled before completion.",
+      "caption": "Built for wireless transmission — dismantled before completion.",
       "duration": 3.5,
-      "narration": "Fifty seven meters tall, aimed at broadcasting power with zero cables."
+      "narration": "Fifty seven meters tall, aimed at three hundred kilowatts with zero cables."
     },
     {
       "type": "highlight_doc",

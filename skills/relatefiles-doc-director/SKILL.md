@@ -23,21 +23,29 @@ When the user sends a **script** (plus optional reference video), produce a **co
 4. **FREE-ONLY Single-Take Voiceover:**
    - Use `scripts/build_audio.py` (`scripts/fish_tts.py` allowlist: **`s3-pro-free`** default → **`s2.1-pro-free`** backup → **`edge-tts`**).
    - **Never call paid Fish Audio models.** Always single-take uncut narration so zero mid-sentence cuts occur.
-5. **Clean Visual Assembly:**
-   - Landscape full documentaries: **`1920×1080`, `30 fps`**.
+5. **Clean Visual Assembly (ZERO BURNED CAPTIONS):**
+   - Landscape full documentaries: **`1920×1080`, `30 fps`** (or fast CPU preview `1280×720` / `960×540`).
    - Daily Shorts (Professor of How style): **`1080×1920`, `30 fps`**.
-   - Clean lower-third bold captions (`scripts/burn_captions.py`) with **NO top progress/week badge**.
-   - Loudness normalized to **`-14 LUFS`** with subtle CC0 Foley SFX (`scripts/build_sfx_pack.py`).
+   - **NO burned captions/subtitles and NO top progress/week badge** on RelateFiles videos (`build_episode.py` defaults to `captions=False`).
+   - Loudness normalized to **`-14 LUFS`** with auto-ducked CC0 documentary BGM (`scripts/build_bgm_pack.py`) + Foley SFX (`scripts/build_sfx_pack.py`).
 
-## Complete Production Toolset (Ready End-to-End)
+## Complete Production Toolset (ALL Skills Aligned!)
 
-- **3D Studio (`studio/build_studio.py` + `relatefiles_studio.blend`):** Clean-shaven MPFB2 host, real 3D mystery pin-and-red-string corkboard (`Set A`: `Cam_A`/`Cam_B`), crimson acoustic couch lounge (`Set B`: `Cam_C`/`Cam_D`), 10 `RF_Gesture_*` Actions, clear optical glasses.
-- **Open-Source Mocap Library (`scripts/fetch_open_mocap.py` + `scripts/retarget_mocap.py`):** 95 commercial-safe CMU BVH clips + 46 Quaternius CC0 animations (141 total, cached via `rf-fetch-animations.yml`) + `--upper-body-only` Blender retargeter for CMU `.bvh` and user Mixamo `.fbx` clips. *(Opt-in non-commercial R&D fetcher: `scripts/fetch_nc_test_mocap.py` — isolated, NEVER use in monetized uploads.)*
-- **Auto Audio Lip-Sync (`scripts/lip_sync_rhubarb.py`):** Rhubarb Lip Sync v1.14.0 (`--recognizer phonetic`, works on English & Hinglish!).
-- **Transcript-Synced Evidence + Wikimedia PD Fetcher (`scripts/auto_extract_evidence.py`):** Pulls exact timestamped frames from source videos AND fetches real Public Domain / CC historical photos from Wikimedia Commons.
-- **Motion-Graphics Card Engine (`scripts/render_evidence_cards.py`):** `polaroid`, `red_circle`, `highlight_doc`, `chapter_title`, `stat_compare`, `quote_card` (`1920×1080 @ 30fps`, Ken Burns + vignette).
-- **CC0 Procedural Documentary BGM Pack (`scripts/build_bgm_pack.py`):** 5 royalty-free tracks (`dark_mystery_drone`, `investigative_pulse`, `chapter_sting`, `tension_riser`, `soft_outro_pad`) with sidechain auto-ducking under narration!
-- **One-Click Episode Director (`scripts/build_episode.py` + `rf-produce-episode.yml`):** Turns any `episode.json` manifest (see `examples/ep00_demo_manifest.json`) into a finished `-14 LUFS` documentary MP4 with clean lower-third captions (NO top bar!).
+- **`3d_host` (`studio/relatefiles_studio.blend` v6 — LOCKED & APPROVED):** Clean-shaven MPFB2 host, real 3D mystery pin-and-red-string corkboard (`Set A`: `Cam_A`/`Cam_B`), crimson acoustic couch lounge (`Set B`: `Cam_C`/`Cam_D`), 10 `RF_Gesture_*` Actions, clear optical glasses, Rhubarb v1.14.0 lip-sync.
+- **`skill_2d` (`pipelines/2d_skills/` — GSAP / Three.js / HyperFrames):** Directly runs **`vox`**, **`breakdown`**, **`graph`**, **`kurzgesagt`**, **`map-route`**, **`anthropic`** and frames them cleanly into 16:9 blurred-echo widescreen!
+- **`doc_toon` (`skills/doc-video-to-2d-animation/`):** Runs `video_to_toon.py` / `render.py` on footage clips or hand-drawn scenes!
+- **TRUE Frame-by-Frame Animated Motion Graphics (`scripts/render_evidence_cards.py`):** Zero static slides! Every card runs real 24–30fps easing, physics, particle dust & live reveals:
+  - `chapter_title` (ambient light beam + drifting dust + expanding crimson bar)
+  - `polaroid` (spring drop-in bounce + tape slap + pushpin drop + typewriter label/date + side dossier slide-in)
+  - `red_circle` (live `0→360°` animated crimson ring draw + leader line + tag pop)
+  - `highlight_doc` (dossier slide-up + live left-to-right yellow marker sweep + crimson stamp slam + camera shake)
+  - `stat_compare` (live ticking numeric counters + filling comparison bars + VS badge pop)
+  - `timeline` (line drawing left→right + sequential milestone node pops)
+  - `quote_card` (word-by-word reveal + drifting bokeh)
+- **Open-Source Mocap Library (`scripts/fetch_open_mocap.py` + `scripts/retarget_mocap.py`):** 95 CMU BVH clips + 46 Quaternius CC0 animations (141 total, cached via `rf-fetch-animations.yml`) + `--upper-body-only` Blender retargeter. *(Opt-in non-commercial R&D fetcher: `scripts/fetch_nc_test_mocap.py` — isolated, NEVER use in monetized uploads.)*
+- **Real Historical Evidence Fetcher (`scripts/auto_extract_evidence.py`):** Timestamped source-video `ffmpeg` cropper + Wikipedia `pageimages` / Wikimedia Commons real photo fetcher.
+- **CC0 Documentary BGM Pack (`scripts/build_bgm_pack.py`):** 5 royalty-free tracks with sidechain auto-ducking under narration.
+- **One-Click Episode Director (`scripts/build_episode.py` + `rf-produce-episode.yml`):** Stitches EVERY beat type above from one `episode.json` manifest (see `examples/ep00_demo_manifest.json`) with **ZERO burned captions**.
 
 ## End-to-End Scene-By-Scene Pipeline
 
