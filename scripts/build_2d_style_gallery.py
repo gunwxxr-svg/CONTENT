@@ -296,19 +296,19 @@ def snapshot_builtin_2d_skills(out_dir: str):
     ]
     saved = []
     for label, skill, t_snap, spec in specs:
-        sp = os.path.join(out_dir, f"spec_{skill}.json")
-        out_base = os.path.join(out_dir, f"skill_{skill}")
+        sp = os.path.abspath(os.path.join(out_dir, f"spec_{skill}.json"))
+        out_base = os.path.abspath(os.path.join(out_dir, f"skill_{skill}"))
         spec_c = dict(spec)
         spec_c["out"] = out_base + ".mp4"
         with open(sp, "w", encoding="utf-8") as f:
             json.dump(spec_c, f)
         builder = os.path.join(ROOT, "pipelines", "2d_skills", skill, "build.py")
         try:
-            subprocess.check_call([sys.executable, builder, sp, "--snap", str(t_snap)], timeout=180)
+            subprocess.check_call([sys.executable, builder, sp, "--snap", str(t_snap)], timeout=300)
             snaps_dir = out_base + ".snaps"
-            pngs = sorted(os.listdir(snaps_dir)) if os.path.isdir(snaps_dir) else []
+            pngs = sorted([f for f in os.listdir(snaps_dir) if f.endswith(".png")]) if os.path.isdir(snaps_dir) else []
             if pngs:
-                fp = os.path.join(snaps_dir, pngs[0])
+                fp = os.path.join(snaps_dir, pngs[-1])
                 print(f"[SKILL SNAP OK] {skill} -> {fp}", flush=True)
                 saved.append((label, fp))
             else:
