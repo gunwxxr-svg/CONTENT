@@ -12,7 +12,7 @@ import math
 import os
 import random
 import urllib.request
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 UA = "RelateFilesDocBot/1.0"
 
