@@ -18,15 +18,19 @@ on:
       res_x:
         description: "Output width"
         type: string
-        default: "1280"
+        default: "960"
       res_y:
         description: "Output height"
         type: string
-        default: "720"
+        default: "540"
+      fps:
+        description: "FPS (12-15 fast CPU preview, 30 GPU/final)"
+        type: string
+        default: "12"
       samples:
         description: "EEVEE samples per host frame"
         type: string
-        default: "16"
+        default: "10"
       blender_version:
         description: "Blender version"
         type: string
@@ -145,6 +149,7 @@ jobs:
           MANIFEST: ${{ inputs.manifest }}
           RES_X: ${{ inputs.res_x }}
           RES_Y: ${{ inputs.res_y }}
+          FPS: ${{ inputs.fps }}
           SAMPLES: ${{ inputs.samples }}
           FISH_AUDIO_API_KEY: ${{ secrets.FISH_AUDIO_API_KEY }}
           FISH_VOICE_ID: ${{ secrets.FISH_VOICE_ID }}
@@ -158,6 +163,7 @@ jobs:
             --bgm "$GITHUB_WORKSPACE/assets/bgm_pack/dark_mystery_drone.wav" \
             --res-x "$RES_X" \
             --res-y "$RES_Y" \
+            --fps "$FPS" \
             --samples "$SAMPLES"
           FINAL_MP4="$(ls out/episode/*_final.mp4 | head -n 1)"
           ffmpeg -y -v error -i "$FINAL_MP4" \
