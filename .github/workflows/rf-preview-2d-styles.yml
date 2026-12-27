@@ -1,0 +1,59 @@
+name: RelateFiles — Preview All 12 2D Explainer Styles
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: "Branch"
+        type: string
+        default: "relatedfiles"
+
+jobs:
+  preview-styles:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch }}
+
+      - name: Install Pillow, numpy, ffmpeg, fonts & Node 20
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends curl unzip ffmpeg fonts-dejavu-core fonts-liberation
+          python3 -m pip install -q --break-system-packages pillow numpy
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Cache 2D skills kit (GSAP + Three.js + Playwright)
+        id: cache-2dkit
+        uses: actions/cache@v4
+        with:
+          path: |
+            pipelines/2d_skills/kit/node_modules
+            pipelines/2d_skills/kit/vendor
+            ~/.cache/ms-playwright
+          key: rf-2dkit-gsap-three-pw-v1
+
+      - name: Install 2D skills kit if cache miss
+        if: steps.cache-2dkit.outputs.cache-hit != 'true'
+        run: bash pipelines/2d_skills/kit/setup.sh
+
+      - name: Fetch real Nikola Tesla & Wardenclyffe photos + render ALL 12 style previews
+        run: |
+          python3 scripts/auto_extract_evidence.py --wiki "Nikola Tesla" "Wardenclyffe Tower" --out assets/evidence_photos
+          python3 scripts/build_2d_style_gallery.py --out out/gallery
+          ls -lh out/gallery/
+
+      - name: Upload 2D style showcase sheets
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatefiles-2d-gallery-${{ github.run_id }}
+          path: |
+            out/gallery/sheet_*.jpg
+            out/gallery/0*.png
+            out/gallery/1*.png
+          retention-days: 14
