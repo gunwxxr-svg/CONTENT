@@ -122,12 +122,12 @@ jobs:
           path: out/plates_v2/*.png
           retention-days: 7
 
-  # Stage 2: Exact per-beat Hindi TTS + 30 real unique photos + 24fps smooth Studio v6 + contact sheet!
+  # Stage 2: Exact per-beat Hindi TTS (6x parallel!) + 30 verified Wikipedia photos + 24fps smooth Studio v6!
   produce-ch01-v2:
     name: "Produce Ch01 v2 (Exact Sync, 24fps, Real Photos)"
     needs: render-host-plates-v2
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
 
     steps:
       - uses: actions/checkout@v4
