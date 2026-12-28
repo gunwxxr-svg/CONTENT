@@ -1,6 +1,10 @@
-"""Animate real Blender Studio v6 multi-viseme plates using Rhubarb Lip Sync JSON cues + smooth camera drift.
+"""Butter-smooth 24fps Studio v6 talking host driven by locked-body Blender viseme + blink plates.
 
-Creates a living, breathing, lip-synced 3D host shot (`1280x720`) in seconds on CPU — zero frozen stills!
+KEY FIXES (v2):
+  - 24 fps default (2x smoother than v1 12fps!)
+  - All 5 plates share the EXACT SAME locked body frame -> ZERO arm/head teleport!
+  - True floating-point sub-pixel BICUBIC zoom/pan (`Image.Transform.EXTENT`) -> ZERO jitter/lag!
+  - Periodic natural eye blinking (`blink.png`) + Rhubarb lip-sync eased crossfades!
 """
 import argparse
 import json
@@ -23,45 +27,50 @@ VIS_MAP = {
 }
 
 
+def find_plate(plates_dir: str, fname: str) -> str | None:
+    direct = os.path.join(plates_dir, fname)
+    if os.path.isfile(direct):
+        return direct
+    for root, _, files in os.walk(plates_dir):
+        if fname in files:
+            return os.path.join(root, fname)
+    return None
+
+
 def load_plates(plates_dir: str, cam: str, W: int, H: int) -> dict[str, Image.Image]:
     out = {}
-    for k in ("rest", "mid", "open", "round"):
-        p = os.path.join(plates_dir, f"{cam}_{k}.png")
-        if not os.path.isfile(p):
-            # Nested folder safety from download-artifact
-            for root, _, files in os.walk(plates_dir):
-                if f"{cam}_{k}.png" in files:
-                    p = os.path.join(root, f"{cam}_{k}.png")
-                    break
-        if os.path.isfile(p):
+    for k in ("rest", "mid", "open", "round", "blink"):
+        p = find_plate(plates_dir, f"{cam}_{k}.png")
+        if p:
             im = Image.open(p).convert("RGB")
             if im.size != (W, H):
                 im = im.resize((W, H), Image.Resampling.LANCZOS)
             out[k] = im
     if "rest" not in out:
-        raise FileNotFoundError(f"Missing host plate {cam}_rest.png in {plates_dir}")
-    for k in ("mid", "open", "round"):
+        raise FileNotFoundError(f"Missing {cam}_rest.png in {plates_dir}")
+    for k in ("mid", "open", "round", "blink"):
         out.setdefault(k, out["rest"])
     return out
 
 
-def cue_at_time(cues: list[dict], t_sec: float) -> str:
+def cue_at(cues: list[dict], t_sec: float) -> str:
     for c in cues:
         if c["start"] <= t_sec < c["end"]:
             return VIS_MAP.get(c.get("value", "X"), "rest")
     return "rest"
 
 
-def synth_talk_viseme(t_sec: float) -> str:
-    """Gentle fallback mouth rhythm if Rhubarb JSON is absent."""
-    wave = math.sin(t_sec * 13.0) * 0.5 + math.sin(t_sec * 7.3) * 0.35 + math.sin(t_sec * 3.1) * 0.15
-    if wave > 0.42:
-        return "open"
-    if wave > 0.12:
-        return "round"
-    if wave > -0.22:
-        return "mid"
-    return "rest"
+def blink_weight(t_sec: float, seed_offset: float) -> float:
+    """Natural 190ms blink roughly every 3.8 seconds."""
+    period = 3.85
+    phase = (t_sec + seed_offset) % period
+    if phase < 0.08:
+        return phase / 0.08
+    if phase < 0.13:
+        return 1.0
+    if phase < 0.22:
+        return max(0.0, 1.0 - (phase - 0.13) / 0.09)
+    return 0.0
 
 
 def main():
@@ -74,64 +83,67 @@ def main():
     p.add_argument("--rhubarb-json", default="")
     p.add_argument("--res-x", type=int, default=1280)
     p.add_argument("--res-y", type=int, default=720)
-    p.add_argument("--fps", type=int, default=12)
+    p.add_argument("--fps", type=int, default=24)
     args = p.parse_args()
 
-    W, H, fps, dur = args.res_x, args.res_y, args.fps, max(1.0, args.duration)
+    W, H, fps, dur = args.res_x, args.res_y, args.fps, max(0.8, args.duration)
     plates = load_plates(args.plates_dir, args.cam, W, H)
 
     cues = []
     if args.rhubarb_json and os.path.isfile(args.rhubarb_json):
-        data = json.load(open(args.rhubarb_json, encoding="utf-8"))
-        cues = data.get("mouthCues", [])
+        cues = json.load(open(args.rhubarb_json, encoding="utf-8")).get("mouthCues", [])
 
-    # Pre-seed warm floating dust motes for cinematic studio life
-    rng = random.Random(hash(args.cam) & 0xFFFF)
-    motes = [(rng.random(), rng.random(), rng.uniform(0.6, 2.0), rng.uniform(-0.008, 0.008), rng.uniform(-0.015, -0.004), rng.randint(25, 70)) for _ in range(28)]
+    rng = random.Random((hash(args.cam) ^ int(dur * 100)) & 0xFFFF)
+    blink_off = rng.uniform(0.4, 2.6)
+    motes = [(rng.random(), rng.random(), rng.uniform(0.8, 2.1), rng.uniform(-0.005, 0.005), rng.uniform(-0.011, -0.003), rng.randint(18, 52)) for _ in range(24)]
 
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     cmd = [
         "ffmpeg", "-y", "-v", "error",
         "-f", "rawvideo", "-vcodec", "rawvideo", "-pix_fmt", "rgb24",
         "-s", f"{W}x{H}", "-r", str(fps), "-i", "-",
-        "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p",
         "-an", args.out,
     ]
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
     n_frames = max(1, int(round(dur * fps)))
-
-    # Smooth zoom direction alternates slightly per shot
     zoom_in = ("Desk" in args.cam)
-    prev_im = plates["rest"]
+    prev_mouth = plates["rest"]
 
     for fi in range(n_frames):
-        t_local = fi / fps
-        t_abs = args.start_sec + t_local
-        frac = fi / max(1, n_frames - 1)
-        vis = cue_at_time(cues, t_abs) if cues else synth_talk_viseme(t_local)
-        target = plates[vis]
-        # Soft blend prevents harsh snap between real Blender mouth shapes
-        frame = Image.blend(prev_im, target, 0.68)
-        prev_im = frame
+        t = fi / fps
+        t_abs = args.start_sec + t
+        # Smooth ease-in-out fraction
+        u = fi / max(1, n_frames - 1)
+        ease_u = u * u * (3.0 - 2.0 * u)
 
-        # Gentle cinematic dolly push-in (or subtle pull-out) + breathing drift
-        zoom = (1.0 + 0.048 * frac) if zoom_in else (1.048 - 0.040 * frac)
-        cw = int(round(W / zoom))
-        ch = int(round(H / zoom))
-        dx = int(round(math.sin(t_local * 0.65) * 4.0))
-        dy = int(round(math.sin(t_local * 1.15) * 3.0))
-        x0 = max(0, min(W - cw, (W - cw) // 2 + dx))
-        y0 = max(0, min(H - ch, (H - ch) // 2 + dy))
-        frame = frame.crop((x0, y0, x0 + cw, y0 + ch)).resize((W, H), Image.Resampling.BILINEAR)
+        vis = cue_at(cues, t_abs) if cues else "rest"
+        # Smooth gentle crossfade prevents snappy mouth pops at 24fps
+        cur = Image.blend(prev_mouth, plates[vis], 0.42)
+        prev_mouth = cur
 
-        # Warm ambient dust motes matching studio key lights
+        # Natural periodic eye blink (overlay blink plate softly)
+        bw = blink_weight(t, blink_off)
+        if bw > 0.02 and vis in ("rest", "mid"):
+            cur = Image.blend(cur, plates["blink"], bw * 0.92)
+
+        # TRUE FLOATING-POINT SUB-PIXEL BICUBIC ZOOM + BREATHING DRIFT (zero jitter!)
+        zoom = (1.00 + 0.042 * ease_u) if zoom_in else (1.042 - 0.036 * ease_u)
+        cw = W / zoom
+        ch = H / zoom
+        cx = W * 0.5 + math.sin(t * 0.55) * 3.5
+        cy = H * 0.5 + math.sin(t * 0.92) * 2.2
+        x0 = max(0.0, min(W - cw, cx - cw * 0.5))
+        y0 = max(0.0, min(H - ch, cy - ch * 0.5))
+        frame = cur.transform((W, H), Image.Transform.EXTENT, (x0, y0, x0 + cw, y0 + ch), Image.Resampling.BICUBIC)
+
+        # Soft warm dust motes matching studio key lights
         ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         d = ImageDraw.Draw(ov)
         for mx, my, mr, vx, vy, alpha in motes:
-            px = ((mx + vx * t_local) % 1.0) * W
-            py = ((my + vy * t_local) % 1.0) * H
-            r = max(1, int(mr))
-            d.ellipse((px - r, py - r, px + r, py + r), fill=(255, 224, 168, alpha))
+            px = ((mx + vx * t) % 1.0) * W
+            py = ((my + vy * t) % 1.0) * H
+            d.ellipse((px - mr, py - mr, px + mr, py + mr), fill=(255, 224, 168, alpha))
         comp = Image.alpha_composite(frame.convert("RGBA"), ov).convert("RGB")
         proc.stdin.write(comp.tobytes())
 
@@ -139,7 +151,7 @@ def main():
     rc = proc.wait()
     if rc != 0:
         raise RuntimeError(f"ffmpeg failed code {rc}")
-    print(f"[HOST TALK OK] {args.cam} ({n_frames}f, {dur:.1f}s, cues={len(cues)}) -> {args.out}", flush=True)
+    print(f"[HOST TALK V2 OK] {args.cam} ({n_frames}f @ {fps}fps, {dur:.2f}s, cues={len(cues)}) -> {args.out}", flush=True)
 
 
 if __name__ == "__main__":

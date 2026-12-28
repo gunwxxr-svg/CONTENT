@@ -1,0 +1,301 @@
+{
+  "chapter_id": "ch01_hook_mystery_v2",
+  "title": "ACT I · THE NIKOLA TESLA FILES (V2 EXACT SYNC)",
+  "total_words": 1150,
+  "total_beats": 37,
+  "scenes": [
+    {
+      "type": "chapter_title",
+      "kicker": "RELATEFILES · CASE 01",
+      "title": "THE NIKOLA TESLA FILES",
+      "subtitle": "How The Greatest Inventor Vanished From History",
+      "narration": "निकोला टेस्ला।"
+    },
+    {
+      "type": "3d_host",
+      "camera": "Cam_A_Desk_Front",
+      "narration": "इनके बारे में कहा जाता है कि यह एक सही इंसान थे जो कि गलत दौर में पैदा हुए।"
+    },
+    {
+      "type": "ken_burns_photo",
+      "photo": "tesla_colorado",
+      "motion": "zoom_in",
+      "tag": "100 YEARS AHEAD",
+      "subtag": "COLORADO SPRINGS · 1899",
+      "narration": "इन्होंने आज से 100 साल पहले कुछ ऐसी चीजें एनविज़न की थी जो कि शायद आज 100 साल बाद भी किसी के दिमाग में ना आए।"
+    },
+    {
+      "type": "ken_burns_photo",
+      "photo": "tesla_remote_boat",
+      "motion": "pan_right",
+      "tag": "REMOTE CONTROL & WIRELESS",
+      "subtag": "TESLA PATENT · 1898",
+      "narration": "आज हम रिमोट कंट्रोल, वाई-फाई, वायरलेस टेक, बिजली ये जितनी भी चीजें डे टू डे लाइफ में यूज करते हैं वो टेस्ला की बदौलत है।"
+    },
+    {
+      "type": "polaroid",
+      "photo": "hotel_new_yorker",
+      "label": "HOTEL NEW YORKER",
+      "date": "NEW YORK · 1943",
+      "kicker": "FINAL RESIDENCE",
+      "caption": "After changing the world, Tesla died broke inside Suite 3327.",
+      "narration": "लेकिन आपको पता है इतने सारे इन्वेंशंस करने के बाद भी वो एक होटल के कमरे में बिना किसी पैसे के मरे।"
+    },
+    {
+      "type": "ken_burns_photo",
+      "photo": "hotel_vintage_room",
+      "motion": "zoom_out",
+      "tag": "9 YEARS · UNPAID BILLS",
+      "subtag": "ROOM 3327",
+      "narration": "वो उस होटल में 9 साल से रह रहे थे। पर उस होटल का एक भी बिल वो चुका नहीं पाए।"
+    },
+    {
+      "type": "ken_burns_photo",
+      "photo": "tesla_mother_letter",
+      "motion": "pan_left",
+      "tag": "THE FINAL LETTER",
+      "subtag": "BEFORE HIS DEATH",
+      "narration": "लेकिन इससे भी शॉकिंग था उनका एक लेटर जो उन्होंने मरने से ठीक पहले अपनी मां को लिखा था।"
+    },
+    {
+      "type": "3d_host",
+      "camera": "Cam_C_Couch_Front",
+      "narration": "अब उस लेटर में क्या था वो मैं डायरेक्टली यहां पर बताऊंगा। तो वो आपको समझेगा नहीं। उसके लिए आपको कॉन्टेक्स्ट समझना पड़ेगा। सो उस पर भी आगे बात करेंगे हम।"
+    },
+    {
+      "type": "photo_highlight",
+      "photo": "fbi_building",
+      "kicker": "JANUARY 1943 · CASE FILE",
+      "headline": "FBI Agents Entered Suite 3327",
+      "body": "Within hours of Nikola Tesla's death, federal agents entered his hotel room and seized trunks of notebooks and technical research.",
+      "highlight": "seized trunks of notebooks",
+      "stamp": "SEIZED",
+      "narration": "पता है जिस दिन टेस्ला की मौत हुई थी उसके कुछ ही घंटों बाद उनके कमरे में एफबीआई के एजेंट्स घुस गए थे और उन्होंने टेस्ला के कमरे में से कुछ ऐसा सामान सीज कर लिया था जिसके बारे में आज भी चर्चा होती है।"
+    },
+    {
+      "type": "ken_burns_photo",
+      "photo": "classified_files",
+      "motion": "zoom_in",
+      "tag": "CLASSIFIED PAPERS",
+      "subtag": "U.S. GOVERNMENT ARCHIVE",
+      "narration": "कई रिपोर्ट्स के अकॉर्डिंग टेस्ला के पास कुछ ऐसे रिसर्च पेपर्स और डॉक्यूमेंट्स थे जिन्हें यूएस गवर्नमेंट ने आज तक सबसे छुपा कर रखा हुआ है। लेकिन ऐसा क्या था उन डॉक्यूमेंट्स में?"
+    },
+    {
+      "type": "3d_host",
+      "camera": "Cam_B_Desk_Side34",
+      "narration": "देखो ये जो डॉक्यूमेंट्री है वो आज तक की सबसे स्पेशल डॉक्यूमेंट्री होने वाली है और इसके मेन ये दो रीज़ंस हैं।"
+    },
+    {
+      "type": "ken_burns_photo",
+      "photo": "tesla_young",
+      "motion": "pan_up",
+      "tag": "MOST REQUESTED FILE",
+      "subtag": "NIKOLA TESLA",
+      "narration": "पहला तो यह है कि मेरी पिछली सभी डॉक्यूमेंट्रीज में आप लोगों ने सबसे ज्यादा अगर किसी टॉपिक की डिमांड की है तो वो यही टॉपिक है निकोला टेस्ला। इस टॉपिक को लेकर कमेंट्स में लिटरली बाढ़ आ गई थी।"
+    },
+    {
+      "type": "ken_burns_photo",
+      "photo": "tesla_patent",
+      "motion": "zoom_out",
+      "tag": "PATENT DOSSIER",
+      "subtag": "RESEARCH INVESTIGATION",
+      "narration": "तो मैंने भी मेरे बाकी सभी प्रायोरिटी टॉपिक्स को बाजू में रखकर सबसे पहले इसी टॉपिक पर काम करना शुरू कर दिया था।"
+    },
+    {
+      "type": "ken_burns_photo",
+      "photo": "tesla_old",
+      "motion": "zoom_in",
+      "tag": "A LIFE LIKE CINEMA",
+      "subtag": "GENIUS & TRAGEDY",
+      "narration": "और इसका दूसरा और सबसे इंपॉर्टेंट रीज़न यह है कि ये टॉपिक मेरे दिमाग में भी पिछले कई महीनों से घूम रहा था कि मैं इस पर एक डॉक्यूमेंट्री बनाऊं। द रीज़न वाज़ कि जो टेस्ला की स्टोरी है वो किसी मूवी से कम नहीं है।"
+    },
+    {
+      "type": "polaroid",
+      "photo": "einstein_portrait",
+      "label": "ALBERT EINSTEIN",
+      "date": "TEXTBOOK ICON",
+      "kicker": "PUBLIC MEMORY",
+      "caption": "Entire chapters in school science textbooks celebrate Einstein.",
+      "narration": "लेकिन एक बात मुझे हमेशा सोचने पर मजबूर करती थी कि हमारी साइंस की टेक्स्टबुक्स में जितना इंपोर्टेंस अल्बर्ट आइंस्टाइन को मिला।"
+    },
+    {
+      "type": "polaroid",
+      "photo": "edison_portrait",
+      "label": "THOMAS EDISON",
+      "date": "TEXTBOOK ICON",
+      "kicker": "PUBLIC MEMORY",
+      "caption": "Edison is glorified globally — while Tesla was pushed aside.",
+      "narration": "जितना इंपोर्टेंस थॉमस एडिसन को मिला उतना इम्पोर्टेंस निकोला टेस्ला को क्यों नहीं मिला।"
+    },
+    {
+      "type": "photo_stat",
+      "photo": "science_textbook",
+      "title": "TEXTBOOK RECOGNITION",
+      "left_val": "ICONS",
+      "left_label": "EINSTEIN & EDISON",
+      "right_val": "ERASED",
+      "right_label": "NIKOLA TESLA",
+      "caption": "Why did history textbooks bury one of the greatest minds ever?",
+      "narration": "जबकि कई लोगों का मानना है कि टेस्ला इन दोनों साइंटिस्ट के कंपेयर में कई गुना ज्यादा जीनियस थे।"
+    },
+    {
+      "type": "3d_host",
+      "camera": "Cam_D_Couch_Side34",
+      "narration": "अब जब मैंने इसके बारे में पढ़ना शुरू किया। इस पर रिसर्च किया तो मुझे पता चला कि इतिहास के पन्नों में अपना नाम दर्ज करवाने के लिए सिर्फ जीनियस होना काफी नहीं होता। उसके लिए कुछ और भी होना पड़ता है। और यह कुछ और एक्जेक्टली क्या है? यह आपको इस डॉक्यूमेंट्री के एंड तक आते-आते पता चल जाएगा।"
+    },
+    {
+      "type": "ken_burns_photo",
+      "photo": "tesla_lab_coil",
+      "motion": "zoom_in",
+      "tag": "THE NIKOLA TESLA FILES",
+      "subtag": "RELATEFILES DOCUMENTARY",
+      "narration": "नाउ, लेट्स गेट स्टार्टेड विथ दिस माइंड बेंडिंग डॉक्यूमेंट्री द निकोला टेस्ला फाइल्स।"
+    },
+    {
+      "type": "ken_burns_photo",
+      "photo": "tesla_archives",
+      "motion": "pan_right",
+      "tag": "ARCHIVAL RESEARCH",
+      "subtag": "NIKOLA TESLA MUSEUM",
+      "narration": "निकोला टेस्ला के बारे में मैंने जितना रिसर्च किया, जितने अर्काइवल डॉक्यूमेंट्स पढ़े, जितने सब्जेक्ट मैटर एक्सपर्ट से बात की और जितने डॉट्स कनेक्ट करने की कोशिश की, उन सब में मुझे एक पैटर्न ऑब्जर्व हुआ।"
+    },
+    {
+      "type": "photo_stat",
+      "photo": "tesla_handwritten",
+      "title": "ONE LIFE · THREE TIMES",
+      "left_val": "3x",
+      "left_label": "ASSASSINATIONS",
+      "right_val": "1",
+      "right_label": "SINGLE LIFETIME",
+      "caption": "Economic Erasure · Room 3327 Mystery · Legacy Erasure",
+      "narration": "एंड दैट पैटर्न वाज कि टेस्ला वाज असैसिनेटेड थ्री टाइम्स इन अ सिंगल लाइफ। अब शायद आपके दिमाग में ये भी सवाल आ सकता है कि भाई एक इंसान का एक ही लाइफ में तीन बार कैसे असैसिनेशन हो सकता है?"
+    },
+    {
+      "type": "3d_host",
+      "camera": "Cam_A_Desk_Front",
+      "narration": "तो इसी बात को समझने के लिए मैंने इस डॉक्यूमेंट्री को इन तीन पैटर्न में इन्वेस्टिगेट किया है। असैसिनेशन नंबर वन, असैसिनेशन नंबर टू और असैसिनेशन नंबर थ्री। लेट्स स्टार्ट विद असैसिनेशन नंबर वन।"
+    },
+    {
+      "type": "red_circle",
+      "photo": "hotel_new_yorker",
+      "cx": 0.5,
+      "cy": 0.28,
+      "radius": 0.21,
+      "label": "JAN 7, 1943 · ROOM 3327",
+      "narration": "7 जनवरी 1943 न्यूयॉर्क में न्यूयॉर्कर नाम का एक होटल है जिसके रूम नंबर 3327 में 86 साल उम्र के एक बूढ़े आदमी की लाश मिलती है और उस लाश को उठाने के लिए एफबीआई कुछ ही घंटों के अंदर उस रूम में घुस जाती है और उस बूढ़े इंसान के कुछ सीक्रेट डॉक्यूमेंट्स सीज कर लेती है।"
+    },
+    {
+      "type": "ken_burns_photo",
+      "photo": "newspaper_1943",
+      "motion": "pan_left",
+      "tag": "SECRET DOCUMENTS",
+      "subtag": "JANUARY 1943",
+      "narration": "अब उन डॉक्यूमेंट्स में ऐसे क्या सीक्रेट छुपे हुए थे? उन पर हमने आगे बहुत ही अच्छे से बात की है।"
+    },
+    {
+      "type": "polaroid",
+      "photo": "tesla_portrait",
+      "label": "NIKOLA TESLA",
+      "date": "1856 – 1943",
+      "kicker": "IDENTIFIED",
+      "caption": "The 86-year-old man found alone in Suite 3327 was Nikola Tesla.",
+      "narration": "लेकिन अभी के लिए मैं आपको यह क्लियर कर दूं कि उस होटल में पाई गई लाश किसी और की नहीं बल्कि निकोला टेस्ला की थी।"
+    },
+    {
+      "type": "3d_host",
+      "camera": "Cam_C_Couch_Front",
+      "narration": "और हां, आई डोंट थिंक कि मुझे इस डॉक्यूमेंट्री में एक 10-15 मिनट का पैच अलग से लगाकर यह बताने की जरूरत है कि निकोला टेस्ला कौन थे और उन्होंने इस दुनिया को क्या दिया है। लेकिन फिर भी जिन लोगों को टेस्ला के बारे में कुछ भी नहीं पता है उन्हें शॉर्ट में बता देता हूं कि टेस्ला ने दुनिया को क्या-क्या दिया है।"
+    },
+    {
+      "type": "ken_burns_photo",
+      "photo": "power_lines",
+      "motion": "zoom_out",
+      "tag": "ALTERNATING CURRENT",
+      "subtag": "POWERS EVERY HOME",
+      "narration": "हमारे घर में जो लाइट्स, फैंस, फ्रिज जो भी इलेक्ट्रिकल अप्लायंसेस चलते हैं वो एसी यानी अल्टरनेटिंग करंट के बेसिस पर चलते हैं। और यह जो अल्टरनेटिंग करंट का कांसेप्ट है यह निकोला टेस्ला का ही इन्वेंशन है।"
+    },
+    {
+      "type": "ken_burns_photo",
+      "photo": "wifi_router",
+      "motion": "pan_up",
+      "tag": "WIRELESS FOUNDATION",
+      "subtag": "WI-FI · BLUETOOTH · RADIO",
+      "narration": "इसके अलावा आज हम जो वाई-फाई, ब्लूटूथ ऐसे वायरलेस कम्युनिकेशन टूल्स को यूज करते हैं, इसका फाउंडेशन भी टेस्ला ने ही बिल्ड किया था।"
+    },
+    {
+      "type": "ken_burns_photo",
+      "photo": "ac_motor",
+      "motion": "zoom_in",
+      "tag": "ELECTRIC MOTORS & TRANSFORMERS",
+      "subtag": "TESLA INVENTIONS",
+      "narration": "और तो और नियन लाइट्स, इलेक्ट्रिक मोटर्स, ट्रांसफॉर्मर्स, एक्सरे इमेजिंग, हाइड्रो पावर सिस्टम ये सब इन्वेंशंस भी टेस्ला के ही नाम पर दर्ज है।"
+    },
+    {
+      "type": "ken_burns_photo",
+      "photo": "modern_city_night",
+      "motion": "pan_right",
+      "tag": "THE MODERN WORLD",
+      "subtag": "BUILT ON TESLA'S WORK",
+      "narration": "तो इन शॉर्ट निकोला टेस्ला इज द पर्सन जिन्होंने हमारी डे टू डे लाइफ की बहुत बड़ी-बड़ी प्रॉब्लम्स को सॉर्ट कर दिया है।"
+    },
+    {
+      "type": "photo_stat",
+      "photo": "modern_city_night",
+      "title": "SOLVING PROBLEMS",
+      "left_val": "BILLIONS",
+      "left_label": "MODERN TECH APPS",
+      "right_val": "$0",
+      "right_label": "TESLA IN 1943",
+      "caption": "Small conveniences build billionaires — Tesla powered civilization.",
+      "narration": "अब आप सोच के देखो कि Ola, Uber, Swiggy, Zomato इन कंपनीज़ ने लोगों की छोटी-छोटी प्रॉब्लम्स को सॉल्व करके आज बिलियंस ऑफ डॉलर्स वैल्यूएशन की कंपनीज़ खड़ी कर दी है। इनके फाउंडर्स की नेटवर्थ बिलियंस ऑफ डॉलर्स में है। और आज इनके फाउंडर्स ऐशो आराम की जिंदगी जी रहे हैं।"
+    },
+    {
+      "type": "photo_highlight",
+      "photo": "unpaid_ledger",
+      "kicker": "HOTEL RECORD · 1943",
+      "headline": "Months Of Unpaid Bills",
+      "body": "When investigators searched Room 3327, they uncovered unpaid dining and rent bills stretching back months. Tesla had almost nothing left.",
+      "highlight": "unpaid dining and rent bills",
+      "stamp": "BROKE",
+      "narration": "लेकिन आपको पता है 1943 में जब निकोला टेस्ला की होटल में लाश मिली थी उस दिन उस रूम में कुछ ऐसे बिल्स मिले थे जो कई महीनों से अनपेड थे। यानी अपने आखिरी दिनों में टेस्ला के पास इतने भी पैसे नहीं थे कि वो अपने खाने-पीने का बिल पे कर सके।"
+    },
+    {
+      "type": "polaroid",
+      "photo": "westinghouse",
+      "label": "GEORGE WESTINGHOUSE",
+      "date": "1888 DEAL",
+      "kicker": "FIRST BILLIONAIRE?",
+      "caption": "Tesla once signed a contract worth billions in future AC royalties.",
+      "narration": "लेकिन ऐसा भी नहीं था कि उनके पास कभी पैसा था ही नहीं। इनफैक्ट टेस्ला के बारे में कहा जाता है कि उन्होंने एक ऐसी बिजनेस डील साइन की थी जिससे कि वो दुनिया के पहले बिलियनेयर बन सकते थे।"
+    },
+    {
+      "type": "ken_burns_photo",
+      "photo": "wireless_tower",
+      "motion": "zoom_in",
+      "tag": "HOW DID IT ALL VANISH?",
+      "subtag": "WARDENCLYFFE ERA",
+      "narration": "तो फिर अब सवाल यह आता है कि आखिर कुछ ही सालों में ऐसा क्या बदल गया कि वो दुनिया के फर्स्ट बिलियनेयर बनना तो छोड़ो। उनके पास होटल का बिल पे करने जितने भी पैसे नहीं बचे।"
+    },
+    {
+      "type": "ken_burns_photo",
+      "photo": "edison_bulb",
+      "motion": "pan_left",
+      "tag": "ERASED FROM TEXTBOOKS",
+      "subtag": "EDISON & EINSTEIN GOT CHAPTERS",
+      "narration": "ऐसा क्या हुआ कि थॉमस एडिसन, अल्बर्ट आइंस्टाइन जो निकोला टेस्ला के दौर के ही साइंटिस्ट थे उनको तो साइंस की टेक्स्टबुक्स में भर-भर के पन्ने मिल गए। लेकिन निकोला टेस्ला को 5 से 10 पन्ने भी नसीब नहीं हुए।"
+    },
+    {
+      "type": "ken_burns_photo",
+      "photo": "jp_morgan",
+      "motion": "zoom_in",
+      "tag": "COMING UP NEXT",
+      "subtag": "WHO STOPPED TESLA?",
+      "narration": "टेस्ला के साथ जो हुआ था या फिर इंटेंशनली जो किया गया था वो सुनकर आपका इंसानियत पर से भरोसा उठने वाला है।"
+    },
+    {
+      "type": "3d_host",
+      "camera": "Cam_A_Desk_Front",
+      "narration": "बस अगले कुछ मिनट्स इस डॉक्यूमेंट्री को पूरा फोकस लगाकर ध्यान से देखना।"
+    }
+  ]
+}
