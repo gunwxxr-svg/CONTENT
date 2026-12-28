@@ -1,0 +1,285 @@
+name: RelateFiles — Produce FULL 37min Hindi Documentary (7 Parallel Chapters + Stitch)
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: "Branch"
+        type: string
+        default: "relatedfiles"
+      episode_dir:
+        description: "Episode directory containing chapters/ch01..ch07.json"
+        type: string
+        default: "episodes/ep01_tesla_vanished"
+      res_x:
+        description: "Output width"
+        type: string
+        default: "1280"
+      res_y:
+        description: "Output height"
+        type: string
+        default: "720"
+      fps:
+        description: "Video FPS (12 fast CPU, 24/30 GPU)"
+        type: string
+        default: "12"
+      card_fps:
+        description: "Motion-graphic card FPS"
+        type: string
+        default: "18"
+      samples:
+        description: "Blender EEVEE samples per host frame"
+        type: string
+        default: "8"
+      hindi_voice_id:
+        description: "Optional Hindi Fish Audio reference_id (LEAVE EMPTY for auto-Hindi — never use English Zack D ID!)"
+        type: string
+        default: ""
+      force_edge:
+        description: "Skip Fish Audio and use free edge-tts hi-IN-MadhurNeural directly (true/false)"
+        type: string
+        default: "false"
+      blender_version:
+        description: "Blender version"
+        type: string
+        default: "5.2.6"
+
+jobs:
+  render-chapter:
+    name: "Render ${{ matrix.chapter }}"
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        chapter:
+          - ch01_hook_mystery
+          - ch02_wardenclyffe_edison
+          - ch03_war_of_currents
+          - ch04_jp_morgan_blacklist
+          - ch05_death_mystery_oapc
+          - ch06_death_ray_john_trump
+          - ch07_declassified_legacy
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch }}
+
+      - name: Install system libs (Blender GL, ffmpeg, xvfb, Pillow, edge-tts)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            curl unzip xz-utils ffmpeg xvfb fonts-dejavu-core fonts-liberation \
+            libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 \
+            libsm6 libice6 libfontconfig1 libgl1 libegl1 libgl1-mesa-dri
+          python3 -m pip install -q --break-system-packages pillow numpy edge-tts
+
+      - name: Setup Node 22 for pipelines/2d_skills (HyperFrames / Three.js / GSAP)
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Cache 2d_skills HyperFrames + Playwright Chromium
+        id: cache-2d
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/ms-playwright
+            ~/.npm
+          key: rf-2d-kit-node22-pw-v1
+
+      - name: Setup 2d_skills browser runtime
+        run: |
+          npm install -g hyperframes@0.8.34 || true
+          python3 -m pip install -q --break-system-packages playwright || true
+          npx --yes playwright install chromium || true
+          npx --yes playwright install-deps chromium || true
+
+      - name: Cache Blender ${{ inputs.blender_version }}
+        id: cache-blender
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/blender-${{ inputs.blender_version }}
+          key: blender-linux-x64-${{ inputs.blender_version }}
+
+      - name: Install Blender if cache miss
+        if: steps.cache-blender.outputs.cache-hit != 'true'
+        env:
+          VER: ${{ inputs.blender_version }}
+        run: |
+          MAJOR_MINOR="$(echo "$VER" | cut -d. -f1,2)"
+          curl -fL --retry 3 -o "$RUNNER_TEMP/blender.tar.xz" \
+            "https://download.blender.org/release/Blender${MAJOR_MINOR}/blender-${VER}-linux-x64.tar.xz"
+          mkdir -p "$HOME/.local/blender-${VER}"
+          tar -xf "$RUNNER_TEMP/blender.tar.xz" -C "$HOME/.local/blender-${VER}" --strip-components=1
+          rm -f "$RUNNER_TEMP/blender.tar.xz"
+
+      - name: Cache MPFB2 + MakeHuman CC0 packs (studio)
+        id: cache-mpfb
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.config/blender
+            ~/.cache/mpfb_packs
+          key: mpfb2-v2.0.18-blender-${{ inputs.blender_version }}-studio
+
+      - name: Install MPFB2 studio packs if cache miss
+        if: steps.cache-mpfb.outputs.cache-hit != 'true'
+        env:
+          VER: ${{ inputs.blender_version }}
+        run: |
+          MAJOR_MINOR="$(echo "$VER" | cut -d. -f1,2)"
+          python3 scripts/install_mpfb_packs.py \
+            --blender "$HOME/.local/blender-${VER}/blender" \
+            --version "$MAJOR_MINOR" \
+            --profile studio
+
+      - name: Cache Rhubarb Lip Sync v1.14.0
+        id: cache-rhubarb
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/rhubarb
+          key: rhubarb-lip-sync-v1.14.0-linux-x64
+
+      - name: Download Rhubarb if cache miss
+        if: steps.cache-rhubarb.outputs.cache-hit != 'true'
+        run: |
+          curl -fL --retry 3 -o "$RUNNER_TEMP/rhubarb.zip" \
+            "https://github.com/DanielSWolf/rhubarb-lip-sync/releases/download/v1.14.0/Rhubarb-Lip-Sync-1.14.0-Linux.zip"
+          mkdir -p "$RUNNER_TEMP/rh_ext" "$HOME/.local/rhubarb"
+          unzip -q "$RUNNER_TEMP/rhubarb.zip" -d "$RUNNER_TEMP/rh_ext"
+          mv "$RUNNER_TEMP/rh_ext"/Rhubarb-Lip-Sync-*/* "$HOME/.local/rhubarb/"
+          chmod +x "$HOME/.local/rhubarb/rhubarb"
+          rm -rf "$RUNNER_TEMP/rhubarb.zip" "$RUNNER_TEMP/rh_ext"
+
+      - name: Cache dual-set relatefiles_studio.blend v6 (LOCKED approved studio)
+        id: cache-studio
+        uses: actions/cache@v4
+        with:
+          path: studio/relatefiles_studio.blend
+          key: rf-studio-v6-clean-corkboard-${{ inputs.blender_version }}
+
+      - name: Build relatefiles_studio.blend if cache miss
+        if: steps.cache-studio.outputs.cache-hit != 'true'
+        env:
+          VER: ${{ inputs.blender_version }}
+        run: |
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a "$HOME/.local/blender-${VER}/blender" -b \
+            --python-exit-code 1 \
+            --python studio/build_studio.py -- \
+            --out "$GITHUB_WORKSPACE/studio" \
+            --mode blend_only \
+            --samples 16
+
+      - name: Fetch CC0 Poly Haven backgrounds + CC0 BGM + Wikipedia PD historical photos
+        run: |
+          python3 scripts/fetch_creator_backgrounds.py --out assets/creator_backgrounds || true
+          python3 scripts/build_bgm_pack.py --out assets/bgm_pack
+          python3 scripts/auto_extract_evidence.py --wiki \
+            "Nikola Tesla" \
+            "Wardenclyffe Tower" \
+            "Thomas Edison" \
+            "George Westinghouse" \
+            "J. P. Morgan" \
+            "Guglielmo Marconi" \
+            "New Yorker Hotel" \
+            "World's Columbian Exposition" \
+            "Niagara Falls" \
+            "John G. Trump" \
+            "Sava Kosanović" \
+            "Iron Beam" \
+            "Ronald Reagan" \
+            "Albert Einstein" \
+            "Nikola Tesla Museum" \
+            "Tesla coil" \
+            --out assets/evidence_photos || true
+          ls -lh assets/evidence_photos/ assets/creator_backgrounds/ || true
+
+      - name: Render chapter ${{ matrix.chapter }} (Hindi FREE TTS, ZERO captions)
+        env:
+          VER: ${{ inputs.blender_version }}
+          EP_DIR: ${{ inputs.episode_dir }}
+          CH: ${{ matrix.chapter }}
+          RES_X: ${{ inputs.res_x }}
+          RES_Y: ${{ inputs.res_y }}
+          FPS: ${{ inputs.fps }}
+          CARD_FPS: ${{ inputs.card_fps }}
+          SAMPLES: ${{ inputs.samples }}
+          HINDI_VOICE_ID: ${{ inputs.hindi_voice_id }}
+          FORCE_EDGE: ${{ inputs.force_edge }}
+          FISH_AUDIO_API_KEY: ${{ secrets.FISH_AUDIO_API_KEY }}
+        run: |
+          EXTRA=""
+          if [ -n "$HINDI_VOICE_ID" ]; then EXTRA="$EXTRA --voice-id $HINDI_VOICE_ID"; fi
+          if [ "$FORCE_EDGE" = "true" ]; then EXTRA="$EXTRA --force-edge"; fi
+          mkdir -p "out/${CH}"
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3 scripts/produce_long_doc.py \
+            --chapter "${EP_DIR}/chapters/${CH}.json" \
+            --out "$GITHUB_WORKSPACE/out/${CH}" \
+            --studio "$GITHUB_WORKSPACE/studio/relatefiles_studio.blend" \
+            --blender "$HOME/.local/blender-${VER}/blender" \
+            --bgm "$GITHUB_WORKSPACE/assets/bgm_pack/dark_mystery_drone.wav" \
+            --res-x "$RES_X" \
+            --res-y "$RES_Y" \
+            --fps "$FPS" \
+            --card-fps "$CARD_FPS" \
+            --samples "$SAMPLES" \
+            $EXTRA
+          ls -lh "out/${CH}/"
+
+      - name: Upload chapter artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: rf-chapter-${{ matrix.chapter }}-${{ github.run_id }}
+          path: |
+            out/${{ matrix.chapter }}/${{ matrix.chapter }}.mp4
+            out/${{ matrix.chapter }}/${{ matrix.chapter }}_contact_sheet.jpg
+            out/${{ matrix.chapter }}/tts_${{ matrix.chapter }}.json
+          retention-days: 14
+
+  stitch-full-doc:
+    name: "Stitch Full 37-Min Hindi Documentary"
+    needs: render-chapter
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch }}
+
+      - name: Install ffmpeg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends ffmpeg
+
+      - name: Download all 7 chapter artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: rf-chapter-*-${{ github.run_id }}
+          path: out/chapters
+
+      - name: Stitch chapters into single full Hindi documentary MP4
+        run: |
+          mkdir -p out/final
+          python3 scripts/stitch_chapters.py \
+            --chapters-dir out/chapters \
+            --out out/final/ep01_nikola_tesla_full_hindi.mp4 \
+            --sheet out/final/full_doc_contact_sheet.jpg \
+            --summary out/final/full_doc_summary.json
+          echo "=== PER-CHAPTER TTS REPORTS ==="
+          for j in out/chapters/**/tts_*.json; do
+            echo "--- $j ---"
+            cat "$j"
+          done
+          ls -lh out/final/
+
+      - name: Upload FULL documentary MP4 + contact sheet + summary
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatefiles-tesla-full-hindi-${{ github.run_id }}
+          path: |
+            out/final/ep01_nikola_tesla_full_hindi.mp4
+            out/final/full_doc_contact_sheet.jpg
+            out/final/full_doc_summary.json
+          retention-days: 14
