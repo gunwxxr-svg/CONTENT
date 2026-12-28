@@ -83,7 +83,9 @@ async def edge_tts_one(text: str, out_mp3: str, voice: str = DEFAULT_EDGE_VOICE,
 
 
 def synth_all_beats(beats: list[dict], audio_dir: str, voice_id: str, force_edge: bool) -> tuple[str, list[str], list[float]]:
-    """Synthesize EVERY beat with the SAME SINGLE FREE voice provider (never mixes two voices!)."""
+    """Synthesize EVERY beat with the SAME SINGLE FREE voice provider (parallel 6x for Fish -> ~5x faster!)."""
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+
     api_key = os.environ.get("FISH_AUDIO_API_KEY", "").strip()
     providers = []
     if api_key and not force_edge:
@@ -91,31 +93,53 @@ def synth_all_beats(beats: list[dict], audio_dir: str, voice_id: str, force_edge
     providers.append(f"edge-tts:{DEFAULT_EDGE_VOICE}")
 
     for prov in providers:
-        print(f"[SYNC TTS] Synthesizing {len(beats)} beats uniformly via '{prov}'...", flush=True)
-        paths, durs = [], []
-        ok = True
-        for i, b in enumerate(beats, 1):
-            txt = (b.get("narration") or "").strip()
-            mp3_p = os.path.join(audio_dir, f"beat_{i:02d}.mp3")
-            try:
-                if prov.startswith("fish:"):
-                    model = prov.split(":", 1)[1]
-                    fish_tts_one(txt, mp3_p, api_key, model, voice_id)
-                    time.sleep(0.18)
-                else:
-                    asyncio.run(edge_tts_one(txt, mp3_p))
+        print(f"[SYNC TTS] Synthesizing {len(beats)} beats uniformly via '{prov}' (parallel)...", flush=True)
+        paths = [os.path.join(audio_dir, f"beat_{i:02d}.mp3") for i in range(1, len(beats) + 1)]
+        durs = [0.0] * len(beats)
+        errors = []
+
+        if prov.startswith("fish:"):
+            model = prov.split(":", 1)[1]
+
+            def _job(idx: int):
+                txt = (beats[idx].get("narration") or "").strip()
+                mp3_p = paths[idx]
+                fish_tts_one(txt, mp3_p, api_key, model, voice_id)
                 d = ffprobe_dur(mp3_p)
                 if d < 0.25:
                     raise RuntimeError(f"audio too short ({d:.2f}s)")
-                paths.append(mp3_p)
-                durs.append(d)
-                print(f"  [VO {i:02d}/{len(beats)}] {d:5.2f}s ({len(txt.split()):2d}w) OK", flush=True)
-            except Exception as e:
-                print(f"  [VO WARN] '{prov}' failed on beat {i}: {e} -> retrying whole chapter on next FREE provider", flush=True)
-                ok = False
-                break
-        if ok:
-            return prov, paths, durs
+                return idx, d, len(txt.split())
+
+            with ThreadPoolExecutor(max_workers=6) as ex:
+                futs = [ex.submit(_job, idx) for idx in range(len(beats))]
+                for fut in as_completed(futs):
+                    try:
+                        idx, d, wc = fut.result()
+                        durs[idx] = d
+                        print(f"  [VO {idx+1:02d}/{len(beats)}] {d:5.2f}s ({wc:2d}w) OK", flush=True)
+                    except Exception as e:
+                        errors.append(str(e))
+                        print(f"  [VO WARN] '{prov}' beat err: {e}", flush=True)
+            if not errors:
+                return prov, paths, durs
+            print(f"[SYNC TTS WARN] '{prov}' had {len(errors)} errors -> retrying whole chapter on next FREE provider", flush=True)
+        else:
+            ok = True
+            for idx, b in enumerate(beats):
+                txt = (b.get("narration") or "").strip()
+                try:
+                    asyncio.run(edge_tts_one(txt, paths[idx]))
+                    d = ffprobe_dur(paths[idx])
+                    if d < 0.25:
+                        raise RuntimeError(f"audio too short ({d:.2f}s)")
+                    durs[idx] = d
+                    print(f"  [VO {idx+1:02d}/{len(beats)}] {d:5.2f}s ({len(txt.split()):2d}w) OK", flush=True)
+                except Exception as e:
+                    print(f"  [VO WARN] '{prov}' failed on beat {idx+1}: {e}", flush=True)
+                    ok = False
+                    break
+            if ok:
+                return prov, paths, durs
     raise SystemExit("All FREE Hindi TTS providers failed!")
 
 
