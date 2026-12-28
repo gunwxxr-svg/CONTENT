@@ -1,0 +1,50 @@
+{
+  "episode_id": "ep01_tesla_vanished",
+  "title": "How Tesla Vanished From History Books (Hindi)",
+  "language": "hi",
+  "captions_burned": false,
+  "chapters": [
+    {
+      "chapter_id": "ch01_hook_mystery",
+      "title": "ACT I · THE VANISHED GENIUS",
+      "words": 1148,
+      "beats": 21
+    },
+    {
+      "chapter_id": "ch02_wardenclyffe_edison",
+      "title": "ACT II · WARDENCLYFFE & EDISON",
+      "words": 1168,
+      "beats": 21
+    },
+    {
+      "chapter_id": "ch03_war_of_currents",
+      "title": "ACT III · WAR OF CURRENTS",
+      "words": 1272,
+      "beats": 22
+    },
+    {
+      "chapter_id": "ch04_jp_morgan_blacklist",
+      "title": "ASSASSINATION #1 · ECONOMIC",
+      "words": 1518,
+      "beats": 22
+    },
+    {
+      "chapter_id": "ch05_death_mystery_oapc",
+      "title": "ASSASSINATION #2 · ROOM 3327",
+      "words": 1135,
+      "beats": 17
+    },
+    {
+      "chapter_id": "ch06_death_ray_john_trump",
+      "title": "THE DEATH RAY & JOHN TRUMP",
+      "words": 1321,
+      "beats": 20
+    },
+    {
+      "chapter_id": "ch07_declassified_legacy",
+      "title": "ASSASSINATION #3 · LEGACY",
+      "words": 640,
+      "beats": 14
+    }
+  ]
+}
