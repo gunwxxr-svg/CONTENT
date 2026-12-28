@@ -79,6 +79,7 @@ def main():
     p.add_argument("--chapter", required=True, help="Path to chapter JSON manifest")
     p.add_argument("--out", required=True)
     p.add_argument("--studio", default="studio/relatefiles_studio.blend")
+    p.add_argument("--host-plates", default="", help="Fast CPU multi-viseme Blender plate dir (100x faster!)")
     p.add_argument("--blender", default=shutil.which("blender") or "blender")
     p.add_argument("--bgm", default="assets/bgm_pack/dark_mystery_drone.wav")
     p.add_argument("--voice-audio", default="")
@@ -130,25 +131,36 @@ def main():
     beat_durs[-1] = round(max(2.5, beat_durs[-1] + diff), 3)
     print(f"[{ch_id}] {len(scenes)} beats | planned={planned_total:.1f}s -> scaled={sum(beat_durs):.2f}s (scale={scale:.3f})", flush=True)
 
-    # 3. Optional Rhubarb v1.14.0 phonetic lip-sync onto Studio v6 (works on Hindi/Hinglish!)
+    # 3. Run Rhubarb v1.14.0 phonetic lip-sync (standalone JSON for fast plate mode, or Blender-baked for GPU mode!)
     studio_blend = args.studio
+    rhubarb_json = ""
+    use_plates = bool(args.host_plates and os.path.isdir(args.host_plates))
     has_rhubarb = bool(shutil.which("rhubarb") or os.path.isfile(os.path.expanduser("~/.local/rhubarb/rhubarb")))
-    if args.lipsync_mode == "full" and has_rhubarb and os.path.isfile(studio_blend):
-        ls_blend = os.path.join(args.out, "studio_lipsynced.blend")
-        try:
-            run([
-                args.blender, "-b", studio_blend,
-                "--python-exit-code", "1",
-                "--python", "scripts/lip_sync_rhubarb.py", "--",
-                "--audio", vo_mp3,
-                "--body", "Host_Desk_Body", "Host_Couch_Body",
-                "--fps", str(args.fps),
-                "--out", ls_blend,
-            ], timeout=240)
-            studio_blend = ls_blend
-            print(f"[{ch_id}] Rhubarb lip-sync baked across full chapter audio!", flush=True)
-        except Exception as e:
-            print(f"[{ch_id} LIPSYNC WARN] continuing without baked lip-sync: {e}", flush=True)
+    if args.lipsync_mode == "full" and has_rhubarb:
+        if use_plates:
+            rhubarb_json = os.path.join(args.out, f"vo_{ch_id}.rhubarb.json")
+            try:
+                run([sys.executable, "scripts/lip_sync_rhubarb.py", "--audio", vo_mp3, "--out-json", rhubarb_json], timeout=180)
+                print(f"[{ch_id}] Rhubarb phonetic cues ready -> {rhubarb_json}", flush=True)
+            except Exception as e:
+                print(f"[{ch_id} LIPSYNC WARN] using rhythm talk fallback: {e}", flush=True)
+                rhubarb_json = ""
+        elif os.path.isfile(studio_blend):
+            ls_blend = os.path.join(args.out, "studio_lipsynced.blend")
+            try:
+                run([
+                    args.blender, "-b", studio_blend,
+                    "--python-exit-code", "1",
+                    "--python", "scripts/lip_sync_rhubarb.py", "--",
+                    "--audio", vo_mp3,
+                    "--body", "Host_Desk_Body", "Host_Couch_Body",
+                    "--fps", str(args.fps),
+                    "--out", ls_blend,
+                ], timeout=240)
+                studio_blend = ls_blend
+                print(f"[{ch_id}] Rhubarb lip-sync baked across full chapter audio!", flush=True)
+            except Exception as e:
+                print(f"[{ch_id} LIPSYNC WARN] continuing without baked lip-sync: {e}", flush=True)
 
     # 4. Render every scene beat with exact approved engine + CC0 tactile backgrounds (ZERO captions!)
     anim_styles = {"polaroid", "chapter_title", "stat_compare", "red_circle", "highlight_doc", "timeline", "quote_card"}
@@ -165,37 +177,63 @@ def main():
             cam = sc.get("camera", "Cam_A_Desk_Front")
             if cam not in ALLOWED_HOST_CAMS:
                 cam = "Cam_A_Desk_Front"
-            # Sync Blender frame range to real narration timestamp if lip-synced!
-            start_fr = max(1, int(round(t_cursor * args.fps)) + 1) if studio_blend != args.studio else int(sc.get("start_frame", 1 + (i * 29) % 160))
-            render_dur = min(dur, 7.5)  # Keep CPU fast (~5-7.5s genuine 3D render; subtle slow/hold if scaled longer)
-            end_fr = start_fr + max(18, int(round(render_dur * args.fps))) - 1
-            raw_clip = os.path.join(clips_dir, f"raw_{i:02d}_host.mp4")
-            try:
-                run([
-                    args.blender, "-b", studio_blend,
-                    "--python-exit-code", "1",
-                    "--python", "studio/render_studio_shots.py", "--",
-                    "--cam", cam,
-                    "--start", str(start_fr),
-                    "--end", str(end_fr),
-                    "--out", raw_clip,
-                    "--res-x", str(args.res_x),
-                    "--res-y", str(args.res_y),
-                    "--samples", str(args.samples),
-                    "--fps", str(args.fps),
-                ], timeout=360)
-                normalize_clip(raw_clip, out_clip, args.res_x, args.res_y, args.fps, dur)
-            except Exception as e:
-                print(f"[{ch_id} HOST WARN] beat {i} failed ({e}) -> tactile fallback card", flush=True)
-                fb_p = os.path.join(clips_dir, f"fb_{i:02d}.json")
-                with open(fb_p, "w", encoding="utf-8") as f:
-                    json.dump(fallback_card_spec(sc, dur), f, indent=2)
-                run([sys.executable, "scripts/render_evidence_cards.py", "--spec", fb_p, "--out", out_clip,
-                     "--res-x", str(args.res_x), "--res-y", str(args.res_y), "--fps", str(c_fps)])
-                if c_fps != args.fps:
-                    tmp_n = out_clip + ".norm.mp4"
-                    normalize_clip(out_clip, tmp_n, args.res_x, args.res_y, args.fps, dur)
-                    os.replace(tmp_n, out_clip)
+            if use_plates:
+                try:
+                    cmd = [
+                        sys.executable, "scripts/render_host_talking.py",
+                        "--plates-dir", args.host_plates,
+                        "--cam", cam,
+                        "--out", out_clip,
+                        "--duration", f"{dur:.3f}",
+                        "--start-sec", f"{t_cursor:.3f}",
+                        "--res-x", str(args.res_x),
+                        "--res-y", str(args.res_y),
+                        "--fps", str(args.fps),
+                    ]
+                    if rhubarb_json:
+                        cmd += ["--rhubarb-json", rhubarb_json]
+                    run(cmd, timeout=180)
+                except Exception as e:
+                    print(f"[{ch_id} HOST PLATE WARN] beat {i} failed ({e}) -> tactile fallback card", flush=True)
+                    fb_p = os.path.join(clips_dir, f"fb_{i:02d}.json")
+                    with open(fb_p, "w", encoding="utf-8") as f:
+                        json.dump(fallback_card_spec(sc, dur), f, indent=2)
+                    tmp_c = out_clip + ".card.mp4"
+                    run([sys.executable, "scripts/render_evidence_cards.py", "--spec", fb_p, "--out", tmp_c,
+                         "--res-x", str(args.res_x), "--res-y", str(args.res_y), "--fps", str(c_fps)])
+                    normalize_clip(tmp_c, out_clip, args.res_x, args.res_y, args.fps, dur)
+            else:
+                # Full continuous Blender animation (best for Colab/Kaggle GPU!)
+                start_fr = max(1, int(round(t_cursor * args.fps)) + 1) if studio_blend != args.studio else int(sc.get("start_frame", 1 + (i * 29) % 160))
+                render_dur = min(dur, 7.5)
+                end_fr = start_fr + max(18, int(round(render_dur * args.fps))) - 1
+                raw_clip = os.path.join(clips_dir, f"raw_{i:02d}_host.mp4")
+                try:
+                    run([
+                        args.blender, "-b", studio_blend,
+                        "--python-exit-code", "1",
+                        "--python", "studio/render_studio_shots.py", "--",
+                        "--cam", cam,
+                        "--start", str(start_fr),
+                        "--end", str(end_fr),
+                        "--out", raw_clip,
+                        "--res-x", str(args.res_x),
+                        "--res-y", str(args.res_y),
+                        "--samples", str(args.samples),
+                        "--fps", str(args.fps),
+                    ], timeout=360)
+                    normalize_clip(raw_clip, out_clip, args.res_x, args.res_y, args.fps, dur)
+                except Exception as e:
+                    print(f"[{ch_id} HOST WARN] beat {i} failed ({e}) -> tactile fallback card", flush=True)
+                    fb_p = os.path.join(clips_dir, f"fb_{i:02d}.json")
+                    with open(fb_p, "w", encoding="utf-8") as f:
+                        json.dump(fallback_card_spec(sc, dur), f, indent=2)
+                    run([sys.executable, "scripts/render_evidence_cards.py", "--spec", fb_p, "--out", out_clip,
+                         "--res-x", str(args.res_x), "--res-y", str(args.res_y), "--fps", str(c_fps)])
+                    if c_fps != args.fps:
+                        tmp_n = out_clip + ".norm.mp4"
+                        normalize_clip(out_clip, tmp_n, args.res_x, args.res_y, args.fps, dur)
+                        os.replace(tmp_n, out_clip)
 
         elif kind == "skill_2d":
             skill_name = sc.get("skill", "graph")

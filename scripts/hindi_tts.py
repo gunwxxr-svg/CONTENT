@@ -72,7 +72,7 @@ def ffprobe_duration(path: str) -> float:
     return float(out)
 
 
-def fish_synth_chunk(text: str, out_path: str, api_key: str, model: str, voice_id: str, retries: int = 3) -> None:
+def fish_synth_chunk(text: str, out_path: str, api_key: str, model: str, voice_id: str, retries: int = 2) -> None:
     if model not in ALLOWED_FREE_MODELS:
         raise ValueError(f"Refusing non-free model '{model}'. Allowed FREE only: {ALLOWED_FREE_MODELS}")
     payload = {"text": text, "format": "mp3"}
@@ -94,7 +94,7 @@ def fish_synth_chunk(text: str, out_path: str, api_key: str, model: str, voice_i
             },
         )
         try:
-            with urllib.request.urlopen(req, timeout=150) as resp:
+            with urllib.request.urlopen(req, timeout=65) as resp:
                 data = resp.read()
             if not data or len(data) < 2048:
                 raise RuntimeError(f"Fish ({model}) returned tiny/empty audio ({len(data)} bytes)")
@@ -203,7 +203,7 @@ def main() -> None:
                     c_files = []
                     for i, ch in enumerate(chunks, 1):
                         cp = os.path.join(td, f"f_{i:03d}.mp3")
-                        fish_synth_chunk(ch, cp, api_key, model, args.voice_id.strip(), retries=3)
+                        fish_synth_chunk(ch, cp, api_key, model, args.voice_id.strip(), retries=2)
                         print(f"  [FISH {model}] chunk {i}/{len(chunks)} ok ({os.path.getsize(cp):,} B)", flush=True)
                         c_files.append(cp)
                         if i < len(chunks):
