@@ -1,4 +1,4 @@
-name: RelateFiles — Produce FULL 37min Hindi Documentary (7 Parallel Chapters + Stitch)
+name: RelateFiles — Produce FULL 37min Hindi Documentary (FAST 3-Stage Parallel)
 
 on:
   workflow_dispatch:
@@ -20,7 +20,7 @@ on:
         type: string
         default: "720"
       fps:
-        description: "Video FPS (12 fast CPU, 24/30 GPU)"
+        description: "Video FPS"
         type: string
         default: "12"
       card_fps:
@@ -28,11 +28,11 @@ on:
         type: string
         default: "18"
       samples:
-        description: "Blender EEVEE samples per host frame"
+        description: "Blender EEVEE samples for host plates"
         type: string
-        default: "8"
+        default: "10"
       hindi_voice_id:
-        description: "Optional Hindi Fish Audio reference_id (LEAVE EMPTY for auto-Hindi — never use English Zack D ID!)"
+        description: "Optional Hindi Fish Audio reference_id (LEAVE EMPTY for auto-Hindi — never Zack D English ID!)"
         type: string
         default: ""
       force_edge:
@@ -45,56 +45,31 @@ on:
         default: "5.2.6"
 
 jobs:
-  render-chapter:
-    name: "Render ${{ matrix.chapter }}"
+  # Stage 1: Render 4 REAL Blender Studio v6 multi-viseme plates per camera in parallel (~3-4 min TOTAL!)
+  render-host-plates:
+    name: "Host Plates ${{ matrix.cam }}"
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        chapter:
-          - ch01_hook_mystery
-          - ch02_wardenclyffe_edison
-          - ch03_war_of_currents
-          - ch04_jp_morgan_blacklist
-          - ch05_death_mystery_oapc
-          - ch06_death_ray_john_trump
-          - ch07_declassified_legacy
+        cam:
+          - Cam_A_Desk_Front
+          - Cam_B_Desk_Side34
+          - Cam_C_Couch_Front
+          - Cam_D_Couch_Side34
 
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.branch }}
 
-      - name: Install system libs (Blender GL, ffmpeg, xvfb, Pillow, edge-tts)
+      - name: Install Blender GL deps
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends \
-            curl unzip xz-utils ffmpeg xvfb fonts-dejavu-core fonts-liberation \
-            libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 \
+            curl unzip xz-utils xvfb libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 \
             libsm6 libice6 libfontconfig1 libgl1 libegl1 libgl1-mesa-dri
-          python3 -m pip install -q --break-system-packages pillow numpy edge-tts
-
-      - name: Setup Node 22 for pipelines/2d_skills (HyperFrames / Three.js / GSAP)
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-
-      - name: Cache 2d_skills HyperFrames + Playwright Chromium
-        id: cache-2d
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cache/ms-playwright
-            ~/.npm
-          key: rf-2d-kit-node22-pw-v1
-
-      - name: Setup 2d_skills browser runtime
-        run: |
-          npm install -g hyperframes@0.8.34 || true
-          python3 -m pip install -q --break-system-packages playwright || true
-          npx --yes playwright install chromium || true
-          npx --yes playwright install-deps chromium || true
 
       - name: Cache Blender ${{ inputs.blender_version }}
         id: cache-blender
@@ -135,6 +110,102 @@ jobs:
             --version "$MAJOR_MINOR" \
             --profile studio
 
+      - name: Cache locked relatefiles_studio.blend v6
+        id: cache-studio
+        uses: actions/cache@v4
+        with:
+          path: studio/relatefiles_studio.blend
+          key: rf-studio-v6-clean-corkboard-${{ inputs.blender_version }}
+
+      - name: Build studio if cache miss
+        if: steps.cache-studio.outputs.cache-hit != 'true'
+        env:
+          VER: ${{ inputs.blender_version }}
+        run: |
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a "$HOME/.local/blender-${VER}/blender" -b \
+            --python-exit-code 1 \
+            --python studio/build_studio.py -- \
+            --out "$GITHUB_WORKSPACE/studio" \
+            --mode blend_only \
+            --samples 16
+
+      - name: Render 4 real Blender Studio v6 viseme plates (${{ matrix.cam }})
+        env:
+          VER: ${{ inputs.blender_version }}
+          CAM: ${{ matrix.cam }}
+          RES_X: ${{ inputs.res_x }}
+          RES_Y: ${{ inputs.res_y }}
+          SAMPLES: ${{ inputs.samples }}
+        run: |
+          mkdir -p out/plates
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a "$HOME/.local/blender-${VER}/blender" -b \
+            studio/relatefiles_studio.blend \
+            --python-exit-code 1 \
+            --python studio/render_host_plates.py -- \
+            --cam "$CAM" \
+            --out-dir "$GITHUB_WORKSPACE/out/plates" \
+            --res-x "$RES_X" \
+            --res-y "$RES_Y" \
+            --samples "$SAMPLES"
+          ls -lh out/plates/
+
+      - name: Upload camera viseme plates
+        uses: actions/upload-artifact@v4
+        with:
+          name: rf-host-plates-${{ matrix.cam }}-${{ github.run_id }}
+          path: out/plates/*.png
+          retention-days: 7
+
+  # Stage 2: Render all 7 chapters in parallel (~6-10 min TOTAL — 100% Rhubarb-synced, FREE Hindi TTS, ZERO captions!)
+  render-chapter:
+    name: "Render ${{ matrix.chapter }}"
+    needs: render-host-plates
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        chapter:
+          - ch01_hook_mystery
+          - ch02_wardenclyffe_edison
+          - ch03_war_of_currents
+          - ch04_jp_morgan_blacklist
+          - ch05_death_mystery_oapc
+          - ch06_death_ray_john_trump
+          - ch07_declassified_legacy
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch }}
+
+      - name: Install ffmpeg, fonts, Pillow, edge-tts
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            curl unzip ffmpeg fonts-dejavu-core fonts-liberation
+          python3 -m pip install -q --break-system-packages pillow numpy edge-tts
+
+      - name: Setup Node 22 for pipelines/2d_skills (HyperFrames / Three.js / GSAP)
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Cache 2d_skills HyperFrames + Playwright Chromium
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/ms-playwright
+            ~/.npm
+          key: rf-2d-kit-node22-pw-v1
+
+      - name: Setup 2d_skills browser runtime
+        run: |
+          npm install -g hyperframes@0.8.34 || true
+          python3 -m pip install -q --break-system-packages playwright || true
+          npx --yes playwright install chromium || true
+          npx --yes playwright install-deps chromium || true
+
       - name: Cache Rhubarb Lip Sync v1.14.0
         id: cache-rhubarb
         uses: actions/cache@v4
@@ -153,24 +224,11 @@ jobs:
           chmod +x "$HOME/.local/rhubarb/rhubarb"
           rm -rf "$RUNNER_TEMP/rhubarb.zip" "$RUNNER_TEMP/rh_ext"
 
-      - name: Cache dual-set relatefiles_studio.blend v6 (LOCKED approved studio)
-        id: cache-studio
-        uses: actions/cache@v4
+      - name: Download all 4 real Blender Studio v6 host plate packs
+        uses: actions/download-artifact@v4
         with:
-          path: studio/relatefiles_studio.blend
-          key: rf-studio-v6-clean-corkboard-${{ inputs.blender_version }}
-
-      - name: Build relatefiles_studio.blend if cache miss
-        if: steps.cache-studio.outputs.cache-hit != 'true'
-        env:
-          VER: ${{ inputs.blender_version }}
-        run: |
-          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a "$HOME/.local/blender-${VER}/blender" -b \
-            --python-exit-code 1 \
-            --python studio/build_studio.py -- \
-            --out "$GITHUB_WORKSPACE/studio" \
-            --mode blend_only \
-            --samples 16
+          pattern: rf-host-plates-*-${{ github.run_id }}
+          path: assets/host_plates
 
       - name: Fetch CC0 Poly Haven backgrounds + CC0 BGM + Wikipedia PD historical photos
         run: |
@@ -194,18 +252,16 @@ jobs:
             "Nikola Tesla Museum" \
             "Tesla coil" \
             --out assets/evidence_photos || true
-          ls -lh assets/evidence_photos/ assets/creator_backgrounds/ || true
+          ls -lh assets/evidence_photos/ assets/creator_backgrounds/ assets/host_plates/ || true
 
-      - name: Render chapter ${{ matrix.chapter }} (Hindi FREE TTS, ZERO captions)
+      - name: Render chapter ${{ matrix.chapter }} (Hindi FREE TTS, Rhubarb Studio v6, ZERO captions)
         env:
-          VER: ${{ inputs.blender_version }}
           EP_DIR: ${{ inputs.episode_dir }}
           CH: ${{ matrix.chapter }}
           RES_X: ${{ inputs.res_x }}
           RES_Y: ${{ inputs.res_y }}
           FPS: ${{ inputs.fps }}
           CARD_FPS: ${{ inputs.card_fps }}
-          SAMPLES: ${{ inputs.samples }}
           HINDI_VOICE_ID: ${{ inputs.hindi_voice_id }}
           FORCE_EDGE: ${{ inputs.force_edge }}
           FISH_AUDIO_API_KEY: ${{ secrets.FISH_AUDIO_API_KEY }}
@@ -214,17 +270,15 @@ jobs:
           if [ -n "$HINDI_VOICE_ID" ]; then EXTRA="$EXTRA --voice-id $HINDI_VOICE_ID"; fi
           if [ "$FORCE_EDGE" = "true" ]; then EXTRA="$EXTRA --force-edge"; fi
           mkdir -p "out/${CH}"
-          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3 scripts/produce_long_doc.py \
+          python3 scripts/produce_long_doc.py \
             --chapter "${EP_DIR}/chapters/${CH}.json" \
             --out "$GITHUB_WORKSPACE/out/${CH}" \
-            --studio "$GITHUB_WORKSPACE/studio/relatefiles_studio.blend" \
-            --blender "$HOME/.local/blender-${VER}/blender" \
+            --host-plates "$GITHUB_WORKSPACE/assets/host_plates" \
             --bgm "$GITHUB_WORKSPACE/assets/bgm_pack/dark_mystery_drone.wav" \
             --res-x "$RES_X" \
             --res-y "$RES_Y" \
             --fps "$FPS" \
             --card-fps "$CARD_FPS" \
-            --samples "$SAMPLES" \
             $EXTRA
           ls -lh "out/${CH}/"
 
@@ -238,6 +292,7 @@ jobs:
             out/${{ matrix.chapter }}/tts_${{ matrix.chapter }}.json
           retention-days: 14
 
+  # Stage 3: Stitch all 7 chapters into ONE complete 36-min Hindi documentary MP4!
   stitch-full-doc:
     name: "Stitch Full 37-Min Hindi Documentary"
     needs: render-chapter
