@@ -1,0 +1,209 @@
+name: RelateFiles v2 — Ch01 EXACT-SYNC Real-Photo 24fps Proof
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: "Branch"
+        type: string
+        default: "relatedfiles"
+      res_x:
+        description: "Width"
+        type: string
+        default: "1280"
+      res_y:
+        description: "Height"
+        type: string
+        default: "720"
+      fps:
+        description: "FPS (24 smooth!)"
+        type: string
+        default: "24"
+      samples:
+        description: "Blender EEVEE samples per locked host plate"
+        type: string
+        default: "10"
+      force_edge:
+        description: "Force edge-tts hi-IN-MadhurNeural instead of Fish s3-pro-free"
+        type: string
+        default: "false"
+      blender_version:
+        description: "Blender version"
+        type: string
+        default: "5.2.6"
+
+jobs:
+  # Stage 1: Render 5 LOCKED-BODY plates per camera (rest/mid/open/round/blink) -> ZERO arm/body teleport!
+  render-host-plates-v2:
+    name: "V2 Locked Plates ${{ matrix.cam }}"
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        cam:
+          - Cam_A_Desk_Front
+          - Cam_B_Desk_Side34
+          - Cam_C_Couch_Front
+          - Cam_D_Couch_Side34
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch }}
+
+      - name: Install Blender GL deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            curl unzip xz-utils xvfb libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 \
+            libsm6 libice6 libfontconfig1 libgl1 libegl1 libgl1-mesa-dri
+
+      - name: Cache Blender ${{ inputs.blender_version }}
+        id: cache-blender
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/blender-${{ inputs.blender_version }}
+          key: blender-linux-x64-${{ inputs.blender_version }}
+
+      - name: Install Blender if cache miss
+        if: steps.cache-blender.outputs.cache-hit != 'true'
+        env:
+          VER: ${{ inputs.blender_version }}
+        run: |
+          MAJOR_MINOR="$(echo "$VER" | cut -d. -f1,2)"
+          curl -fL --retry 3 -o "$RUNNER_TEMP/blender.tar.xz" \
+            "https://download.blender.org/release/Blender${MAJOR_MINOR}/blender-${VER}-linux-x64.tar.xz"
+          mkdir -p "$HOME/.local/blender-${VER}"
+          tar -xf "$RUNNER_TEMP/blender.tar.xz" -C "$HOME/.local/blender-${VER}" --strip-components=1
+          rm -f "$RUNNER_TEMP/blender.tar.xz"
+
+      - name: Cache MPFB2 + MakeHuman CC0 packs (studio)
+        id: cache-mpfb
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.config/blender
+            ~/.cache/mpfb_packs
+          key: mpfb2-v2.0.18-blender-${{ inputs.blender_version }}-studio
+
+      - name: Cache locked relatefiles_studio.blend v6
+        id: cache-studio
+        uses: actions/cache@v4
+        with:
+          path: studio/relatefiles_studio.blend
+          key: rf-studio-v6-clean-corkboard-${{ inputs.blender_version }}
+
+      - name: Render 5 locked-body viseme + blink plates (${{ matrix.cam }})
+        env:
+          VER: ${{ inputs.blender_version }}
+          CAM: ${{ matrix.cam }}
+          RES_X: ${{ inputs.res_x }}
+          RES_Y: ${{ inputs.res_y }}
+          SAMPLES: ${{ inputs.samples }}
+        run: |
+          mkdir -p out/plates_v2
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a "$HOME/.local/blender-${VER}/blender" -b \
+            studio/relatefiles_studio.blend \
+            --python-exit-code 1 \
+            --python studio/render_host_plates.py -- \
+            --cam "$CAM" \
+            --out-dir "$GITHUB_WORKSPACE/out/plates_v2" \
+            --res-x "$RES_X" \
+            --res-y "$RES_Y" \
+            --samples "$SAMPLES" \
+            --frame 55
+          ls -lh out/plates_v2/
+
+      - name: Upload locked camera plates v2
+        uses: actions/upload-artifact@v4
+        with:
+          name: rf-host-plates-v2-${{ matrix.cam }}-${{ github.run_id }}
+          path: out/plates_v2/*.png
+          retention-days: 7
+
+  # Stage 2: Exact per-beat Hindi TTS + 30 real unique photos + 24fps smooth Studio v6 + contact sheet!
+  produce-ch01-v2:
+    name: "Produce Ch01 v2 (Exact Sync, 24fps, Real Photos)"
+    needs: render-host-plates-v2
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch }}
+
+      - name: Install ffmpeg, fonts, Pillow, edge-tts
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            curl unzip ffmpeg fonts-dejavu-core fonts-liberation
+          python3 -m pip install -q --break-system-packages pillow numpy edge-tts
+
+      - name: Cache Rhubarb Lip Sync v1.14.0
+        id: cache-rhubarb
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/rhubarb
+          key: rhubarb-lip-sync-v1.14.0-linux-x64
+
+      - name: Download Rhubarb if cache miss
+        if: steps.cache-rhubarb.outputs.cache-hit != 'true'
+        run: |
+          curl -fL --retry 3 -o "$RUNNER_TEMP/rhubarb.zip" \
+            "https://github.com/DanielSWolf/rhubarb-lip-sync/releases/download/v1.14.0/Rhubarb-Lip-Sync-1.14.0-Linux.zip"
+          mkdir -p "$RUNNER_TEMP/rh_ext" "$HOME/.local/rhubarb"
+          unzip -q "$RUNNER_TEMP/rhubarb.zip" -d "$RUNNER_TEMP/rh_ext"
+          mv "$RUNNER_TEMP/rh_ext"/Rhubarb-Lip-Sync-*/* "$HOME/.local/rhubarb/"
+          chmod +x "$HOME/.local/rhubarb/rhubarb"
+          rm -rf "$RUNNER_TEMP/rhubarb.zip" "$RUNNER_TEMP/rh_ext"
+
+      - name: Download all 4 locked-body Studio v6 plate packs
+        uses: actions/download-artifact@v4
+        with:
+          pattern: rf-host-plates-v2-*-${{ github.run_id }}
+          path: assets/host_plates_v2
+
+      - name: Fetch 9 CC0 Poly Haven tactile bgs + CC0 BGM + 30 unique real historical photos
+        run: |
+          python3 scripts/fetch_creator_backgrounds.py --out assets/creator_backgrounds || true
+          python3 scripts/build_bgm_pack.py --out assets/bgm_pack
+          python3 scripts/fetch_topic_photos.py \
+            --queries episodes/ep01_tesla_vanished/v2/ch01_photos.json \
+            --out assets/evidence_photos_v2
+          ls -lh assets/evidence_photos_v2/
+
+      - name: Produce Ch01 v2 (EXACT per-beat Hindi sync, 24fps smooth, real photos everywhere!)
+        env:
+          RES_X: ${{ inputs.res_x }}
+          RES_Y: ${{ inputs.res_y }}
+          FPS: ${{ inputs.fps }}
+          FORCE_EDGE: ${{ inputs.force_edge }}
+          FISH_AUDIO_API_KEY: ${{ secrets.FISH_AUDIO_API_KEY }}
+        run: |
+          EXTRA=""
+          if [ "$FORCE_EDGE" = "true" ]; then EXTRA="--force-edge"; fi
+          mkdir -p out/ch01_v2
+          python3 scripts/produce_chapter_v2.py \
+            --chapter episodes/ep01_tesla_vanished/v2/ch01_hook_mystery_v2.json \
+            --photos-manifest assets/evidence_photos_v2/photo_manifest.json \
+            --host-plates assets/host_plates_v2 \
+            --bgm assets/bgm_pack/dark_mystery_drone.wav \
+            --out out/ch01_v2 \
+            --res-x "$RES_X" \
+            --res-y "$RES_Y" \
+            --fps "$FPS" \
+            $EXTRA
+          cat out/ch01_v2/report_ch01_hook_mystery_v2.json
+          ls -lh out/ch01_v2/
+
+      - name: Upload Ch01 v2 MP4 + 24-tile contact sheet + report
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatefiles-ch01-v2-synced-${{ github.run_id }}
+          path: |
+            out/ch01_v2/ch01_hook_mystery_v2.mp4
+            out/ch01_v2/ch01_hook_mystery_v2_contact_sheet.jpg
+            out/ch01_v2/report_ch01_hook_mystery_v2.json
+          retention-days: 14
