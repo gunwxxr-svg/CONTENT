@@ -1,0 +1,56 @@
+[
+  {
+    "scene": "narrator",
+    "dur": 2.0,
+    "cam": [1.0, 1.05, 860, 420],
+    "sub": "Ek din raat ko main chai peene gaya...",
+    "chars": [
+      {"who": "red", "x": 910, "y": 790, "scale": 0.92, "pose": "reach", "expr": "talk", "mouth_": "talk"}
+    ]
+  },
+  {
+    "scene": "chai_stall_night",
+    "dur": 1.8,
+    "cam": [1.0, 1.08, 600, 390],
+    "sub": "Aur wahan bhai ne kuch ajeeb bola!",
+    "chars": [
+      {"who": "red", "x": 430, "y": 640, "scale": 0.56, "anim": "walk"},
+      {"who": "gyani", "x": 760, "y": 640, "scale": 0.56, "anim": "wave"}
+    ]
+  },
+  {
+    "scene": "speedburst",
+    "dur": 0.75,
+    "shake": 18,
+    "sub": "KYA?!",
+    "chars": [
+      {"who": "red", "x": 640, "y": 1080, "scale": 1.32, "pose": "panic", "expr": "rage", "mouth_": "scream"}
+    ]
+  },
+  {
+    "scene": "classroom",
+    "dur": 1.9,
+    "opts": {"front": false},
+    "cam": [1.0, 1.04, 640, 360],
+    "sub": "Agle din class mein bhi yahi scene tha.",
+    "chars": [
+      {"who": "teacher", "x": 320, "y": 660, "scale": 0.68, "expr": "angry", "mouth_": "talk"},
+      {"who": "gyani", "x": 760, "y": 640, "scale": 0.55, "expr": "shock", "mouth_": "O"},
+      {"who": "capboy", "x": 1020, "y": 640, "scale": 0.55, "expr": "scared", "mouth_": "grit"}
+    ]
+  },
+  {
+    "scene": "narrator",
+    "dur": 0.85,
+    "cam": [1.18, 1.18, 910, 380],
+    "sub": "Sunn...",
+    "chars": [
+      {"who": "red", "x": 910, "y": 820, "scale": 0.96, "pose": "hips", "expr": "smug", "mouth_": "smirk"}
+    ]
+  },
+  {
+    "scene": "title_card",
+    "dur": 1.1,
+    "chars": []
+  }
+]
