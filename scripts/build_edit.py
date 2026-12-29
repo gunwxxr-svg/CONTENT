@@ -149,6 +149,10 @@ def select_clips(
     all_clips = catalog.get("clips", [])
     if not all_clips:
         raise SystemExit("Vault catalog has 0 clips.")
+    bl = set(history.get("blacklist", []))
+    filtered = [c for c in all_clips if c["clip_id"] not in bl]
+    if filtered:
+        all_clips = filtered
 
     pool = all_clips
     if mood != "mixed":

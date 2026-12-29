@@ -32,11 +32,11 @@ from PIL import Image, ImageDraw, ImageFont
 VIDEO_EXTS = {".mp4", ".mov", ".mkv", ".webm", ".m4v", ".avi"}
 
 CATEGORY_PATTERNS = [
-    ("anime_motivation", r"(baki|gojo|sukuna|guts|toji|vegeta|goku|solo.?level|anime|itachi|madara|eren|jinwoo|manga|berserk|naruto|bleach|demon.?slayer|jjk)"),
-    ("gym_lifting", r"(gym|cbum|bumstead|larry.?wheel|trentwin|sam.?sulek|calisthenic|pushup|pullup|deadlift|bench|squat|bicep|muscle|physique|lift|iron|bodybuild|workout|flex|pr\b|aesthetic.?body|pump|barbell)"),
-    ("sports_legends", r"(virat|kohli|ronaldo|messi|kobe|jordan|tyson|ali\b|ufc|boxer|boxing|mma|conor|khabib|athlete|cricket|football|sprint)"),
+    ("anime_motivation", r"\b(baki|gojo|sukuna|guts|toji|vegeta|goku|solo.?level\w*|anime|itachi|madara|eren|jinwoo|manga|berserk|naruto|bleach|demon.?slayer|jjk)\b"),
+    ("gym_lifting", r"(gym|cbum|bumstead|larry.?wheel|trentwin|sam.?sulek|calisthenic|pushup|pullup|deadlift|bench|squat|bicep|muscle|physique|lift|iron|bodybuild|workout|\bflex\b|\bpr\b|aesthetic.?body|\bpump\b|barbell)"),
+    ("sports_legends", r"(virat|kohli|ronaldo|messi|kobe|jordan|tyson|\bali\b|\bufc\b|boxer|boxing|\bmma\b|conor|khabib|athlete|cricket|football|sprint)"),
     ("discipline_mindset", r"(discipline|goggins|mindset|mentality|grind|focus|hustle|success|hard.?work|habit|consistency|dopamine|routine|sleep|study|lonely|regret|monk.?mode|nofap|testoster)"),
-    ("dark_aura", r"(aura|sigma|bateman|patrick.?jane|peaky|shelby|homelander|dark|cold|unbothered|main.?character|villian|villain|alpha|mog|looksmax|silent|dangerous|stoic|monster|edit)"),
+    ("dark_aura", r"(aura|sigma|bateman|patrick.?jane|peaky|shelby|homelander|dark|cold|unbothered|main.?character|villian|villain|alpha|\bmog\b|looksmax|silent|dangerous|stoic|monster|\bedit\b)"),
 ]
 
 
@@ -97,6 +97,29 @@ def probe_video(path: Path) -> Optional[Dict]:
     if rot in (90, 270):
         w, h = h, w
     return {"duration": dur, "width": w, "height": h, "has_audio": a_stream is not None}
+
+
+
+def detect_active_crop(path: Path, src_w: int, src_h: int, duration: float) -> Optional[str]:
+    """Detect baked-in black letterbox/pillarbox bars using ffmpeg cropdetect."""
+    ss = min(max(0.2, duration * 0.2), max(0.0, duration - 1.5))
+    span = min(4.0, max(0.8, duration - ss))
+    res = run([
+        "ffmpeg", "-hide_banner", "-ss", f"{ss:.2f}", "-t", f"{span:.2f}",
+        "-i", str(path), "-an", "-vf", "cropdetect=limit=28:round=2:reset=0",
+        "-f", "null", "-",
+    ], check=False)
+    crops = re.findall(r"crop=(\d+:\d+:\d+:\d+)", res.stderr or "")
+    if not crops:
+        return None
+    # Pick most common detected crop
+    cw, ch, cx, cy = [int(v) for v in max(set(crops), key=crops.count).split(":")]
+    # Ignore trivial crops (<6% shaved) or crazy tiny crops (<35% area)
+    if cw < src_w * 0.45 or ch < src_h * 0.40:
+        return None
+    if (cw >= src_w * 0.94) and (ch >= src_h * 0.94):
+        return None
+    return f"crop={cw}:{ch}:{cx}:{cy}"
 
 
 def detect_scene_cuts(path: Path, threshold: float, duration: float) -> List[float]:
@@ -460,14 +483,15 @@ def main() -> None:
         if not segments and meta["duration"] >= args.min_clip:
             segments = [(0.05, round(min(meta["duration"] - 0.05, args.max_clip), 3))]
 
-        print(f"    -> {len(cuts)} scene cuts => {len(segments)} atomic clips", flush=True)
+        crop_filter = detect_active_crop(vp, meta["width"], meta["height"], meta["duration"])
+        print(f"    -> {len(cuts)} scene cuts => {len(segments)} atomic clips" + (f" [strip bars: {crop_filter}]" if crop_filter else ""), flush=True)
 
         for sa, sb in segments:
             clip_id = f"clip_{clip_idx:04d}"
             out_clip = clips_dir / f"{clip_id}.mp4"
             dur = round(sb - sa, 3)
             # Re-encode muted clean H.264 clip (max width 1080, height <= 1920)
-            vf = "scale='min(1080,iw)':-2,setsar=1"
+            vf = f"{crop_filter},scale='min(1080,iw)':-2,setsar=1" if crop_filter else "scale='min(1080,iw)':-2,setsar=1"
             res = run([
                 "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
                 "-ss", f"{sa:.3f}", "-to", f"{sb:.3f}", "-i", str(vp),
@@ -481,6 +505,12 @@ def main() -> None:
                 continue
             thumb_p = thumbs_dir / f"{clip_id}.jpg"
             metrics = analyze_clip_frames(out_clip, dur, thumb_p)
+            # Drop near-black or blown-out transition junk frames
+            if metrics["brightness"] < 14.0 or metrics["brightness"] > 228.0:
+                print(f"    [DROP JUNK] {clip_id} (B={metrics['brightness']}, M={metrics['motion_energy']})", flush=True)
+                out_clip.unlink(missing_ok=True)
+                thumb_p.unlink(missing_ok=True)
+                continue
             mood = refine_mood(cat_hint, metrics)
             cmeta = probe_video(out_clip) or {"width": meta["width"], "height": meta["height"]}
             qscore = compute_quality_score(cmeta["width"], cmeta["height"], dur, metrics)
