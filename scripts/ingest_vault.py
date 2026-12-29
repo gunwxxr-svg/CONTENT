@@ -1,18 +1,17 @@
 #!/usr/bin/env python3
-"""Ingest raw motivational videos into a clean, muted, tagged atomic Clip Vault.
+"""Ingest raw motivational videos into a CLEAN, text-free, muted atomic Clip Vault.
 
-Features:
-  - Accepts local directory, zip files, URLs, or GitHub Release tag (e.g. revangerx-source).
-  - Exact SHA-256 deduplication across all raw videos.
-  - Scene-cut detection via ffmpeg (`select='gt(scene,0.28)'`) to slice multi-clip edits
-    into individual muted atomic clips (1.0 - 5.0s each) with edge safety trims.
-  - Automatic visual analysis (brightness, contrast, saturation, dark ratio, motion energy)
-    + mood tagging (filename hint + visual heuristics).
-  - Extracts unique non-silent audio tracks separately (`vault/audio/track_XXXX.m4a`).
-  - Builds labeled visual contact sheets (`vault/sheets/sheet_XX.jpg`) + JSON catalogs.
+Upgrades in v3:
+  - Automatic Tesseract OCR gate on 4 sampled frames (grayscale + white-text mask + red-text mask)
+    to detect burned-in captions/subtitles/watermarks (`has_text`, `detected_text`).
+  - Extreme flash/silhouette detector (`white_ratio`) drops glaring white flash transitions.
+  - Auto black-bar `cropdetect` strips letterbox/pillarbox borders cleanly.
+  - Word-boundary mood classification (`dark_aura`, `gym_lifting`, `discipline_mindset`,
+    `anime_motivation`, `sports_legends`).
+  - Contact sheets visually badge every clip GREEN `CLEAN` vs RED `TXT`.
+  - Extracts unique non-silent audio tracks separately with BPM & drop metadata when available.
 """
 import argparse
-import glob
 import hashlib
 import json
 import math
@@ -63,6 +62,10 @@ def run(cmd: List[str], check: bool = True, capture: bool = True) -> subprocess.
     return subprocess.run(cmd, check=check, capture_output=capture, text=True)
 
 
+def has_tesseract() -> bool:
+    return shutil.which("tesseract") is not None
+
+
 def probe_video(path: Path) -> Optional[Dict]:
     cmd = [
         "ffprobe", "-v", "error", "-print_format", "json",
@@ -86,7 +89,6 @@ def probe_video(path: Path) -> Optional[Dict]:
     h = int(v_stream.get("height") or 0)
     if dur <= 0.4 or w <= 0 or h <= 0:
         return None
-    # Handle rotation metadata if present
     rot = 0
     for sd in v_stream.get("side_data_list", []) or []:
         if "rotation" in sd:
@@ -97,7 +99,6 @@ def probe_video(path: Path) -> Optional[Dict]:
     if rot in (90, 270):
         w, h = h, w
     return {"duration": dur, "width": w, "height": h, "has_audio": a_stream is not None}
-
 
 
 def detect_active_crop(path: Path, src_w: int, src_h: int, duration: float) -> Optional[str]:
@@ -112,9 +113,7 @@ def detect_active_crop(path: Path, src_w: int, src_h: int, duration: float) -> O
     crops = re.findall(r"crop=(\d+:\d+:\d+:\d+)", res.stderr or "")
     if not crops:
         return None
-    # Pick most common detected crop
     cw, ch, cx, cy = [int(v) for v in max(set(crops), key=crops.count).split(":")]
-    # Ignore trivial crops (<6% shaved) or crazy tiny crops (<35% area)
     if cw < src_w * 0.45 or ch < src_h * 0.40:
         return None
     if (cw >= src_w * 0.94) and (ch >= src_h * 0.94):
@@ -137,10 +136,9 @@ def detect_scene_cuts(path: Path, threshold: float, duration: float) -> List[flo
                 t = float(m.group(1))
                 if 0.35 < t < duration - 0.35:
                     cuts.append(t)
-    # Dedupe close cuts
     cleaned: List[float] = []
     for t in sorted(cuts):
-        if not cleaned or (t - cleaned[-1]) >= 0.7:
+        if not cleaned or (t - cleaned[-1]) >= 0.65:
             cleaned.append(t)
     return cleaned
 
@@ -152,7 +150,6 @@ def build_segments(duration: float, cuts: List[float], min_clip: float, max_clip
         span = b - a
         if span < min_clip:
             continue
-        # Safety trim edges to avoid flash/dissolve residue
         pad = 0.12 if span > (min_clip + 0.35) else 0.04
         sa = a + pad
         sb = b - pad
@@ -162,7 +159,6 @@ def build_segments(duration: float, cuts: List[float], min_clip: float, max_clip
         if clean_span <= max_clip:
             segments.append((round(sa, 3), round(sb, 3)))
         else:
-            # Slice long unbroken shots into clean atomic ~3.5s chunks
             chunk = min(3.5, max_clip)
             n = max(1, int(math.ceil(clean_span / chunk)))
             step = clean_span / n
@@ -174,40 +170,150 @@ def build_segments(duration: float, cuts: List[float], min_clip: float, max_clip
     return segments
 
 
-def analyze_clip_frames(clip_path: Path, dur: float, thumb_out: Path) -> Dict:
-    """Sample 3 frames to compute brightness, contrast, saturation, dark_ratio, motion_energy."""
-    times = [dur * 0.2, dur * 0.5, dur * 0.8]
+def _ocr_tokens_from_image(img_path: Path) -> List[str]:
+    """Run tesseract TSV on a preprocessed frame and return high-confidence words."""
+    res = run(
+        ["tesseract", str(img_path), "stdout", "--psm", "11", "-l", "eng", "tsv"],
+        check=False,
+    )
+    if res.returncode != 0 or not res.stdout:
+        return []
+    tokens: List[str] = []
+    lines = res.stdout.splitlines()
+    for line in lines[1:]:
+        parts = line.split("\t")
+        if len(parts) < 12:
+            continue
+        try:
+            conf = float(parts[10])
+        except Exception:
+            continue
+        raw_txt = parts[11].strip()
+        alpha = re.sub(r"[^A-Za-z]", "", raw_txt)
+        if not alpha:
+            continue
+        # Catch bold subtitle words (e.g. "THE", "LOO", "mind", "once", "be", "aggressive")
+        if (len(alpha) >= 3 and conf >= 58) or (len(alpha) == 2 and raw_txt.isupper() and conf >= 78):
+            # Ignore isolated repetitive border artifacts like "III" or "lll"
+            if len(set(alpha.lower())) == 1 and len(alpha) >= 3:
+                continue
+            tokens.append(raw_txt)
+    return tokens
+
+
+def detect_text_in_frames(frame_paths: List[Path], tmp_dir: Path) -> Dict:
+    """Detect burned-in captions/watermarks using grayscale + white-text + red-text masks."""
+    if not has_tesseract() or not frame_paths:
+        return {"has_text": False, "text_hits": 0, "detected_text": "", "ocr_engine": "unavailable"}
+
+    found_words: List[str] = []
+    hits = 0
+    for idx, fp in enumerate(frame_paths):
+        im = Image.open(fp).convert("RGB")
+        # Upscale slightly so small Reels captions read cleanly
+        if im.width < 600:
+            im = im.resize((im.width * 2, im.height * 2), Image.Resampling.BICUBIC)
+        arr = np.asarray(im, dtype=np.uint8)
+        gray = (0.299 * arr[:, :, 0] + 0.587 * arr[:, :, 1] + 0.114 * arr[:, :, 2]).astype(np.uint8)
+
+        # Mask 1: grayscale (inverted high contrast handled nicely by tesseract)
+        p_gray = tmp_dir / f".ocr_{idx}_g.png"
+        Image.fromarray(gray).save(p_gray)
+
+        # Mask 2: crisp bright-white text (black text on white bg for best OCR)
+        r, g, b = arr[:, :, 0].astype(np.int16), arr[:, :, 1].astype(np.int16), arr[:, :, 2].astype(np.int16)
+        white_mask = (r > 205) & (g > 205) & (b > 205)
+        p_white = tmp_dir / f".ocr_{idx}_w.png"
+        if 0.002 < float(np.mean(white_mask)) < 0.35:
+            Image.fromarray(np.where(white_mask, 0, 255).astype(np.uint8)).save(p_white)
+            candidates = [p_gray, p_white]
+        else:
+            candidates = [p_gray]
+
+        # Mask 3: saturated red edit text (e.g. "BLOOD", "LOO", red impact subtitles)
+        red_mask = (r > 115) & (r > g + 45) & (r > b + 45)
+        p_red = tmp_dir / f".ocr_{idx}_r.png"
+        if 0.003 < float(np.mean(red_mask)) < 0.45:
+            Image.fromarray(np.where(red_mask, 0, 255).astype(np.uint8)).save(p_red)
+            candidates.append(p_red)
+
+        frame_tokens: List[str] = []
+        for cand in candidates:
+            toks = _ocr_tokens_from_image(cand)
+            if toks:
+                frame_tokens.extend(toks)
+                break  # Already caught text on this frame
+
+        for cand in (p_gray, p_white, p_red):
+            cand.unlink(missing_ok=True)
+
+        if frame_tokens:
+            hits += 1
+            for t in frame_tokens:
+                if t not in found_words:
+                    found_words.append(t)
+
+    # Dedupe & compact summary
+    has_text = hits >= 1 and len(found_words) >= 1
+    return {
+        "has_text": bool(has_text),
+        "text_hits": int(hits),
+        "detected_text": " ".join(found_words[:6]),
+        "ocr_engine": "tesseract",
+    }
+
+
+def analyze_clip_frames(clip_path: Path, dur: float, thumb_out: Path, run_ocr: bool) -> Dict:
+    """Sample 4 frames for metrics (brightness, contrast, saturation, motion, white flash) + OCR."""
+    times = [dur * 0.16, dur * 0.39, dur * 0.62, dur * 0.85]
     arrays: List[np.ndarray] = []
+    ocr_imgs: List[Path] = []
     tmp_imgs: List[Path] = []
+
     for idx, t in enumerate(times):
         tmp_p = thumb_out.parent / f".tmp_{thumb_out.stem}_{idx}.jpg"
         res = run([
             "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
             "-ss", f"{max(0.0, t):.3f}", "-i", str(clip_path),
-            "-frames:v", "1", "-vf", "scale=240:-2", str(tmp_p),
+            "-frames:v", "1", "-vf", "scale=480:-2", str(tmp_p),
         ], check=False)
         if res.returncode == 0 and tmp_p.exists():
             tmp_imgs.append(tmp_p)
+            ocr_imgs.append(tmp_p)
             im = Image.open(tmp_p).convert("RGB")
-            arrays.append(np.asarray(im, dtype=np.float32))
             if idx == 1:
-                im.save(thumb_out, quality=84)
-    # Ensure thumb always exists
+                th = im.copy()
+                th.thumbnail((280, 280))
+                th.save(thumb_out, quality=84)
+            # Downsample for fast pixel stats
+            im_sm = im.resize((160, max(1, int(160 * im.height / max(im.width, 1)))), Image.Resampling.BILINEAR)
+            arrays.append(np.asarray(im_sm, dtype=np.float32))
+
     if not thumb_out.exists() and tmp_imgs:
-        shutil.copy2(tmp_imgs[0], thumb_out)
+        im = Image.open(tmp_imgs[0]).convert("RGB")
+        im.thumbnail((280, 280))
+        im.save(thumb_out, quality=84)
+
+    ocr_info = detect_text_in_frames(ocr_imgs, thumb_out.parent) if run_ocr else {
+        "has_text": False, "text_hits": 0, "detected_text": "", "ocr_engine": "skipped"
+    }
+
     for p in tmp_imgs:
         p.unlink(missing_ok=True)
 
     if not arrays:
-        return {"brightness": 100.0, "contrast": 40.0, "saturation": 80.0, "dark_ratio": 0.3, "motion_energy": 15.0}
+        return {
+            "brightness": 100.0, "contrast": 40.0, "saturation": 80.0,
+            "dark_ratio": 0.3, "white_ratio": 0.0, "motion_energy": 15.0,
+            **ocr_info,
+        }
 
-    lumas = []
-    sats = []
-    darks = []
+    lumas, sats, darks, whites = [], [], [], []
     for arr in arrays:
         luma = 0.299 * arr[:, :, 0] + 0.587 * arr[:, :, 1] + 0.114 * arr[:, :, 2]
         lumas.append(luma)
         darks.append(float(np.mean(luma < 45.0)))
+        whites.append(float(np.mean(luma > 235.0)))
         mx = np.max(arr, axis=2)
         mn = np.min(arr, axis=2)
         sat = np.where(mx > 0, (mx - mn) / np.maximum(mx, 1e-5) * 255.0, 0.0)
@@ -217,6 +323,7 @@ def analyze_clip_frames(clip_path: Path, dur: float, thumb_out: Path) -> Dict:
     contrast = float(np.mean([np.std(l) for l in lumas]))
     saturation = float(np.mean(sats))
     dark_ratio = float(np.mean(darks))
+    white_ratio = float(np.mean(whites))
 
     diffs = []
     for a, b in zip(arrays[:-1], arrays[1:]):
@@ -229,7 +336,9 @@ def analyze_clip_frames(clip_path: Path, dur: float, thumb_out: Path) -> Dict:
         "contrast": round(contrast, 1),
         "saturation": round(saturation, 1),
         "dark_ratio": round(dark_ratio, 3),
+        "white_ratio": round(white_ratio, 3),
         "motion_energy": round(motion_energy, 1),
+        **ocr_info,
     }
 
 
@@ -251,15 +360,18 @@ def compute_quality_score(w: int, h: int, dur: float, metrics: Dict) -> float:
         score += 18
     elif max(w, h) >= 720:
         score += 10
-    if h >= w:  # vertical/square bonus for 9:16 Reels/Shorts
+    if h >= w:
         score += 12
-    if 1.6 <= dur <= 4.2:
+    if 1.4 <= dur <= 4.2:
         score += 8
     score += min(12.0, metrics["contrast"] / 6.0)
     score += min(10.0, metrics["motion_energy"] / 4.5)
-    # Penalize near-black or blown-out frames
-    if metrics["brightness"] < 18 or metrics["brightness"] > 235:
+    if metrics["brightness"] < 18 or metrics["brightness"] > 230:
         score -= 30.0
+    if metrics.get("white_ratio", 0.0) > 0.28:
+        score -= 25.0
+    if metrics.get("has_text"):
+        score -= 40.0
     return round(max(0.0, min(100.0, score)), 1)
 
 
@@ -272,13 +384,11 @@ def extract_audio_track(src: Path, out_m4a: Path) -> Optional[Dict]:
     if res.returncode != 0 or not out_m4a.exists() or out_m4a.stat().st_size < 10_000:
         out_m4a.unlink(missing_ok=True)
         return None
-    # Measure volume
     vol = run([
         "ffmpeg", "-hide_banner", "-i", str(out_m4a),
         "-af", "volumedetect", "-f", "null", "-",
     ], check=False)
-    mean_db = -30.0
-    peak_db = -5.0
+    mean_db, peak_db = -30.0, -5.0
     m1 = re.search(r"mean_volume:\s*(-?[0-9.]+)\s*dB", vol.stderr or "")
     m2 = re.search(r"max_volume:\s*(-?[0-9.]+)\s*dB", vol.stderr or "")
     if m1:
@@ -288,7 +398,6 @@ def extract_audio_track(src: Path, out_m4a: Path) -> Optional[Dict]:
     if mean_db < -45.0:
         out_m4a.unlink(missing_ok=True)
         return None
-    # Get duration
     pr = run([
         "ffprobe", "-v", "error", "-show_entries", "format=duration",
         "-of", "default=noprint_wrappers=1:nokey=1", str(out_m4a),
@@ -300,7 +409,16 @@ def extract_audio_track(src: Path, out_m4a: Path) -> Optional[Dict]:
     if adur < 6.0:
         out_m4a.unlink(missing_ok=True)
         return None
-    return {"duration_s": round(adur, 2), "mean_db": round(mean_db, 1), "peak_db": round(peak_db, 1)}
+
+    extra = {}
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import beat_sync  # type: ignore
+        ba = beat_sync.analyze_audio(out_m4a, max_duration=min(adur, 45.0))
+        extra = {"bpm": ba["bpm"], "drop_s": ba["drop_s"]}
+    except Exception:
+        pass
+    return {"duration_s": round(adur, 2), "mean_db": round(mean_db, 1), "peak_db": round(peak_db, 1), **extra}
 
 
 def load_font(size: int) -> ImageFont.ImageFont:
@@ -315,37 +433,58 @@ def load_font(size: int) -> ImageFont.ImageFont:
 
 def build_contact_sheets(clips: List[Dict], thumbs_dir: Path, sheets_dir: Path, cols: int = 5, rows: int = 6) -> List[str]:
     sheets_dir.mkdir(parents=True, exist_ok=True)
+    # Clear old sheets first
+    for old_s in sheets_dir.glob("sheet_*.jpg"):
+        old_s.unlink(missing_ok=True)
+
     per_sheet = cols * rows
-    cw, ch = 260, 220
+    cw, ch = 260, 232
     pad = 10
-    font = load_font(13)
+    font = load_font(12)
+    badge_font = load_font(11)
     created: List[str] = []
 
     for s_idx in range(0, len(clips), per_sheet):
         batch = clips[s_idx: s_idx + per_sheet]
         W = cols * (cw + pad) + pad
-        H = rows * (ch + pad) + pad + 42
+        H = rows * (ch + pad) + pad + 44
         canvas = Image.new("RGB", (W, H), (14, 14, 18))
         draw = ImageDraw.Draw(canvas)
         sheet_num = (s_idx // per_sheet) + 1
-        draw.text((pad, 12), f"REVANGERX CLIP VAULT — SHEET {sheet_num:02d} ({len(batch)} clips)", fill=(245, 200, 75), font=load_font(18))
+        n_clean = sum(1 for c in batch if not c.get("has_text"))
+        draw.text(
+            (pad, 12),
+            f"REVANGERX VAULT — SHEET {sheet_num:02d}  ({n_clean}/{len(batch)} CLEAN ZERO-TEXT)",
+            fill=(245, 200, 75), font=load_font(17),
+        )
 
         for i, c in enumerate(batch):
             r, col = divmod(i, cols)
             x = pad + col * (cw + pad)
-            y = 42 + pad + r * (ch + pad)
-            draw.rectangle([x, y, x + cw, y + ch], fill=(24, 24, 30), outline=(65, 65, 78))
+            y = 44 + pad + r * (ch + pad)
+            is_txt = bool(c.get("has_text"))
+            outline = (220, 65, 65) if is_txt else (58, 195, 110)
+            draw.rectangle([x, y, x + cw, y + ch], fill=(24, 24, 30), outline=outline, width=2)
             tp = thumbs_dir / f"{c['clip_id']}.jpg"
             if tp.exists():
                 im = Image.open(tp).convert("RGB")
-                im.thumbnail((cw - 6, ch - 46))
+                im.thumbnail((cw - 8, ch - 56))
                 ix = x + (cw - im.width) // 2
-                iy = y + 4 + (ch - 48 - im.height) // 2
+                iy = y + 4 + (ch - 58 - im.height) // 2
                 canvas.paste(im, (ix, iy))
-            label1 = f"{c['clip_id']} | {c['mood'][:10]}"
-            label2 = f"{c['duration_s']:.1f}s  M:{c['motion_energy']:.0f}  B:{c['brightness']:.0f}  Q:{c['quality_score']:.0f}"
-            draw.text((x + 6, y + ch - 38), label1, fill=(255, 255, 255), font=font)
-            draw.text((x + 6, y + ch - 20), label2, fill=(180, 186, 198), font=font)
+
+            badge_txt = "TXT" if is_txt else "CLEAN"
+            badge_bg = (205, 48, 48) if is_txt else (38, 155, 86)
+            draw.rectangle([x + 6, y + 6, x + 54, y + 24], fill=badge_bg)
+            draw.text((x + 11, y + 8), badge_txt, fill=(255, 255, 255), font=badge_font)
+
+            label1 = f"{c['clip_id']} | {c['mood'][:11]}"
+            label2 = f"{c['duration_s']:.1f}s M:{c['motion_energy']:.0f} B:{c['brightness']:.0f} Q:{c['quality_score']:.0f}"
+            draw.text((x + 6, y + ch - 48), label1, fill=(255, 255, 255), font=font)
+            draw.text((x + 6, y + ch - 32), label2, fill=(180, 186, 198), font=font)
+            if is_txt:
+                det = (c.get("detected_text") or "text")[:28]
+                draw.text((x + 6, y + ch - 16), f"ocr: {det}", fill=(255, 130, 130), font=badge_font)
 
         out_p = sheets_dir / f"sheet_{sheet_num:02d}.jpg"
         canvas.save(out_p, quality=85)
@@ -371,13 +510,12 @@ def download_extra_url(url: str, dest: Path) -> None:
         fname += ".zip"
     out = dest / fname
     print(f"Downloading extra source: {url} -> {out}", flush=True)
-    req = urllib.request.Request(url, headers={"User-Agent": "revangerx-factory/1.0"})
+    req = urllib.request.Request(url, headers={"User-Agent": "revangerx-factory/2.0"})
     with urllib.request.urlopen(req, timeout=300) as r, open(out, "wb") as f:
         shutil.copyfileobj(r, f)
 
 
 def collect_videos(staging: Path) -> List[Path]:
-    # Extract any zip files found inside staging
     for zp in sorted(staging.rglob("*.zip")):
         extract_dir = staging / f"_unzip_{zp.stem}"
         extract_dir.mkdir(parents=True, exist_ok=True)
@@ -387,27 +525,31 @@ def collect_videos(staging: Path) -> List[Path]:
                 zf.extractall(extract_dir)
         except Exception as e:
             print(f"WARN: failed to unzip {zp}: {e}", file=sys.stderr, flush=True)
-    videos: List[Path] = []
-    for p in sorted(staging.rglob("*")):
-        if p.is_file() and p.suffix.lower() in VIDEO_EXTS and not p.name.startswith("."):
-            videos.append(p)
-    return videos
+    return [
+        p for p in sorted(staging.rglob("*"))
+        if p.is_file() and p.suffix.lower() in VIDEO_EXTS and not p.name.startswith(".")
+    ]
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="Ingest raw motivational videos into RevangerX atomic Clip Vault")
-    ap.add_argument("--source-dir", default="", help="Local directory of raw videos / chunk zips")
-    ap.add_argument("--release-tag", default="", help="GitHub Release tag containing raw videos / chunk zips")
-    ap.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY", ""), help="owner/repo for gh release download")
-    ap.add_argument("--extra-url", default="", help="Optional direct URL to a zip or mp4")
-    ap.add_argument("--vault-dir", default="vault", help="Output vault directory")
-    ap.add_argument("--scene-threshold", type=float, default=0.28, help="ffmpeg scene cut threshold")
-    ap.add_argument("--min-clip", type=float, default=1.0, help="Min atomic clip seconds")
-    ap.add_argument("--max-clip", type=float, default=5.0, help="Max atomic clip seconds")
-    ap.add_argument("--max-sources", type=int, default=0, help="Limit number of source videos (0=all)")
-    ap.add_argument("--skip-audio", action="store_true", help="Do not extract separate audio vault")
-    ap.add_argument("--pack-zip", default="", help="Optional path to zip the processed vault bundle")
+    ap = argparse.ArgumentParser(description="Ingest raw motivational videos into clean RevangerX atomic Clip Vault")
+    ap.add_argument("--source-dir", default="")
+    ap.add_argument("--release-tag", default="")
+    ap.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY", ""))
+    ap.add_argument("--extra-url", default="")
+    ap.add_argument("--vault-dir", default="vault")
+    ap.add_argument("--scene-threshold", type=float, default=0.28)
+    ap.add_argument("--min-clip", type=float, default=0.9)
+    ap.add_argument("--max-clip", type=float, default=4.5)
+    ap.add_argument("--max-sources", type=int, default=0)
+    ap.add_argument("--skip-audio", action="store_true")
+    ap.add_argument("--skip-ocr", action="store_true", help="Disable Tesseract OCR text detection")
+    ap.add_argument("--drop-text", action="store_true", help="Delete clips containing burned-in text instead of flagging them")
+    ap.add_argument("--pack-zip", default="")
     args = ap.parse_args()
+
+    run_ocr = not args.skip_ocr
+    print(f"OCR gate: {'ENABLED (tesseract)' if (run_ocr and has_tesseract()) else 'DISABLED/UNAVAILABLE'}", flush=True)
 
     vault_dir = Path(args.vault_dir)
     clips_dir = vault_dir / "clips"
@@ -436,7 +578,6 @@ def main() -> None:
     if not raw_videos:
         raise SystemExit("No videos found to ingest.")
 
-    # Load existing catalog if merging
     catalog_path = vault_dir / "catalog.json"
     audio_catalog_path = vault_dir / "audio_catalog.json"
     clips: List[Dict] = []
@@ -460,6 +601,8 @@ def main() -> None:
     audio_idx = len(audio_tracks) + 1
     dupes = 0
     processed_count = 0
+    dropped_junk = 0
+    dropped_text = 0
 
     for vp in raw_videos:
         if args.max_sources and processed_count >= args.max_sources:
@@ -490,7 +633,6 @@ def main() -> None:
             clip_id = f"clip_{clip_idx:04d}"
             out_clip = clips_dir / f"{clip_id}.mp4"
             dur = round(sb - sa, 3)
-            # Re-encode muted clean H.264 clip (max width 1080, height <= 1920)
             vf = f"{crop_filter},scale='min(1080,iw)':-2,setsar=1" if crop_filter else "scale='min(1080,iw)':-2,setsar=1"
             res = run([
                 "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
@@ -503,17 +645,31 @@ def main() -> None:
             if res.returncode != 0 or not out_clip.exists() or out_clip.stat().st_size < 5000:
                 out_clip.unlink(missing_ok=True)
                 continue
+
             thumb_p = thumbs_dir / f"{clip_id}.jpg"
-            metrics = analyze_clip_frames(out_clip, dur, thumb_p)
-            # Drop near-black or blown-out transition junk frames
-            if metrics["brightness"] < 14.0 or metrics["brightness"] > 228.0:
-                print(f"    [DROP JUNK] {clip_id} (B={metrics['brightness']}, M={metrics['motion_energy']})", flush=True)
+            metrics = analyze_clip_frames(out_clip, dur, thumb_p, run_ocr=run_ocr)
+
+            # Drop near-black, blown-out, or bright white silhouette flash frames
+            if metrics["brightness"] < 14.0 or metrics["brightness"] > 225.0 or metrics.get("white_ratio", 0.0) > 0.34:
+                print(f"    [DROP JUNK] {clip_id} (B={metrics['brightness']}, W={metrics['white_ratio']})", flush=True)
                 out_clip.unlink(missing_ok=True)
                 thumb_p.unlink(missing_ok=True)
+                dropped_junk += 1
                 continue
+
+            if metrics.get("has_text") and args.drop_text:
+                print(f"    [DROP TXT] {clip_id} ({metrics.get('detected_text', '')[:32]})", flush=True)
+                out_clip.unlink(missing_ok=True)
+                thumb_p.unlink(missing_ok=True)
+                dropped_text += 1
+                continue
+
             mood = refine_mood(cat_hint, metrics)
             cmeta = probe_video(out_clip) or {"width": meta["width"], "height": meta["height"]}
             qscore = compute_quality_score(cmeta["width"], cmeta["height"], dur, metrics)
+
+            tag_str = f"TXT({metrics['detected_text'][:22]})" if metrics.get("has_text") else "CLEAN"
+            print(f"    [KEEP] {clip_id} | {tag_str} | {mood} | M={metrics['motion_energy']} B={metrics['brightness']} Q={qscore}", flush=True)
 
             clips.append({
                 "clip_id": clip_id,
@@ -552,17 +708,23 @@ def main() -> None:
                     })
                     audio_idx += 1
 
-    # Remove raw staging to keep vault lean
     shutil.rmtree(staging, ignore_errors=True)
 
     mood_counts: Dict[str, int] = {}
+    clean_count = 0
     for c in clips:
         mood_counts[c["mood"]] = mood_counts.get(c["mood"], 0) + 1
+        if not c.get("has_text"):
+            clean_count += 1
 
     sheets = build_contact_sheets(clips, thumbs_dir, sheets_dir)
 
     catalog = {
         "total_clips": len(clips),
+        "clean_clips_count": clean_count,
+        "text_clips_count": len(clips) - clean_count,
+        "dropped_junk": dropped_junk,
+        "dropped_text": dropped_text,
         "total_audio_tracks": len(audio_tracks),
         "duplicates_skipped": dupes,
         "processed_sources_this_run": processed_count,
@@ -574,7 +736,11 @@ def main() -> None:
     catalog_path.write_text(json.dumps(catalog, indent=2), encoding="utf-8")
     audio_catalog_path.write_text(json.dumps({"total_tracks": len(audio_tracks), "tracks": audio_tracks}, indent=2), encoding="utf-8")
 
-    print(f"DONE: {len(clips)} atomic clips | {len(audio_tracks)} audio tracks | {dupes} duplicates skipped | {len(sheets)} contact sheets", flush=True)
+    print(
+        f"DONE: {len(clips)} clips ({clean_count} CLEAN zero-text, {len(clips) - clean_count} TXT flagged) "
+        f"| {dropped_junk} junk dropped | {dropped_text} txt dropped | {len(audio_tracks)} audio tracks | {len(sheets)} sheets",
+        flush=True,
+    )
     print(f"Mood breakdown: {mood_counts}", flush=True)
 
     if args.pack_zip:

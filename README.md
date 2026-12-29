@@ -1,71 +1,44 @@
-# RevangerX — Peak-Male Motivational Video Factory
+# RevangerX — Beat-Synced Zero-Text Edit Factory (v3)
 
-Automated GitHub Actions pipeline for **RevangerX** (`@REVANGERX` — Gym / Testosterone / Discipline / Dark Aura Reels & Shorts).
-
-Inspirations: **Audantes Monarch**, **JustGasio**, **Gym 24h**, **Motiversity**, **Be Invictus**  
-Cadence: **Short (`15–30s`) every 2 days · Full (`60s`) weekly**
-
----
-
-## Source Archive Analysis (`RevengerX.zip`)
-- **Total files:** `125` MP4s (`309.52 MB`)
-- **Exact duplicates removed (`size + CRC32`):** `17` (`45.58 MB` saved)
-- **Unique source videos:** `108` (`263.94 MB`) — indexed in [vault/source_manifest.json](vault/source_manifest.json)
-- Category hints: `general_unlabeled: 35`, `gym_lifting: 28`, `dark_aura: 25`, `anime_motivation: 13`, `discipline_mindset: 6`, `sports_legends: 1`
-
-> Raw videos are **never committed to git**. Upload them as small resumable chunks to GitHub Release `revangerx-source` (or pass a Google Drive / Cloudflare R2 link to `extra_source_url`).
+Automated GitHub Actions pipeline for **RevangerX** (`@REVANGERX`):
+1. **Zero-Text Clean Clips Only** — Tesseract OCR gate (`grayscale + white-text + red-text masks`) flags & excludes any clip containing burned-in captions/subtitles.
+2. **True Beat-Synced Editing** — `librosa` detects BPM, beats, and the exact energy **DROP**; slow moody build → **impact flash + punch-in right on the drop** → fast beat-locked climax cuts!
+3. **Latest / Viral Sounds** — Upload trending `.mp3`/`.m4a`/`.wav` tracks to GitHub Release **`revangerx-sounds`** (or pass `custom_audio_url`). Also exports **`final_edit_muted_for_ig.mp4`** so you can attach native Instagram Trending Audio in-app!
 
 ---
 
 ## Folder Layout
 ```text
-STUDIO_RULES.md                 # Permanent RevangerX quality, grading, audio & ethics rules
-quotes/peak_male_quotes.json    # 30 short hard-hitting quotes grouped by mood
-vault/source_manifest.json      # Catalog of all 108 unique source videos & 17 dupes
+STUDIO_RULES.md                 # v3 OCR, beat-sync, viral-sound & ethics rules
+quotes/peak_male_quotes.json    # 30 short motivational hooks
+vault/source_manifest.json      # 108 unique source videos (17 dupes skipped)
 scripts/
-  ingest_vault.py               # Dedupe -> scene-cut split -> muted clips + tags + audio vault + contact sheets
-  build_edit.py                 # Picks 4-6 (short) / 12-16 (full) fresh clips + grade + quote PNG + -14 LUFS
-  fetch_open_clips.py           # Royalty-free clips (Internet Archive keyless + optional Pexels/Pixabay)
-  upload_source_chunks.py       # Resumable <= 9.5 MB chunk uploader for mobile networks
-  fish_tts.py                   # STRICT FREE-ONLY Fish Audio (s3-pro-free -> s2.1-pro-free -> edge-tts)
-  free_tts.py                   # Free edge-tts fallback
-  build_sfx_pack.py             # Shared SFX generator
+  beat_sync.py                  # librosa BPM, beat grid, energy drop & dynamic cut plan
+  ingest_vault.py               # dedupe -> cropdetect -> scene-split -> OCR gate -> green/red sheets
+  build_edit.py                 # clean-only + beat-synced cuts + release_sound + muted IG copy
+  fetch_open_clips.py           # Internet Archive (keyless) + optional Pexels/Pixabay
+  upload_source_chunks.py       # resumable <= 9.5 MB chunk uploader for RevengerX.zip
+  fish_tts.py / free_tts.py     # STRICT FREE-ONLY narration (s3-pro-free -> s2.1-pro-free -> edge-tts)
 ```
 
 ---
 
-## Uploading Source Chunks Safely (Phone/Termux)
+## Uploading Latest Viral Sound (takes 2 seconds!)
 ```bash
-export GH_TOKEN="<your_github_token>"
-
-# Preview chunk plan (no upload):
-python3 scripts/upload_source_chunks.py \
-  --zip /path/to/RevengerX.zip \
-  --dry-run
-
-# Upload 1 starter chunk first (~9.5 MB) to verify:
-python3 scripts/upload_source_chunks.py \
-  --zip /path/to/RevengerX.zip \
-  --max-chunks 1
-
-# Resume all remaining chunks (skips already uploaded ones automatically):
-python3 scripts/upload_source_chunks.py \
-  --zip /path/to/RevengerX.zip
+export GH_TOKEN="<your_token>"
+gh release view revangerx-sounds --repo gunwxxr-svg/CONTENT >/dev/null 2>&1 || \
+  gh release create revangerx-sounds --repo gunwxxr-svg/CONTENT --title "RevangerX Viral Sounds" --notes "Drop latest viral/trending audio tracks here"
+gh release upload revangerx-sounds /path/to/trending_phonk.mp3 --repo gunwxxr-svg/CONTENT --clobber
 ```
+Then run **`revangerx-factory.yml`** with `mode=build_edit`, `audio_mode=release_sound`, `sound_name=latest`, `clean_only=true`, `beat_sync=true`, `quote_mode=hook_only`!
 
 ---
 
-## GitHub Actions Workflow (`revangerx-factory.yml` on `main`)
+## Workflow Modes (`revangerx-factory.yml` on `main`)
 | Mode | What it does |
 |---|---|
-| `ingest` | Downloads raw videos from `revangerx-source` (and/or `extra_source_url`), slices into muted atomic clips, tags mood/motion/brightness, extracts unique audio vault, builds labeled contact sheets, and publishes `revangerx-vault` Release |
-| `fetch_open` | Pulls royalty-free gym/boxing/training clips from Internet Archive (+ optional `PEXELS_API_KEY` / `PIXABAY_API_KEY`), ingests & tags them |
-| `build_edit` | Downloads `revangerx-vault`, combines fresh clips into a `1080x1920` dark graded motivational edit with quote overlay + `-14 LUFS` audio (`vault_random`, `custom_url`, or `fish_free`) |
-| `demo_test` | End-to-end smoke test: synthesizes a multi-scene test pack (or pulls open clips) -> runs real `ingest_vault.py` scene-splitting -> runs `build_edit.py` -> uploads `final_edit.mp4` + contact sheets + `catalog.json` |
-
----
-
-## Optional Repository Secrets
-- `FISH_AUDIO_API_KEY` — used ONLY with `s3-pro-free` / `s2.1-pro-free` (already configured)
-- `PEXELS_API_KEY` — optional extra vertical gym clips
-- `PIXABAY_API_KEY` — optional extra royalty-free clips
+| `build_edit` | Downloads `revangerx-vault` + latest viral sound from `revangerx-sounds`, analyzes BPM/drop, cuts **ONLY clean zero-text clips** on the beats, outputs `final_edit.mp4`, `final_edit_muted_for_ig.mp4`, `beat_map.json`, `contact_sheet.jpg` |
+| `ingest` | Downloads `revangerx-source` (or `extra_source_url`), runs `cropdetect` + scene-split + **Tesseract OCR gate** + green/red contact sheets + publishes `revangerx-vault` |
+| `fetch_open` | Pulls clean royalty-free gym/boxing/pushup clips (Internet Archive + optional `PEXELS_API_KEY`/`PIXABAY_API_KEY`) → OCR ingest |
+| `list_sounds` | Lists viral tracks currently in `revangerx-sounds` |
+| `demo_test` | Proves OCR catches burned-in text + librosa beat-sync works end-to-end |
