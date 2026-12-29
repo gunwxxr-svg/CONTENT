@@ -3,12 +3,17 @@
 - **Subs (current):** `751`
 - **Format:** Narrated 2D Indian comedy-storytime animation (`1280×720`, `24 fps`, Hinglish / English)
 - **Style References:** *Hardtoons* (*Hard To Relate*), *Daiyems Doodles*, **Not Your Type**, **Just Your Type**
-- **Core Rule:** **Every new scene gets its own freshly painted custom background** in `custom_bgs/<scene>.py`!
+- **Permanent Studio Rules:** Read [`STUDIO_RULES.md`](STUDIO_RULES.md) before every episode!
+  - **Voiceover:** STRICT **FREE-ONLY** Fish Audio (`s3-pro-free` default → `s2.1-pro-free` backup → `edge-tts` Hindi fallback) with **multi-character Hindi voice cast** ([`voices.json`](voices.json)).
+  - **Unlimited Characters & Animals:** Add new characters/animals in `custom_chars/*.py` anytime a script needs them!
+  - **Every Scene = Brand-New Detailed Background + Living "Chull" Gags** in `custom_bgs/*.py`.
 
 ## Folder Structure
 
 ```text
 hardtorelate/
+├── STUDIO_RULES.md               # Permanent rulebook (voices, custom chars/animals, "chull" bgs, QA)
+├── voices.json                   # Multi-character public Hindi voice map (FREE s3-pro-free ONLY)
 ├── studio/                       # Full Desi Toon 2D Studio (desi-toon-style.skill)
 │   ├── SKILL.md                  # Art style & rig rules
 │   ├── scripts/                  # bg.py (23 scenes), hero.py (Red), crew.py (12 chars),
@@ -17,14 +22,23 @@ hardtorelate/
 │   ├── assets/                   # cast-sheet, main-character-sheet, background-sheet, motion-sheet
 │   └── references/               # 7 storyboards, hero poses, cast refs, backgrounds.md, animations-list.md
 ├── motion-direction/             # toon-motion-direction v4 (7 mandatory rules + scripts/check.py QA)
-├── custom_bgs/                   # Custom per-scene painted backgrounds (auto-loaded by render_episode.py)
+├── custom_chars/                 # Unlimited new characters & animals extending Red's skeleton
+│   └── school_cast.py            # principal, rocky (backbencher badmash), peon (Kaka)
+├── custom_bgs/                   # Custom per-scene painted backgrounds + live "chull" ambient gags
 │   ├── README.md                 # 7 mandatory background art rules & template
-│   └── chai_stall_night.py       # Working custom background example (night stall + animated steam)
+│   ├── chai_stall_night.py       # Night tea stall + animated steam
+│   └── school_badmashi_bgs.py    # 6 scenes: narrator_room_v2, school_gate_morning (crow!),
+│                                 # backbench_chaos_class (paper plane + poking kids!),
+│                                 # principal_office_boss (chai + peeking student!),
+│                                 # corridor_punishment (swaying rules + peeking peon!), chalk_insert
 ├── episodes/
-│   └── demo_shots.json           # Working showcase shot list demonstrating all mandatory rules
+│   ├── demo_shots.json           # Working showcase shot list
+│   └── ep01_school_badmashi/
+│       └── episode.json          # Full 13-shot multi-voice Hindi comedy episode!
 └── scripts/
-    ├── render_episode.py         # Upgraded renderer (ones-layer camera + twos poses + ASS subs + check.py QA)
-    ├── fish_tts.py               # Fish Audio FREE-ONLY TTS (s3-pro-free default / s2.1-pro-free backup)
+    ├── multi_voice_episode.py    # Multi-character Hindi FREE Fish Audio + SFX + subs + check.py producer
+    ├── render_episode.py         # Single-shotlist renderer (ones camera + twos poses + ASS subs + QA)
+    ├── fish_tts.py               # Fish Audio FREE-ONLY TTS (s3-pro-free / s2.1-pro-free)
     ├── free_tts.py               # Free edge-tts fallback
     └── build_sfx_pack.py         # CC0 Foley SFX generator (ffmpeg)
 ```
