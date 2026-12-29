@@ -9,10 +9,10 @@ const meta = JSON.parse(fs.readFileSync('out/audio/meta.json', 'utf8'));
 const DUR = Math.max(10, Number(meta.duration_sec));
 const N = Math.round(DUR * FPS);
 
-const mime = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css' };
+const mime = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.jpg': 'image/jpeg', '.png': 'image/png', '.json': 'application/json' };
 const server = http.createServer((req, res) => {
   const urlPath = (req.url || '/').split('?')[0];
-  const fileP = path.join(process.cwd(), urlPath === '/' ? 'scene.html' : urlPath);
+  const fileP = path.join(process.cwd(), urlPath === '/' ? 'scene_v2.html' : urlPath);
   if (fs.existsSync(fileP) && fs.statSync(fileP).isFile()) {
     res.writeHead(200, { 'Content-Type': mime[path.extname(fileP)] || 'application/octet-stream' });
     fs.createReadStream(fileP).pipe(res);
@@ -34,21 +34,25 @@ const browser = await puppeteer.launch({
 const page = await browser.newPage();
 await page.setViewport({ width: W, height: H, deviceScaleFactor: 1 });
 await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'networkidle0' });
+// Let PBR textures decode fully onto GPU/SwiftShader
+await new Promise((r) => setTimeout(r, 1500));
 
 fs.mkdirSync('out/video', { recursive: true });
-const outSilent = 'out/video/silent.mp4';
+const outSilent = 'out/video/silent_v2.mp4';
+// Apply REAL temporal motion blur (`tmix`) straight in ffmpeg encode!
 const ff = spawn('ffmpeg', [
   '-y', '-v', 'error',
   '-f', 'image2pipe', '-vcodec', 'mjpeg', '-r', String(FPS), '-i', '-',
-  '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '19', '-pix_fmt', 'yuv420p',
+  '-vf', "tmix=frames=3:weights='0.18 0.30 0.52'",
+  '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p',
   outSilent,
 ], { stdio: ['pipe', 'inherit', 'inherit'] });
 
-console.log(`Rendering ${N} frames (${DUR.toFixed(2)}s @ ${FPS}fps, 1280x720) via ORIGINAL Three.js + GLSL...`);
+console.log(`Rendering ${N} ULTRA-REALISTIC v2 frames (${DUR.toFixed(2)}s @ ${FPS}fps, PBR + Planar Reflections + Bloom + Shadows + Motion Blur)...`);
 for (let i = 0; i < N; i++) {
   const t = i / FPS;
   await page.evaluate((tt, tot) => window.renderAt(tt, tot), t, DUR);
-  const buf = await page.screenshot({ type: 'jpeg', quality: 90 });
+  const buf = await page.screenshot({ type: 'jpeg', quality: 92 });
   if (!ff.stdin.write(buf)) await new Promise((r) => ff.stdin.once('drain', r));
   if (i % 120 === 0 || i === N - 1) console.log(`  Frame ${i + 1}/${N} (${((i + 1) / N * 100).toFixed(0)}%)`);
 }
@@ -56,4 +60,4 @@ ff.stdin.end();
 await new Promise((res, rej) => ff.on('close', (c) => (c === 0 ? res() : rej(new Error(`ffmpeg ${c}`)))));
 await browser.close();
 server.close();
-console.log('Silent 3D render DONE ->', outSilent);
+console.log('ULTRA v2 render DONE ->', outSilent);
