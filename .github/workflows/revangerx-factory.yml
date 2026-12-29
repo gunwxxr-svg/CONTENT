@@ -1,16 +1,17 @@
-name: RevangerX — Peak-Male Clip Vault & Edit Factory
+name: RevangerX — Beat-Synced Zero-Text Edit Factory
 
 on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "ingest = split raw videos into atomic Clip Vault, build_edit = assemble 1080x1920 edit, fetch_open = grab royalty-free clips + ingest, demo_test = end-to-end smoke test"
+        description: "build_edit = beat-synced edit (clean clips only), ingest = OCR+split raw clips, fetch_open = grab royalty-free clips + OCR ingest, list_sounds = show viral sounds in revangerx-sounds, demo_test = quick smoke test"
         type: choice
         default: "build_edit"
         options:
           - build_edit
           - ingest
           - fetch_open
+          - list_sounds
           - demo_test
       source_release_tag:
         description: "GitHub Release tag containing raw source chunk zips (for mode=ingest)"
@@ -20,18 +21,26 @@ on:
         description: "GitHub Release tag storing processed atomic Clip Vault"
         type: string
         default: "revangerx-vault"
+      sound_release_tag:
+        description: "GitHub Release tag where you drop latest viral IG/trending sounds (.mp3/.m4a/.wav)"
+        type: string
+        default: "revangerx-sounds"
+      sound_name:
+        description: "'latest' (newest uploaded sound) or partial filename from revangerx-sounds"
+        type: string
+        default: "latest"
       extra_source_url:
-        description: "Optional direct zip/mp4 URL (Google Drive/R2/etc.) to ingest"
+        description: "Optional direct zip/mp4 URL to ingest"
         type: string
         default: ""
       open_queries:
         description: "Comma-separated queries for mode=fetch_open"
         type: string
-        default: "workout gym,pushup training,boxing training,running athlete"
+        default: "gym workout,pushups,boxing training,weightlifting,running athlete"
       max_open_clips:
         description: "Max clips to download in mode=fetch_open"
         type: string
-        default: "6"
+        default: "8"
       mood:
         description: "Edit mood filter"
         type: choice
@@ -44,27 +53,24 @@ on:
           - anime_motivation
           - sports_legends
       format:
-        description: "short (18s, 5 clips) or full (60s, 14 clips)"
+        description: "short (18s) or full (45s)"
         type: choice
         default: "short"
         options:
           - short
           - full
-      clip_count:
-        description: "Number of clips (0 = auto)"
-        type: string
-        default: "0"
       target_duration:
         description: "Duration in seconds (0 = auto)"
         type: string
         default: "0"
       audio_mode:
-        description: "vault_random | custom_url | fish_free (FREE ONLY) | silent"
+        description: "release_sound = viral sound from revangerx-sounds | custom_url | vault_random | fish_free | silent"
         type: choice
-        default: "fish_free"
+        default: "release_sound"
         options:
-          - vault_random
+          - release_sound
           - custom_url
+          - vault_random
           - fish_free
           - silent
       custom_audio_url:
@@ -76,11 +82,40 @@ on:
         type: string
         default: ""
       quote_text:
-        description: "Optional overlay text 'HOOK | SUBLINE' (blank = random from peak_male_quotes.json)"
+        description: "Optional overlay text 'HOOK | SUBLINE' (blank = random)"
         type: string
         default: ""
+      quote_mode:
+        description: "hook_only = hook vanishes at beat drop | none = 100% pure clean video | full = persistent quote"
+        type: choice
+        default: "hook_only"
+        options:
+          - hook_only
+          - none
+          - full
+      clean_only:
+        description: "true = STRICTLY reject clips containing burned-in text/subtitles"
+        type: choice
+        default: "true"
+        options:
+          - "true"
+          - "false"
+      beat_sync:
+        description: "true = librosa BPM/onset/drop beat-synced cuts"
+        type: choice
+        default: "true"
+        options:
+          - "true"
+          - "false"
+      export_muted_copy:
+        description: "true = also export muted MP4 for native IG Trending Audio"
+        type: choice
+        default: "true"
+        options:
+          - "true"
+          - "false"
       publish_vault_release:
-        description: "Upload updated revangerx_vault.zip back to GitHub Release (true/false)"
+        description: "Upload updated revangerx_vault.zip back to GitHub Release"
         type: choice
         default: "false"
         options:
@@ -101,70 +136,25 @@ jobs:
         with:
           ref: revangerx
 
-      - name: Install system deps (ffmpeg, fonts, python3-pip)
+      - name: Install system deps (ffmpeg, tesseract-ocr, fonts, python3-pip)
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends ffmpeg fonts-dejavu-core fonts-liberation python3-pip
+          sudo apt-get install -y -qq --no-install-recommends \
+            ffmpeg tesseract-ocr tesseract-ocr-eng fonts-dejavu-core fonts-liberation python3-pip
 
-      - name: Install Python deps
+      - name: Install Python deps (librosa, soundfile, numpy, pillow, edge-tts)
         run: |
-          python3 -m pip install --break-system-packages -q numpy pillow edge-tts
+          python3 -m pip install --break-system-packages -q numpy pillow edge-tts librosa soundfile
 
-      - name: Mode=demo_test (generate multi-scene test reels -> ingest -> build_edit)
-        if: inputs.mode == 'demo_test'
+      - name: Mode=list_sounds
+        if: inputs.mode == 'list_sounds'
         env:
-          FISH_AUDIO_API_KEY: ${{ secrets.FISH_AUDIO_API_KEY }}
-          FISH_VOICE_ID: ${{ secrets.FISH_VOICE_ID }}
-          MOOD: ${{ inputs.mood }}
-          FORMAT: ${{ inputs.format }}
-          AUDIO_MODE: ${{ inputs.audio_mode }}
-          QUOTE_TEXT: ${{ inputs.quote_text }}
-          SCRIPT_TEXT: ${{ inputs.script_text }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SOUND_TAG: ${{ inputs.sound_release_tag }}
         run: |
-          mkdir -p _demo_raw out work_vault
-          # Build 2 synthetic multi-cut test reels (3 distinct color/motion scenes each) to test scene detection
-          ffmpeg -y -loglevel error \
-            -f lavfi -t 2.4 -i "testsrc2=size=720x1280:rate=30" \
-            -f lavfi -t 2.4 -i "mandelbrot=size=720x1280:rate=30" \
-            -f lavfi -t 2.4 -i "life=size=720x1280:rate=30:mold=10:ratio=0.35" \
-            -f lavfi -t 7.2 -i "aevalsrc=0.22*sin(2*PI*65*t)*(0.6+0.4*sin(2*PI*1.2*t)):s=44100" \
-            -filter_complex "[2:v]eq=brightness=-0.12:contrast=1.4[v2];[0:v][1:v][v2]concat=n=3:v=1:a=0[vout]" \
-            -map "[vout]" -map 3:a -c:v libx264 -preset veryfast -pix_fmt yuv420p -c:a aac \
-            _demo_raw/demo_gym_workout_mix.mp4
-          ffmpeg -y -loglevel error \
-            -f lavfi -t 2.2 -i "smptehdbars=size=720x1280:rate=30" \
-            -f lavfi -t 2.2 -i "cellauto=size=720x1280:rate=30:rule=110" \
-            -f lavfi -t 2.2 -i "color=c=0x111520:size=720x1280:rate=30" \
-            -filter_complex "[2:v]drawbox=x=120:y=420:w=480:h=440:color=0xd4a843@0.9:t=fill[v2];[0:v][1:v][v2]concat=n=3:v=1:a=0[vout]" \
-            -map "[vout]" -c:v libx264 -preset veryfast -pix_fmt yuv420p \
-            _demo_raw/demo_dark_aura_discipline.mp4
+          gh release view "$SOUND_TAG" --repo "${{ github.repository }}" --json assets || echo "No release '$SOUND_TAG' yet — create it and upload viral .mp3/.m4a/.wav tracks!"
 
-          python3 scripts/ingest_vault.py \
-            --source-dir _demo_raw \
-            --vault-dir work_vault \
-            --scene-threshold 0.25 \
-            --min-clip 1.0 \
-            --max-clip 4.0
-
-          python3 scripts/build_edit.py \
-            --vault-dir work_vault \
-            --quotes quotes/peak_male_quotes.json \
-            --history out/used_history.json \
-            --mood "$MOOD" \
-            --format "$FORMAT" \
-            --target-duration 12 \
-            --clip-count 4 \
-            --audio-mode "$AUDIO_MODE" \
-            --quote-text "$QUOTE_TEXT" \
-            --script-text "$SCRIPT_TEXT" \
-            --out out/final_edit.mp4 \
-            --contact-sheet out/contact_sheet.jpg
-
-          cp work_vault/catalog.json out/vault_catalog.json
-          cp -r work_vault/sheets out/vault_sheets
-          ls -lh out/ out/vault_sheets/
-
-      - name: Mode=fetch_open (royalty-free clips -> ingest)
+      - name: Mode=fetch_open (clean royalty-free clips -> OCR ingest)
         if: inputs.mode == 'fetch_open'
         env:
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
@@ -189,12 +179,12 @@ jobs:
           cp raw_open/open_manifest.json out/open_manifest.json || true
           cp -r work_vault/sheets out/vault_sheets
           if [ "$PUBLISH_VAULT" = "true" ]; then
-            gh release view "$VAULT_TAG" >/dev/null 2>&1 || gh release create "$VAULT_TAG" --title "RevangerX Atomic Clip Vault" --notes "Processed muted atomic clips + audio vault + catalogs"
+            gh release view "$VAULT_TAG" >/dev/null 2>&1 || gh release create "$VAULT_TAG" --title "RevangerX Atomic Clip Vault" --notes "OCR-checked clean atomic clips + audio vault"
             gh release upload "$VAULT_TAG" out/revangerx_vault_open.zip --clobber
           fi
           ls -lh out/
 
-      - name: Mode=ingest (process raw sources from Release / URL -> atomic Clip Vault)
+      - name: Mode=ingest (OCR text check + bar crop + scene split -> Clip Vault)
         if: inputs.mode == 'ingest'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -218,26 +208,31 @@ jobs:
           cp work_vault/audio_catalog.json out/audio_catalog.json
           cp -r work_vault/sheets out/vault_sheets
           if [ "$PUBLISH_VAULT" = "true" ]; then
-            gh release view "$VAULT_TAG" >/dev/null 2>&1 || gh release create "$VAULT_TAG" --title "RevangerX Atomic Clip Vault" --notes "Processed muted atomic clips + audio vault + catalogs"
+            gh release view "$VAULT_TAG" >/dev/null 2>&1 || gh release create "$VAULT_TAG" --title "RevangerX Atomic Clip Vault" --notes "OCR-checked clean atomic clips + audio vault"
             gh release upload "$VAULT_TAG" out/revangerx_vault.zip --clobber
           fi
           ls -lh out/
 
-      - name: Mode=build_edit (download vault -> assemble original 1080x1920 edit)
+      - name: Mode=build_edit (clean clips + beat-sync viral sound -> 1080x1920 MP4)
         if: inputs.mode == 'build_edit'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           FISH_AUDIO_API_KEY: ${{ secrets.FISH_AUDIO_API_KEY }}
           FISH_VOICE_ID: ${{ secrets.FISH_VOICE_ID }}
           VAULT_TAG: ${{ inputs.vault_release_tag }}
+          SOUND_TAG: ${{ inputs.sound_release_tag }}
+          SOUND_NAME: ${{ inputs.sound_name }}
           MOOD: ${{ inputs.mood }}
           FORMAT: ${{ inputs.format }}
-          CLIP_COUNT: ${{ inputs.clip_count }}
           TARGET_DUR: ${{ inputs.target_duration }}
           AUDIO_MODE: ${{ inputs.audio_mode }}
           CUSTOM_AUDIO_URL: ${{ inputs.custom_audio_url }}
           SCRIPT_TEXT: ${{ inputs.script_text }}
           QUOTE_TEXT: ${{ inputs.quote_text }}
+          QUOTE_MODE: ${{ inputs.quote_mode }}
+          CLEAN_ONLY: ${{ inputs.clean_only }}
+          BEAT_SYNC: ${{ inputs.beat_sync }}
+          EXPORT_MUTED: ${{ inputs.export_muted_copy }}
         run: |
           mkdir -p work_vault out _vault_dl
           gh release download "$VAULT_TAG" --repo "${{ github.repository }}" --dir _vault_dl --pattern "*.zip" --clobber
@@ -251,14 +246,44 @@ jobs:
             --history out/used_history.json \
             --mood "$MOOD" \
             --format "$FORMAT" \
-            --clip-count "$CLIP_COUNT" \
             --target-duration "$TARGET_DUR" \
             --audio-mode "$AUDIO_MODE" \
+            --sound-release-tag "$SOUND_TAG" \
+            --sound-name "$SOUND_NAME" \
+            --repo "${{ github.repository }}" \
             --custom-audio-url "$CUSTOM_AUDIO_URL" \
             --script-text "$SCRIPT_TEXT" \
             --quote-text "$QUOTE_TEXT" \
+            --quote-mode "$QUOTE_MODE" \
+            --clean-only "$CLEAN_ONLY" \
+            --beat-sync "$BEAT_SYNC" \
+            --export-muted-copy "$EXPORT_MUTED" \
             --out out/final_edit.mp4 \
             --contact-sheet out/contact_sheet.jpg
+          ls -lh out/
+
+      - name: Mode=demo_test (verify OCR gate + librosa beat-sync end-to-end)
+        if: inputs.mode == 'demo_test'
+        run: |
+          mkdir -p _demo_raw work_vault out
+          # 1 clean clip + 1 clip with burned-in text to PROVE OCR catches text
+          ffmpeg -y -loglevel error -f lavfi -t 3.0 -i "gradients=size=720x1280:rate=30:c0=0x111522:c1=0x443322:speed=0.05" \
+            -c:v libx264 -preset veryfast -pix_fmt yuv420p _demo_raw/demo_clean_gym.mp4
+          ffmpeg -y -loglevel error -f lavfi -t 3.0 -i "color=c=0x141418:size=720x1280:rate=30" \
+            -vf "drawtext=text='BE AGRESSIVE':fontsize=72:fontcolor=white:x=(w-text_w)/2:y=(h-text_h)/2" \
+            -c:v libx264 -preset veryfast -pix_fmt yuv420p _demo_raw/demo_dirty_text_gym.mp4
+          python3 scripts/ingest_vault.py --source-dir _demo_raw --vault-dir work_vault
+          python3 scripts/build_edit.py \
+            --vault-dir work_vault \
+            --audio-mode silent \
+            --target-duration 12 \
+            --quote-mode hook_only \
+            --clean-only true \
+            --beat-sync true \
+            --out out/final_edit.mp4 \
+            --contact-sheet out/contact_sheet.jpg
+          cp work_vault/catalog.json out/vault_catalog.json
+          cp -r work_vault/sheets out/vault_sheets
           ls -lh out/
 
       - name: Upload RevangerX artifacts
@@ -268,7 +293,9 @@ jobs:
           name: revangerx-${{ inputs.mode }}-${{ github.run_id }}
           path: |
             out/final_edit.mp4
+            out/final_edit_muted_for_ig.mp4
             out/contact_sheet.jpg
+            out/beat_map.json
             out/edit_meta.json
             out/used_history.json
             out/vault_catalog.json
