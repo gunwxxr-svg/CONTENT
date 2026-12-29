@@ -4,13 +4,18 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "demo = showcase render, render = episode shots.json, bg_preview = preview custom backgrounds"
+        description: "episode = multi-voice Hindi episode, demo = showcase render, render = episode shots.json, bg_preview = preview custom backgrounds"
         type: choice
-        default: "demo"
+        default: "episode"
         options:
+          - episode
           - demo
           - render
           - bg_preview
+      episode_path:
+        description: "Path to episode.json (for mode=episode)"
+        type: string
+        default: "episodes/ep01_school_badmashi/episode.json"
       shots_path:
         description: "Path to shots.json (for mode=render)"
         type: string
@@ -96,6 +101,23 @@ jobs:
               br.close()
           PY
           ls -lh out/bgs/
+
+      - name: Produce multi-character Hindi episode (mode=episode)
+        if: inputs.mode == 'episode'
+        env:
+          FISH_AUDIO_API_KEY: ${{ secrets.FISH_AUDIO_API_KEY }}
+          FISH_VOICE_ID_HTR: ${{ secrets.FISH_VOICE_ID_HTR }}
+          EP_PATH: ${{ inputs.episode_path }}
+        run: |
+          mkdir -p out/sfx
+          python3 scripts/build_sfx_pack.py --out out/sfx
+          python3 scripts/multi_voice_episode.py \
+            --episode "$EP_PATH" \
+            --sfx-dir out/sfx \
+            --out out/htr_episode.mp4 \
+            --contact-sheet out/contact_sheet.jpg \
+            --run-check
+          ls -lh out/
 
       - name: Render episode / demo + contact sheet + check.py QA
         if: inputs.mode == 'demo' || inputs.mode == 'render'
