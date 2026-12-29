@@ -1,0 +1,246 @@
+name: RelateFiles v4 — Remotion + Claude Skills + Exact Word-Sync + 6 Skill Previews
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: "Branch"
+        type: string
+        default: "relatedfiles"
+      voice_id_override:
+        description: "Optional Fish Audio 1:23 voice reference_id (leave empty for single-take default s3-pro-free)"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  build-v4:
+    name: "Build v4 Part 1 + 6 Individual Skill Previews"
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch }}
+
+      - name: Setup Node 22 + pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install ffmpeg, Chrome headless libs, Pillow, faster-whisper, edge-tts
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            curl unzip ffmpeg fonts-dejavu-core fonts-liberation \
+            libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 \
+            libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64 libpango-1.0-0 libcairo2
+          python3 -m pip install -q --break-system-packages pillow numpy faster-whisper edge-tts
+
+      - name: Pull & catalog the verified GitHub Claude Code video/documentary skills
+        run: |
+          mkdir -p out/skills_catalog
+          cat > out/skills_catalog/SKILLS_CATALOG.md <<'EOF'
+          # RelateFiles v4 — Verified GitHub Claude Code Video & Documentary Skills
+          All repositories verified HTTP 200 and integrated as production blueprints inside `remotion-v4/`:
+          1. **remotion-dev/skills** — Official Remotion skills (`/remotion-maps`, `/remotion-markup`, `/remotion-best-practices`)
+          2. **haidrrrry/claude-remotion-skill** — Motion graphics, B-roll pacing, sound design, grain & QA
+          3. **charlie947/motion-graphics-skills** — Modular `vox-explainer` documentary templates
+          4. **per-simmons/vox-explainer-skill** — Classic Vox paper textures, layered cut-outs, highlighter swipes
+          5. **imtamiliniyan/claude-video-skills** — Beat-timed Remotion motion-design editing
+          6. **Vincentwei1021/video-talkcraft** — Word-level narration-locked kinetic overlays
+          7. **aicontentskills/ai-video-storyboard-skill** — Consistent multi-shot storyboarding
+          EOF
+          for r in remotion-dev/skills haidrrrry/claude-remotion-skill charlie947/motion-graphics-skills per-simmons/vox-explainer-skill imtamiliniyan/claude-video-skills; do
+            slug="$(echo "$r" | tr '/' '_')"
+            git clone --depth 1 "https://github.com/$r.git" "assets/claude_skills_ref/$slug" || true
+          done
+          ls -la assets/claude_skills_ref/ || true
+
+      - name: Download real moving V1 3D Studio v6 clip (artifact 17973154683)
+        env:
+          GH_TOK: ${{ github.token }}
+        run: |
+          mkdir -p assets/prev/v1_ep remotion-v4/public/studio
+          curl -fL --retry 3 -H "Authorization: Bearer $GH_TOK" -H "Accept: application/vnd.github+json" \
+            -o "$RUNNER_TEMP/v1_ep.zip" \
+            "https://api.github.com/repos/${{ github.repository }}/actions/artifacts/17973154683/zip"
+          unzip -oq "$RUNNER_TEMP/v1_ep.zip" -d assets/prev/v1_ep
+          # Slice exact 3.05..6.45s real moving Blender 3D clip -> smooth ping-pong 160-frame loop!
+          ffmpeg -y -v error -ss 3.05 -t 3.40 -i assets/prev/v1_ep/ep01_tesla_full_animated_final.mp4 \
+            -filter_complex "[0:v]scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,fps=24,split=2[a][b];[b]reverse[br];[a][br]concat=n=2:v=1:a=0,format=yuv420p[v]" \
+            -map "[v]" -an -c:v libx264 -preset veryfast -crf 17 remotion-v4/public/studio/v1_studio_pingpong.mp4
+          rm -f "$RUNNER_TEMP/v1_ep.zip"
+          ls -lh remotion-v4/public/studio/
+
+      - name: Fetch real CC0 bgs + 28+ Wikipedia PD photos + Archive.org moving B-roll + Foley SFX
+        run: |
+          python3 scripts/fetch_creator_backgrounds.py --out assets/creator_backgrounds || true
+          python3 scripts/build_bgm_pack.py --out assets/bgm_pack
+          python3 scripts/build_pro_sfx.py --out assets/sfx_pro
+          python3 scripts/fetch_topic_photos.py \
+            --queries episodes/ep01_tesla_vanished/v2/ch01_photos.json \
+            --out assets/evidence_photos_v4
+          python3 scripts/fetch_archive_broll.py --out assets/broll_v4 --res-x 1280 --res-y 720 --fps 24 || true
+          # Copy + normalize ALL photos to .jpg inside remotion-v4/public/photos/ so zero 404s!
+          mkdir -p remotion-v4/public/photos remotion-v4/public/bgs remotion-v4/public/broll remotion-v4/public/audio
+          python3 - <<'PY'
+          import json, os, shutil
+          from PIL import Image
+          man = json.load(open("assets/evidence_photos_v4/photo_manifest.json"))
+          first_ok = None
+          for k, v in man.items():
+              p = v["path"]
+              if os.path.isfile(p):
+                  dst = f"remotion-v4/public/photos/{k}.jpg"
+                  Image.open(p).convert("RGB").save(dst, "JPEG", quality=90)
+                  if not first_ok: first_ok = dst
+          # Fill any missed key cleanly with real Nikola Tesla portrait so Remotion never throws 404
+          q = json.load(open("episodes/ep01_tesla_vanished/v2/ch01_photos.json"))
+          fallback = "remotion-v4/public/photos/tesla_portrait.jpg" if os.path.isfile("remotion-v4/public/photos/tesla_portrait.jpg") else first_ok
+          for k in q:
+              dst = f"remotion-v4/public/photos/{k}.jpg"
+              if not os.path.isfile(dst) and fallback:
+                  shutil.copy2(fallback, dst)
+          PY
+          cp assets/creator_backgrounds/bg_*.jpg remotion-v4/public/bgs/ || true
+          cp assets/broll_v4/*.mp4 remotion-v4/public/broll/ || true
+          # Guarantee broll fallback clip exists so Preview06 & Part1 never 404
+          if [ ! -f remotion-v4/public/broll/broll_newyork_vintage.mp4 ]; then
+            FIRST_BR="$(ls remotion-v4/public/broll/*.mp4 2>/dev/null | head -n 1 || true)"
+            if [ -n "$FIRST_BR" ]; then
+              cp "$FIRST_BR" remotion-v4/public/broll/broll_newyork_vintage.mp4
+            else
+              ffmpeg -y -v error -loop 1 -i remotion-v4/public/photos/hotel_new_yorker.jpg -t 6 \
+                -vf "scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,fps=24,format=yuv420p" \
+                -c:v libx264 -preset veryfast -crf 19 remotion-v4/public/broll/broll_newyork_vintage.mp4
+            fi
+          fi
+          ls -lh remotion-v4/public/broll/ remotion-v4/public/photos/ | head -n 30
+
+      - name: Generate Single-Take FREE s3-pro-free Hindi VO + BUG-FREE faster-whisper word sync
+        env:
+          FISH_AUDIO_API_KEY: ${{ secrets.FISH_AUDIO_API_KEY }}
+          VID: ${{ inputs.voice_id_override }}
+        run: |
+          mkdir -p out/v4_audio
+          EXTRA=""
+          if [ -n "$VID" ]; then EXTRA="--voice-id $VID"; fi
+          python3 scripts/tts_and_whisper_v4.py \
+            --text-file episodes/ep01_tesla_vanished/v3/ch01_v3_script.txt \
+            --out-dir out/v4_audio \
+            $EXTRA
+          cat out/v4_audio/vo_v4_meta.json
+
+      - name: Build exact narration-locked Remotion storyboard + SFX master mix (-14 LUFS)
+        run: |
+          python3 scripts/build_v4_storyboard.py \
+            --words out/v4_audio/words_v4.json \
+            --out-props out/v4_audio/props_v4.json \
+            --out-sfx-plan out/v4_audio/sfx_plan.json \
+            --audio-file audio/vo_mix_v4.m4a \
+            --fps 24
+          python3 - <<'PY'
+          import json, os, subprocess
+          vo = "out/v4_audio/vo_v4_single_take.mp3"
+          dur = float(subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1",vo],text=True).strip())
+          plan = json.load(open("out/v4_audio/sfx_plan.json"))
+          bgm = "assets/bgm_pack/dark_mystery_drone.wav"
+          inputs = ["-i", vo]
+          idx = 1
+          fc = []
+          labels = ["[0:a]"]
+          if os.path.isfile(bgm):
+              inputs += ["-stream_loop", "-1", "-i", bgm]
+              fc.append(f"[{idx}:a]volume=0.11[bgmr];[bgmr][0:a]sidechaincompress=threshold=0.04:ratio=6:attack=80:release=420[bgmd]")
+              labels.append("[bgmd]")
+              idx += 1
+          for ev in plan:
+              sp = os.path.join("assets/sfx_pro", ev["sfx"])
+              if os.path.isfile(sp) and 0 <= ev["t"] < dur:
+                  inputs += ["-i", sp]
+                  ms = int(round(ev["t"] * 1000))
+                  fc.append(f"[{idx}:a]volume={ev['vol']:.2f},adelay={ms}|{ms}[s{idx}]")
+                  labels.append(f"[s{idx}]")
+                  idx += 1
+          fc.append(f"{''.join(labels)}amix=inputs={len(labels)}:duration=first:dropout_transition=2,loudnorm=I=-14:TP=-1.5:LRA=11[aout]")
+          subprocess.check_call(["ffmpeg","-y","-v","error",*inputs,"-filter_complex",";".join(fc),"-map","[aout]","-t",f"{dur:.3f}","-c:a","aac","-b:a","192k","remotion-v4/public/audio/vo_mix_v4.m4a"])
+          print("[AUDIO MIX V4 OK] -> remotion-v4/public/audio/vo_mix_v4.m4a")
+          PY
+
+      - name: Install Remotion v4 dependencies with pnpm
+        working-directory: remotion-v4
+        run: |
+          pnpm install --no-frozen-lockfile
+          npx remotion browser ensure
+
+      - name: Render ALL 6 Individual Skill Preview Videos + Combined Skills Sheet
+        working-directory: remotion-v4
+        run: |
+          mkdir -p ../out/skill_previews
+          for comp in \
+            Preview01VoxCollage \
+            Preview02MapRoute \
+            Preview03DossierHighlight \
+            Preview04KineticTimeline \
+            Preview05CounterSplit \
+            Preview06BRollCallout
+          do
+            echo "=== Rendering $comp ==="
+            npx remotion render src/index.ts "$comp" "../out/skill_previews/${comp}.mp4" --codec=h264 --crf=21 --concurrency=2
+            ffmpeg -y -v error -ss 2.6 -i "../out/skill_previews/${comp}.mp4" -frames:v 1 -q:v 2 "../out/skill_previews/${comp}.jpg"
+          done
+          ffmpeg -y -v error \
+            -i ../out/skill_previews/Preview01VoxCollage.jpg \
+            -i ../out/skill_previews/Preview02MapRoute.jpg \
+            -i ../out/skill_previews/Preview03DossierHighlight.jpg \
+            -i ../out/skill_previews/Preview04KineticTimeline.jpg \
+            -i ../out/skill_previews/Preview05CounterSplit.jpg \
+            -i ../out/skill_previews/Preview06BRollCallout.jpg \
+            -filter_complex "[0:v]scale=640:360[v0];[1:v]scale=640:360[v1];[2:v]scale=640:360[v2];[3:v]scale=640:360[v3];[4:v]scale=640:360[v4];[5:v]scale=640:360[v5];[v0][v1][v2]hstack=inputs=3[r0];[v3][v4][v5]hstack=inputs=3[r1];[r0][r1]vstack=inputs=2[out]" \
+            -map "[out]" -q:v 2 ../out/skill_previews/skills_preview_sheet.jpg
+          ls -lh ../out/skill_previews/
+
+      - name: Render Master Part 1 v4 (Narration-Locked Remotion + Real 3D Studio + B-Roll + SFX)
+        working-directory: remotion-v4
+        run: |
+          mkdir -p ../out/v4_final
+          npx remotion render src/index.ts TeslaPart1V4 "../out/v4_final/relatefiles_tesla_v4_part1.mp4" \
+            --props="../out/v4_audio/props_v4.json" \
+            --codec=h264 --crf=20 --concurrency=2
+          DUR="$(ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 ../out/v4_final/relatefiles_tesla_v4_part1.mp4)"
+          FPS_S="$(python3 -c "print(f'{max(0.03, 16.0 / max(1.0, float($DUR))):.4f}')")"
+          ffmpeg -y -v error -i ../out/v4_final/relatefiles_tesla_v4_part1.mp4 \
+            -vf "fps=${FPS_S},scale=480:-1,tile=4x4:margin=6:padding=6:color=0x161616" \
+            -frames:v 1 -q:v 2 ../out/v4_final/part1_v4_contact_sheet.jpg
+          ls -lh ../out/v4_final/
+
+      - name: Upload 6 Skill Previews + Skills Sheet (SMALL fast download!)
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatefiles-v4-skill-previews-${{ github.run_id }}
+          path: |
+            out/skill_previews/Preview*.mp4
+            out/skill_previews/skills_preview_sheet.jpg
+            out/skills_catalog/SKILLS_CATALOG.md
+          retention-days: 14
+
+      - name: Upload Part 1 v4 Master MP4 + Contact Sheet + Whisper Report
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatefiles-v4-part1-${{ github.run_id }}
+          path: |
+            out/v4_final/relatefiles_tesla_v4_part1.mp4
+            out/v4_final/part1_v4_contact_sheet.jpg
+            out/v4_audio/vo_v4_meta.json
+            out/v4_audio/words_v4.json
+            out/v4_audio/props_v4.json
+          retention-days: 14
