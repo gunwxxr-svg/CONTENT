@@ -12,7 +12,7 @@ const N = Math.round(DUR * FPS);
 const mime = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.jpg': 'image/jpeg', '.png': 'image/png', '.json': 'application/json' };
 const server = http.createServer((req, res) => {
   const urlPath = (req.url || '/').split('?')[0];
-  const fileP = path.join(process.cwd(), urlPath === '/' ? 'scene_v2.html' : urlPath);
+  const fileP = path.join(process.cwd(), urlPath === '/' ? 'scene_bazaar.html' : urlPath);
   if (fs.existsSync(fileP) && fs.statSync(fileP).isFile()) {
     res.writeHead(200, { 'Content-Type': mime[path.extname(fileP)] || 'application/octet-stream' });
     fs.createReadStream(fileP).pipe(res);
@@ -32,14 +32,14 @@ const browser = await puppeteer.launch({
   ],
 });
 const page = await browser.newPage();
+page.on('pageerror', (e) => console.error('[PAGEERR]', e.message));
+page.on('console', (m) => { if (m.type() === 'error') console.error('[CONSOLE ERR]', m.text()); });
 await page.setViewport({ width: W, height: H, deviceScaleFactor: 1 });
 await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'networkidle0' });
-// Let PBR textures decode fully onto GPU/SwiftShader
-await new Promise((r) => setTimeout(r, 1500));
+await new Promise((r) => setTimeout(r, 1800));
 
 fs.mkdirSync('out/video', { recursive: true });
-const outSilent = 'out/video/silent_v2.mp4';
-// Apply REAL temporal motion blur (`tmix`) straight in ffmpeg encode!
+const outSilent = 'out/video/silent_bazaar.mp4';
 const ff = spawn('ffmpeg', [
   '-y', '-v', 'error',
   '-f', 'image2pipe', '-vcodec', 'mjpeg', '-r', String(FPS), '-i', '-',
@@ -48,7 +48,7 @@ const ff = spawn('ffmpeg', [
   outSilent,
 ], { stdio: ['pipe', 'inherit', 'inherit'] });
 
-console.log(`Rendering ${N} ULTRA-REALISTIC v2 frames (${DUR.toFixed(2)}s @ ${FPS}fps, PBR + Planar Reflections + Bloom + Shadows + Motion Blur)...`);
+console.log(`Rendering ${N} ULTRA BAZAAR frames (${DUR.toFixed(2)}s @ ${FPS}fps, PBR + Planar Canal Reflections + Bloom + Shadows + Humans + Animals + Motion Blur)...`);
 for (let i = 0; i < N; i++) {
   const t = i / FPS;
   await page.evaluate((tt, tot) => window.renderAt(tt, tot), t, DUR);
@@ -60,4 +60,4 @@ ff.stdin.end();
 await new Promise((res, rej) => ff.on('close', (c) => (c === 0 ? res() : rej(new Error(`ffmpeg ${c}`)))));
 await browser.close();
 server.close();
-console.log('ULTRA v2 render DONE ->', outSilent);
+console.log('ULTRA BAZAAR render DONE ->', outSilent);

@@ -1,14 +1,15 @@
-"""Fetch real CC0 PBR textures (Diffuse, Normal, Roughness) from Poly Haven API for zero-cartoon realism."""
+"""Fetch 5 real CC0 Poly Haven PBR texture sets (Diffuse, Normal, Roughness) for the 3D Bazaar."""
 import json
 import os
 import urllib.request
 
-UA = "LighthouseV2PBR/1.0 (CC0 Poly Haven asset loader)"
+UA = "BazaarUltraPBR/1.0 (CC0 Poly Haven asset loader)"
 ASSETS = {
-    "rock": ["aerial_rocks_02", "rock_06", "cliff_side"],
-    "stone": ["castle_wall_varriation", "grey_plaster", "concrete_wall_08"],
+    "cobble": ["cobblestone_floor_04", "cobblestone_paving", "stone_paving"],
+    "plaster": ["yellow_plaster", "sandstone_cracks", "beige_wall_001"],
     "wood": ["dark_wooden_planks", "weathered_planks", "wood_table"],
-    "red_metal": ["rusty_metal_02", "red_brick_03", "painted_plaster_wall"],
+    "terracotta": ["clay_roof_tiles_02", "red_brick_03", "roof_tiles_14"],
+    "burlap": ["hessian_230", "fabric_pattern_07", "jute_sack"],
 }
 
 
