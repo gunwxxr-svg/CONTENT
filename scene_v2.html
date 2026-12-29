@@ -122,7 +122,8 @@ const sky = new THREE.Mesh(
         float cMask = smoothstep(0.36, 0.80, cl*0.7 + cl2*0.3);
         vec3 cloudDark = mix(vec3(0.03,0.055,0.095), vec3(0.32,0.22,0.20), uDawn);
         vec3 cloudRim = mix(vec3(0.24,0.34,0.48), vec3(1.15,0.68,0.34), uDawn);
-        col = mix(col, mix(cloudDark, cloudRim, smoothstep(0.58,0.92,cl2)), cMask*0.82);
+        float hFade = smoothstep(0.03, 0.26, y);
+        col = mix(col, mix(cloudDark, cloudRim, smoothstep(0.58,0.92,cl2)), cMask*0.82*hFade);
         // Moon / rising sun disc
         vec3 mDir = normalize(vec3(-0.36, mix(0.34, 0.14, uDawn), -0.88));
         float sunD = max(0.0, dot(d, mDir));
@@ -184,14 +185,14 @@ const ocean = new THREE.Mesh(
         ruv += N.xz * 0.042;
         ruv = clamp(ruv, 0.002, 0.998);
         vec3 refl = texture2D(uReflTex, ruv).rgb;
-        vec3 deep = mix(vec3(0.012,0.032,0.068), vec3(0.04,0.095,0.16), uDawn);
+        vec3 deep = mix(vec3(0.006,0.018,0.042), vec3(0.03,0.075,0.13), uDawn);
         vec3 col = mix(deep, refl * 1.12, fres * 0.88);
         // Crisp foam crests
         float foam = smoothstep(0.92, 1.65, vWave);
         col += vec3(0.55, 0.64, 0.72) * foam * 0.42;
         // Beam specular sheen on wet water
         float align = pow(max(0.0, dot(normalize(vWorld.xz + 0.001), normalize(uBeamDir.xz))), 24.0);
-        col += vec3(1.15, 0.85, 0.40) * align * exp(-length(vWorld.xz)*0.022) * 1.15 * uBeamOn;
+        col += vec3(1.05, 0.78, 0.36) * align * exp(-length(vWorld.xz)*0.022) * 0.85 * uBeamOn;
         // Orange torch shimmer
         col += vec3(1.1, 0.36, 0.09) * exp(-length(vWorld.xz - uTorchPos.xz)*0.052) * 1.1 * uTorchOn;
         // Exponential coastal fog blend
@@ -204,9 +205,12 @@ const ocean = new THREE.Mesh(
 scene.add(ocean);
 
 // === DYNAMIC LIGHTS + REAL-TIME PCF SOFT SHADOWS ===
-const hemi = new THREE.HemisphereLight(0x5577a6, 0x0b1018, 0.55);
+const hemi = new THREE.HemisphereLight(0x7ca2d4, 0x162230, 1.15);
 scene.add(hemi);
-const moonLight = new THREE.DirectionalLight(0xa2c4f0, 1.55);
+const fillLight = new THREE.DirectionalLight(0x567ba8, 0.78);
+fillLight.position.set(55, 28, 62);
+scene.add(fillLight);
+const moonLight = new THREE.DirectionalLight(0xb2d2f8, 2.35);
 moonLight.position.set(-48, 62, -68);
 moonLight.castShadow = true;
 moonLight.shadow.mapSize.set(2048, 2048);
@@ -429,7 +433,17 @@ for (let i = 0; i < EMB_N; i++) {
   embPos.set([tp.x + (Math.random() - 0.5) * 2.5, tp.y + Math.random() * 14, tp.z + (Math.random() - 0.5) * 2.5], i * 3);
 }
 embGeo.setAttribute('position', new THREE.BufferAttribute(embPos, 3));
-const embMat = new THREE.PointsMaterial({ color: 0xff8228, size: 0.36, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
+function makeGlowSprite(inner, outer) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+  const cx = cv.getContext('2d');
+  const g = cx.createRadialGradient(32, 32, 1, 32, 32, 31);
+  g.addColorStop(0.0, inner); g.addColorStop(0.35, outer); g.addColorStop(1.0, 'rgba(0,0,0,0)');
+  cx.fillStyle = g; cx.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(cv); tex.needsUpdate = true; return tex;
+}
+const emberSprite = makeGlowSprite('rgba(255,235,170,1)', 'rgba(255,110,25,0.65)');
+const dustSprite = makeGlowSprite('rgba(255,244,210,0.9)', 'rgba(255,210,140,0.28)');
+const embMat = new THREE.PointsMaterial({ color: 0xff9438, map: emberSprite, size: 0.85, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false });
 scene.add(new THREE.Points(embGeo, embMat));
 
 const DUST_N = 520;
@@ -439,7 +453,7 @@ for (let i = 0; i < DUST_N; i++) {
   dustPos.set([(Math.random() - 0.5) * 90, 6 + Math.random() * 34, (Math.random() - 0.5) * 90], i * 3);
 }
 dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
-const dustMat = new THREE.PointsMaterial({ color: 0xffe0a8, size: 0.28, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
+const dustMat = new THREE.PointsMaterial({ color: 0xffe6b8, map: dustSprite, size: 0.62, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false });
 scene.add(new THREE.Points(dustGeo, dustMat));
 
 // === LIGHTNING BOLT JAGGED LINE ===
@@ -453,7 +467,7 @@ scene.add(new THREE.Line(boltGeo, boltMat));
 // === POST-PROCESSING: EFFECT COMPOSER + UNREAL BLOOM + CINEMA COLOR GRADE / VIGNETTE / GRAIN ===
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloomPass = new UnrealBloomPass(new THREE.Vector2(W, H), 0.68, 0.52, 0.80);
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(W, H), 0.44, 0.46, 0.82);
 composer.addPass(bloomPass);
 
 const gradePass = new ShaderPass({
@@ -463,20 +477,26 @@ const gradePass = new ShaderPass({
     uniform sampler2D tDiffuse; uniform float uTime, uDawn; varying vec2 vUv;
     float hash(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
     void main(){
-      vec3 c = texture2D(tDiffuse, vUv).rgb;
-      // Teal-and-amber Fincher/Deakins color grading
+      vec3 c = max(texture2D(tDiffuse, vUv).rgb, vec3(0.0)) * 0.92;
+      // ACES Filmic tone mapping (eliminates HDR wrap/overflow: golden whites stay golden!)
+      c = (c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14);
+      c = clamp(c, 0.0, 1.0);
+      // Subtle Fincher/Deakins teal-and-amber grading
       float luma = dot(c, vec3(0.299, 0.587, 0.114));
-      vec3 shadows = mix(vec3(0.02, 0.05, 0.085), vec3(0.05, 0.03, 0.02), uDawn);
-      vec3 highs = mix(vec3(1.10, 0.99, 0.88), vec3(1.18, 0.96, 0.78), uDawn);
-      c = mix(c + shadows * (1.0 - luma), c * highs, smoothstep(0.25, 0.95, luma));
-      // Subtle S-curve contrast
-      c = clamp(c * c * (3.0 - 2.0 * c) * 0.25 + c * 0.82, 0.0, 1.0);
+      vec3 shadows = mix(vec3(0.005, 0.016, 0.034), vec3(0.032, 0.018, 0.012), uDawn);
+      vec3 highs = mix(vec3(1.06, 0.99, 0.90), vec3(1.14, 0.96, 0.80), uDawn);
+      c = mix(c + shadows * (1.0 - luma), c * highs, smoothstep(0.28, 0.92, luma));
+      c = clamp(c, 0.0, 1.0);
+      // Safe clamped S-curve contrast (c is guaranteed in [0,1]!)
+      c = mix(c, c * c * (3.0 - 2.0 * c), 0.42);
+      // Linear -> sRGB encoding
+      c = pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
       // Crisp cinematic radial vignette
       float d = length((vUv - vec2(0.5)) * vec2(1.22, 1.0));
-      c *= smoothstep(0.95, 0.34, d);
+      c *= smoothstep(0.98, 0.36, d);
       // Subtle organic 35mm film grain
-      c += (hash(vUv * vec2(1280.0, 720.0) + uTime * 37.0) - 0.5) * 0.026;
-      gl_FragColor = vec4(c, 1.0);
+      c += (hash(vUv * vec2(1280.0, 720.0) + uTime * 37.0) - 0.5) * 0.022;
+      gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
     }`,
 });
 composer.addPass(gradePass);
@@ -499,7 +519,7 @@ window.renderAt = (t, total) => {
   const l2 = Math.exp(-Math.pow((p - 0.56) * 65, 2));
   const flash = Math.min(1.0, l1 + l2 * 0.85);
   skyU.uLightning.value = flash * 0.9;
-  lightningLight.intensity = flash * 5.5;
+  lightningLight.intensity = flash * 2.4;
   boltMat.opacity = flash > 0.2 ? flash : 0.0;
 
   // Lighthouse beam ON/OFF choreography
@@ -509,8 +529,8 @@ window.renderAt = (t, total) => {
   beamOuterMat.uniforms.uOn.value = beamOn;
   beamInnerMat.uniforms.uOn.value = beamOn;
   beamSpot.intensity = 260 * beamOn;
-  glassMat.emissiveIntensity = 0.25 + 3.6 * beamOn;
-  fresnel.material.emissiveIntensity = 0.3 + 6.5 * beamOn;
+  glassMat.emissiveIntensity = 0.22 + 1.55 * beamOn;
+  fresnel.material.emissiveIntensity = 0.28 + 2.35 * beamOn;
   fresnel.rotation.y = t * 1.4;
   oceanU.uBeamOn.value = beamOn;
 
@@ -551,10 +571,12 @@ window.renderAt = (t, total) => {
   const ep = embGeo.attributes.position.array;
   for (let i = 0; i < EMB_N; i++) {
     const tp = torches[i % torches.length].worldPos;
-    let y = ep[i * 3 + 1] + 0.16;
-    if (y > tp.y + 15) { y = tp.y; ep[i * 3] = tp.x + (Math.random() - 0.5) * 1.8; ep[i * 3 + 2] = tp.z + (Math.random() - 0.5) * 1.8; }
-    ep[i * 3] += Math.sin(t * 2.5 + i) * 0.03;
-    ep[i * 3 + 1] = y;
+    const life = ((t * (0.28 + (i % 7) * 0.04) + (i * 0.137)) % 1.0);
+    const spread = 1.1 + life * 6.5;
+    const ang = i * 2.399 + t * 0.4;
+    ep[i * 3] = tp.x + Math.cos(ang) * spread * 0.65 - life * 5.8;
+    ep[i * 3 + 1] = tp.y + life * 13.5 + Math.sin(t * 3.1 + i) * 0.6;
+    ep[i * 3 + 2] = tp.z + Math.sin(ang) * spread * 0.55 + life * 2.2;
   }
   embGeo.attributes.position.needsUpdate = true;
 
@@ -598,9 +620,9 @@ window.renderAt = (t, total) => {
     fov = lerp(54, 46, u);
   } else {
     const u = (p - 0.86) / 0.14;
-    camera.position.set(lerp(-30, -38, u), lerp(18, 14, u), lerp(44, 54, u));
-    camera.lookAt(4, 16, 0);
-    fov = 45; shake = 0.06;
+    camera.position.set(lerp(-38, -46, u), lerp(19, 15, u), lerp(56, 68, u));
+    camera.lookAt(8, 13, 2);
+    fov = 46; shake = 0.05;
   }
 
   // Apply organic handheld micro-shake
