@@ -83,13 +83,13 @@ def render_overlay_png(out_png: Path, hook: str, line: str, brand: str, mood: st
 
     # Subtle bottom gradient band for legibility
     for y in range(int(H * 0.62), H):
-        t = (y - H * 0.62) / (H * 0.38)
+        t = max(0.0, (y - H * 0.62) / (H * 0.38))
         alpha = int(min(185, 190 * (t ** 1.4)))
         draw.line([(0, y), (W, y)], fill=(6, 6, 10, alpha))
 
     # Top subtle gradient for brand header
     for y in range(0, 260):
-        t = 1.0 - (y / 260.0)
+        t = max(0.0, 1.0 - (y / 260.0))
         alpha = int(125 * (t ** 1.5))
         draw.line([(0, y), (W, y)], fill=(6, 6, 10, alpha))
 
