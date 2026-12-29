@@ -1,5 +1,8 @@
 import React from "react";
-import {AbsoluteFill, Audio, Composition, Sequence, staticFile} from "remotion";
+import {AbsoluteFill, Audio, Composition, Sequence, staticFile, useCurrentFrame} from "remotion";
+import {TransitionSeries, linearTiming} from "@remotion/transitions";
+import {fade} from "@remotion/transitions/fade";
+import {BrandBadge} from "./components/Effects";
 import {
   BRollCalloutScene,
   CounterSplitScene,
@@ -15,6 +18,7 @@ import {
 
 export interface StoryboardBeat {
   kind: string;
+  brandLabel?: string;
   startSec: number;
   endSec: number;
   props: Record<string, any>;
@@ -24,40 +28,64 @@ const DEFAULT_STORYBOARD: {fps: number; totalSec: number; audioFile?: string; be
   fps: 24,
   totalSec: 12,
   beats: [
-    {kind: "title", startSec: 0, endSec: 4, props: {kicker: "RELATEFILES · CASE 01", title: "THE NIKOLA TESLA FILES", subtitle: "Part 1 · Narration-Locked v4"}},
-    {kind: "vox", startSec: 4, endSec: 8, props: {photoA: "photos/tesla_portrait.jpg", photoB: "photos/tesla_colorado.jpg", headline: "100 YEARS AHEAD", highlight: "100 YEARS", kicker: "VOX COLLAGE"}},
-    {kind: "studio", startSec: 8, endSec: 12, props: {label: "FIRST-PERSON COMMENTARY"}},
+    {kind: "title", brandLabel: "CASE 01", startSec: 0, endSec: 4, props: {kicker: "RELATEFILES · CASE 01", title: "THE NIKOLA TESLA FILES", subtitle: "Part 1 · Forced-Aligned v5"}},
+    {kind: "vox", brandLabel: "100 YEARS AHEAD", startSec: 4, endSec: 8, props: {photoA: "photos/tesla_portrait.jpg", photoB: "photos/tesla_colorado.jpg", headline: "100 YEARS AHEAD", highlight: "100 YEARS", kicker: "VOX COLLAGE"}},
+    {kind: "studio", brandLabel: "RELATEFILES STUDIO", startSec: 8, endSec: 12, props: {}},
   ],
 };
 
-// Dynamic storyboard loaded at render time via Remotion inputProps!
+// Dynamic narration-locked composition WITH smooth crossfades + ONE consistent locked lower-left BrandBadge!
 const TeslaPart1V4: React.FC<{storyboard?: typeof DEFAULT_STORYBOARD}> = ({storyboard}) => {
   const sb = storyboard || DEFAULT_STORYBOARD;
   const fps = sb.fps || 24;
+  const frame = useCurrentFrame();
+  const tNow = frame / fps;
+  const activeBeat = sb.beats.find((b) => tNow >= b.startSec && tNow < b.endSec) || sb.beats[sb.beats.length - 1];
+  const TRANS = 6; // silky 0.25s cross-dissolve between beats!
+
+  const renderBeat = (b: StoryboardBeat) => {
+    if (b.kind === "title") return <OpeningTitleScene {...(b.props as any)} />;
+    if (b.kind === "studio") return <StudioHostScene {...(b.props as any)} />;
+    if (b.kind === "vox") return <VoxCollageScene {...(b.props as any)} />;
+    if (b.kind === "triple") return <TripleSplitScene {...(b.props as any)} />;
+    if (b.kind === "map") return <MapRouteScene {...(b.props as any)} />;
+    if (b.kind === "counter") return <CounterSplitScene {...(b.props as any)} />;
+    if (b.kind === "dossier") return <DossierHighlightScene {...(b.props as any)} />;
+    if (b.kind === "corkboard") return <EvidenceCorkboardScene {...(b.props as any)} />;
+    if (b.kind === "broll") return <BRollCalloutScene {...(b.props as any)} />;
+    if (b.kind === "timeline") return <KineticTimelineScene {...(b.props as any)} />;
+    return <OpeningTitleScene kicker="RELATEFILES" title="NIKOLA TESLA" />;
+  };
+
   return (
     <AbsoluteFill style={{backgroundColor: "#14110f"}}>
       {sb.audioFile ? <Audio src={staticFile(sb.audioFile)} /> : null}
-      {sb.beats.map((b, i) => {
-        const from = Math.max(0, Math.round(b.startSec * fps));
-        const dur = Math.max(8, Math.round((b.endSec - b.startSec) * fps));
-        let el: React.ReactNode = null;
-        if (b.kind === "title") el = <OpeningTitleScene {...(b.props as any)} />;
-        else if (b.kind === "studio") el = <StudioHostScene {...(b.props as any)} />;
-        else if (b.kind === "vox") el = <VoxCollageScene {...(b.props as any)} />;
-        else if (b.kind === "triple") el = <TripleSplitScene {...(b.props as any)} />;
-        else if (b.kind === "map") el = <MapRouteScene {...(b.props as any)} />;
-        else if (b.kind === "counter") el = <CounterSplitScene {...(b.props as any)} />;
-        else if (b.kind === "dossier") el = <DossierHighlightScene {...(b.props as any)} />;
-        else if (b.kind === "corkboard") el = <EvidenceCorkboardScene {...(b.props as any)} />;
-        else if (b.kind === "broll") el = <BRollCalloutScene {...(b.props as any)} />;
-        else if (b.kind === "timeline") el = <KineticTimelineScene {...(b.props as any)} />;
-        else el = <OpeningTitleScene kicker="RELATEFILES" title="NIKOLA TESLA" />;
-        return (
-          <Sequence key={i} from={from} durationInFrames={dur}>
-            {el}
-          </Sequence>
-        );
-      })}
+      <TransitionSeries>
+        {sb.beats.map((b, i) => {
+          const isLast = i === sb.beats.length - 1;
+          const baseDur = Math.max(12, Math.round((b.endSec - b.startSec) * fps));
+          // Pad non-last beats by TRANS so total timeline length stays 100.0% EXACT to audio!
+          const seqDur = isLast ? baseDur : baseDur + TRANS;
+          return (
+            <React.Fragment key={i}>
+              <TransitionSeries.Sequence durationInFrames={seqDur}>
+                {renderBeat(b)}
+              </TransitionSeries.Sequence>
+              {!isLast ? (
+                <TransitionSeries.Transition presentation={fade()} timing={linearTiming({durationInFrames: TRANS})} />
+              ) : null}
+            </React.Fragment>
+          );
+        })}
+      </TransitionSeries>
+      {/* ONE UNIVERSAL LOCKED BRANDING CORNER (lower-left!) on every beat except opening wood title */}
+      {activeBeat && activeBeat.kind !== "title" ? (
+        <BrandBadge
+          label={activeBeat.brandLabel || "NIKOLA TESLA"}
+          kicker="RELATEFILES · CASE 01"
+          beatStartFrame={Math.round(activeBeat.startSec * fps)}
+        />
+      ) : null}
     </AbsoluteFill>
   );
 };

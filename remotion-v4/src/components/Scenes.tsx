@@ -29,9 +29,9 @@ export const OpeningTitleScene: React.FC<{kicker: string; title: string; subtitl
 };
 
 // 2. REAL moving V1 3D Studio v6 clip (holds entire first-person thought cleanly!)
-export const StudioHostScene: React.FC<{label?: string}> = ({label}) => {
+export const StudioHostScene: React.FC<{label?: string}> = () => {
   const frame = useCurrentFrame();
-  const zoom = interpolate(frame, [0, 240], [1.0, 1.045], {extrapolateRight: "clamp"});
+  const zoom = interpolate(frame, [0, 260], [1.0, 1.045], {extrapolateRight: "clamp"});
   return (
     <AbsoluteFill style={{backgroundColor: "#141210"}}>
       <Loop durationInFrames={160}>
@@ -41,9 +41,7 @@ export const StudioHostScene: React.FC<{label?: string}> = ({label}) => {
           muted
         />
       </Loop>
-      {label ? <CornerTag label={label} sub="RELATEFILES STUDIO" /> : null}
-      <Vignette strength={0.40} />
-      <CutFlash durationFrames={5} />
+      <Vignette strength={0.38} />
     </AbsoluteFill>
   );
 };
@@ -159,11 +157,6 @@ export const MapRouteScene: React.FC<{title: string; fromLabel: string; toLabel:
           <text y="-28" textAnchor="middle" fill="#1f1b17" fontWeight="900" fontSize="24">{toLabel}</text>
         </g>
       </svg>
-      {/* Top title */}
-      <div style={{position: "absolute", left: 54, top: 42, background: "#1b1714", padding: "12px 24px", borderLeft: "6px solid #dc3a2e"}}>
-        <div style={{color: "#f0b44e", fontSize: 15, fontWeight: 800, letterSpacing: 3}}>GEOGRAPHIC TRACKING</div>
-        <div style={{color: "#f8f4ec", fontSize: 30, fontWeight: 900}}>{title}</div>
-      </div>
       {/* Destination real photo card */}
       {photo ? (
         <div style={{
@@ -177,7 +170,6 @@ export const MapRouteScene: React.FC<{title: string; fromLabel: string; toLabel:
       ) : null}
       <Vignette strength={0.30} />
       <FilmGrain opacity={0.07} />
-      <CutFlash />
     </AbsoluteFill>
   );
 };
@@ -288,35 +280,30 @@ export const CounterSplitScene: React.FC<{
           <div style={{color: "#ffffff", fontSize: 78, fontWeight: 900, marginTop: 10}}>{rightText}</div>
         </AbsoluteFill>
       </div>
-      {/* Center divider + top banner */}
+      {/* Center divider */}
       <div style={{position: "absolute", left: "50%", top: 0, width: 6, height: "100%", background: "#dc3a2e", transform: "translateX(-50%)"}} />
-      <div style={{position: "absolute", left: "50%", top: 44, transform: "translateX(-50%)", background: "rgba(18,15,14,0.92)", padding: "12px 30px", color: "#f8f4ec", fontWeight: 900, fontSize: 28, letterSpacing: 2, borderBottom: "4px solid #f0b44e"}}>{title}</div>
       <div style={{position: "absolute", left: "50%", top: "50%", transform: "translate(-50%,-50%)", width: 68, height: 68, borderRadius: 34, background: "#dc3a2e", border: "4px solid #fff2e6", display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", fontWeight: 900, fontSize: 24}}>VS</div>
       <FilmGrain opacity={0.07} />
-      <CutFlash />
     </AbsoluteFill>
   );
 };
 
 // 8. Skill 06: REAL MOVING ARCHIVE.ORG B-ROLL + TACTICAL CALLOUT RETICLE
-export const BRollCalloutScene: React.FC<{videoFile: string; label: string; sub?: string}> = ({videoFile, label, sub = "ARCHIVAL FOOTAGE"}) => {
+export const BRollCalloutScene: React.FC<{videoFile: string; label?: string; sub?: string}> = ({videoFile}) => {
   const frame = useCurrentFrame();
   const zoom = interpolate(frame, [0, 140], [1.02, 1.09], {extrapolateRight: "clamp"});
   const brOp = interpolate(frame, [0, 10], [0, 1], {extrapolateRight: "clamp"});
   return (
     <AbsoluteFill style={{background: "#12100e"}}>
       <OffthreadVideo src={staticFile(videoFile)} style={{width: "100%", height: "100%", objectFit: "cover", transform: `scale(${zoom})`, filter: "contrast(1.1) saturate(0.82)"}} muted />
-      {/* Subtle animated viewfinder corner brackets */}
-      <div style={{position: "absolute", inset: 34, opacity: brOp * 0.72, pointerEvents: "none"}}>
+      <div style={{position: "absolute", inset: 34, opacity: brOp * 0.65, pointerEvents: "none"}}>
         <div style={{position: "absolute", left: 0, top: 0, width: 42, height: 42, borderLeft: "4px solid #f0b44e", borderTop: "4px solid #f0b44e"}} />
         <div style={{position: "absolute", right: 0, top: 0, width: 42, height: 42, borderRight: "4px solid #f0b44e", borderTop: "4px solid #f0b44e"}} />
         <div style={{position: "absolute", left: 0, bottom: 0, width: 42, height: 42, borderLeft: "4px solid #f0b44e", borderBottom: "4px solid #f0b44e"}} />
         <div style={{position: "absolute", right: 0, bottom: 0, width: 42, height: 42, borderRight: "4px solid #f0b44e", borderBottom: "4px solid #f0b44e"}} />
       </div>
-      <CornerTag label={label} sub={sub} />
-      <Vignette strength={0.50} />
-      <FilmGrain opacity={0.09} />
-      <CutFlash />
+      <Vignette strength={0.48} />
+      <FilmGrain opacity={0.08} />
     </AbsoluteFill>
   );
 };
@@ -348,20 +335,19 @@ export const TripleSplitScene: React.FC<{items: {photo: string; label: string}[]
 };
 
 // 10. ANIMATED RED-STRING EVIDENCE CORKBOARD
-export const EvidenceCorkboardScene: React.FC<{title: string; cards: {photo: string; label: string}[]; stamp?: string}> = ({title, cards, stamp = "CLASSIFIED"}) => {
+export const EvidenceCorkboardScene: React.FC<{title: string; cards: {photo: string; label: string}[]; stamp?: string}> = ({cards, stamp = "CLASSIFIED"}) => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
   const slots = [
     {x: 245, y: 240, r: -4},
     {x: 640, y: 215, r: 3},
     {x: 1020, y: 255, r: -3.5},
-    {x: 640, y: 505, r: 1.8},
+    {x: 640, y: 495, r: 1.8},
   ];
   const edges = [[0, 1], [1, 2], [2, 3], [3, 0]];
   return (
     <AbsoluteFill style={{fontFamily: FONT}}>
       <PaperBackdrop tone="wood" bgUrl={safeFile("bgs/bg_deep_wood.jpg")} />
-      <div style={{position: "absolute", top: 26, left: 48, background: "#1b1612", padding: "8px 20px", borderLeft: "5px solid #dc3a2e", color: "#f8f4ec", fontSize: 22, fontWeight: 900, letterSpacing: 2}}>{title}</div>
       <svg style={{position: "absolute", inset: 0, width: "100%", height: "100%"}}>
         {edges.map(([a, b], idx) => {
           const p = interpolate(frame, [12 + idx * 10, 26 + idx * 10], [0, 1], {extrapolateLeft: "clamp", extrapolateRight: "clamp"});

@@ -69,30 +69,41 @@ export const PaperBackdrop: React.FC<{tone?: "cream" | "news" | "wood"; bgUrl?: 
   );
 };
 
-export const CornerTag: React.FC<{label: string; sub?: string}> = ({label, sub}) => {
+export const BrandBadge: React.FC<{label: string; kicker?: string; beatStartFrame?: number}> = ({
+  label,
+  kicker = "RELATEFILES · CASE 01",
+  beatStartFrame = 0,
+}) => {
   const frame = useCurrentFrame();
-  const x = interpolate(frame, [0, 10], [-28, 0], {extrapolateRight: "clamp"});
-  const op = interpolate(frame, [0, 8], [0, 1], {extrapolateRight: "clamp"});
+  const rel = Math.max(0, frame - beatStartFrame);
+  const x = interpolate(rel, [0, 10], [-18, 0], {extrapolateRight: "clamp"});
+  const op = interpolate(rel, [0, 8], [0.45, 1], {extrapolateRight: "clamp"});
   return (
     <div
       style={{
         position: "absolute",
-        left: 46,
-        bottom: 44,
+        left: 44,
+        bottom: 38,
+        zIndex: 50,
+        pointerEvents: "none",
         transform: `translateX(${x}px)`,
         opacity: op,
-        background: "rgba(18, 15, 14, 0.84)",
-        borderLeft: "6px solid #dc3a2e",
-        padding: "10px 20px",
+        background: "rgba(15, 13, 12, 0.86)",
+        borderLeft: "5px solid #dc3a2e",
+        padding: "9px 20px 9px 16px",
         fontFamily: "DejaVu Sans, Liberation Sans, sans-serif",
-        boxShadow: "0 10px 28px rgba(0,0,0,0.42)",
+        boxShadow: "0 8px 24px rgba(0,0,0,0.45)",
       }}
     >
-      <div style={{color: "#f6f1e7", fontWeight: 800, fontSize: 24, letterSpacing: 1.5}}>{label}</div>
-      {sub ? <div style={{color: "#f0b44e", fontWeight: 700, fontSize: 15, letterSpacing: 2, marginTop: 3}}>{sub}</div> : null}
+      <div style={{color: "#f0b44e", fontWeight: 800, fontSize: 12, letterSpacing: 2.6, lineHeight: 1.2}}>{kicker}</div>
+      <div style={{color: "#f8f4ec", fontWeight: 900, fontSize: 20, letterSpacing: 1.2, marginTop: 2, lineHeight: 1.2}}>{label}</div>
     </div>
   );
 };
+
+export const CornerTag: React.FC<{label: string; sub?: string}> = ({label, sub}) => (
+  <BrandBadge label={label} kicker={sub || "RELATEFILES · CASE 01"} />
+);
 
 export const StampSlam: React.FC<{text: string; startFrame: number; x?: number; y?: number}> = ({text, startFrame, x = 940, y = 520}) => {
   const frame = useCurrentFrame();
