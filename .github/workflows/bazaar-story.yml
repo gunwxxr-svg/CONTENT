@@ -1,0 +1,75 @@
+name: Original 3D ULTRA — Chiragon Ka Bazaar (Market + Humans + Animals)
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: "Branch"
+        type: string
+        default: "bazaar-demo"
+
+jobs:
+  render-bazaar:
+    name: "Render Chiragon Ka Bazaar ULTRA (12/12 VFX, PBR, Planar Canal, Humans, Animals)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch }}
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install ffmpeg, Chrome libs, edge-tts
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            ffmpeg fonts-dejavu-core libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 \
+            libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 \
+            libgbm1 libasound2t64 libpango-1.0-0 libcairo2 libgl1 libegl1
+          python3 -m pip install -q --break-system-packages edge-tts
+
+      - name: Install MIT three + puppeteer via pnpm
+        run: pnpm install --no-frozen-lockfile
+
+      - name: Fetch 5 real CC0 Poly Haven PBR texture sets
+        run: |
+          python3 fetch_pbr.py
+          ls -lh public/pbr/
+
+      - name: Build single-take FREE Hindi VO + TRUE spatial stereo bazaar audio (-14 LUFS)
+        env:
+          FISH_AUDIO_API_KEY: ${{ secrets.FISH_AUDIO_API_KEY }}
+        run: |
+          python3 build_audio.py
+          cat out/audio/meta.json
+
+      - name: Render Bazaar ULTRA (PBR + Planar Canal Reflections + Bloom + Shadows + Humans + Animals + Motion Blur)
+        run: |
+          node render.mjs
+          ffmpeg -y -v error -i out/video/silent_bazaar.mp4 -i out/audio/master_spatial.m4a \
+            -c:v copy -c:a copy -shortest -movflags +faststart out/video/chiragon_ka_bazaar_ultra.mp4
+          DUR="$(ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 out/video/chiragon_ka_bazaar_ultra.mp4)"
+          FPS_S="$(python3 -c "print(f'{max(0.03, 12.0 / max(1.0, float($DUR))):.4f}')")"
+          ffmpeg -y -v error -i out/video/chiragon_ka_bazaar_ultra.mp4 \
+            -vf "fps=${FPS_S},scale=480:-1,tile=3x4:margin=6:padding=6:color=0x0a0e14" \
+            -frames:v 1 -q:v 2 out/video/bazaar_contact_sheet.jpg
+          ls -lh out/video/
+
+      - name: Upload Chiragon Ka Bazaar ULTRA MP4 + contact sheet
+        uses: actions/upload-artifact@v4
+        with:
+          name: bazaar-ultra-${{ github.run_id }}
+          path: |
+            out/video/chiragon_ka_bazaar_ultra.mp4
+            out/video/bazaar_contact_sheet.jpg
+            out/audio/meta.json
+            public/pbr/manifest.json
+          retention-days: 14
