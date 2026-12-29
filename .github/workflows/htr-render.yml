@@ -1,0 +1,125 @@
+name: Hardtorelate — 2D Desi Toon Studio
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "demo = showcase render, render = episode shots.json, bg_preview = preview custom backgrounds"
+        type: choice
+        default: "demo"
+        options:
+          - demo
+          - render
+          - bg_preview
+      shots_path:
+        description: "Path to shots.json (for mode=render)"
+        type: string
+        default: "episodes/demo_shots.json"
+      lines_path:
+        description: "Optional path to lines.json for FREE Fish Audio VO"
+        type: string
+        default: ""
+      tts_model:
+        description: "FREE Fish Audio model ONLY (s3-pro-free default, s2.1-pro-free backup, edge-tts-free)"
+        type: choice
+        default: "s3-pro-free"
+        options:
+          - s3-pro-free
+          - s2.1-pro-free
+          - edge-tts-free
+      bg_names:
+        description: "Comma-separated background names (for mode=bg_preview)"
+        type: string
+        default: "chai_stall_night,narrator,classroom"
+
+jobs:
+  studio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout hardtorelate branch
+        uses: actions/checkout@v4
+        with:
+          ref: hardtorelate
+
+      - name: Install system deps (ffmpeg, fonts, python3-pip)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends ffmpeg fonts-dejavu-core python3-pip
+
+      - name: Install Python deps & Playwright Chromium
+        run: |
+          python3 -m pip install --break-system-packages -q playwright numpy pillow edge-tts
+          python3 -m playwright install --with-deps chromium
+
+      - name: Generate optional FREE Fish Audio VO
+        if: inputs.mode == 'render' && inputs.lines_path != ''
+        env:
+          FISH_AUDIO_API_KEY: ${{ secrets.FISH_AUDIO_API_KEY }}
+          FISH_VOICE_ID: ${{ secrets.FISH_VOICE_ID_HTR || secrets.FISH_VOICE_ID }}
+          LINES: ${{ inputs.lines_path }}
+          TTS_MODEL: ${{ inputs.tts_model }}
+        run: |
+          mkdir -p out/audio
+          if [ "$TTS_MODEL" = "edge-tts-free" ]; then
+            python3 scripts/free_tts.py --lines "$LINES" --out out/audio/vo.mp3
+          else
+            python3 scripts/fish_tts.py --lines "$LINES" --out out/audio/vo.mp3 --model "$TTS_MODEL" --fallback-free
+          fi
+
+      - name: Preview custom backgrounds (mode=bg_preview)
+        if: inputs.mode == 'bg_preview'
+        env:
+          BG_NAMES: ${{ inputs.bg_names }}
+        run: |
+          mkdir -p out/bgs
+          python3 - << 'PY'
+          import os, sys, glob, importlib.util
+          sys.path.insert(0, "studio/scripts")
+          import bg
+          from playwright.sync_api import sync_playwright
+          for p in sorted(glob.glob("custom_bgs/*.py")):
+              if os.path.basename(p).startswith("_"): continue
+              spec = importlib.util.spec_from_file_location("cb", p)
+              m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+              if hasattr(m, "register"): m.register(bg.SCENES)
+          names = [x.strip() for x in os.environ["BG_NAMES"].split(",") if x.strip()]
+          with sync_playwright() as pw:
+              br = pw.chromium.launch()
+              pg = br.new_page(viewport={"width": 1280, "height": 720})
+              for n in names:
+                  back, front = bg.scene(n, 0.5)
+                  pg.set_content(f"<html><body style='margin:0;overflow:hidden'>{bg.compose(back + front, 1, 640, 360, n)}</body></html>")
+                  pg.screenshot(path=f"out/bgs/{n}.png")
+                  print("SAVED bg:", n)
+              br.close()
+          PY
+          ls -lh out/bgs/
+
+      - name: Render episode / demo + contact sheet + check.py QA
+        if: inputs.mode == 'demo' || inputs.mode == 'render'
+        env:
+          SHOTS: ${{ inputs.mode == 'demo' && 'episodes/demo_shots.json' || inputs.shots_path }}
+        run: |
+          mkdir -p out
+          VOICE_ARG=()
+          if [ -f out/audio/vo.mp3 ]; then
+            VOICE_ARG=(--voice out/audio/vo.mp3)
+          fi
+          python3 scripts/render_episode.py \
+            --shots "$SHOTS" \
+            --out out/htr_episode.mp4 \
+            --contact-sheet out/contact_sheet.jpg \
+            --run-check \
+            "${VOICE_ARG[@]}"
+          ls -lh out/
+
+      - name: Upload Hardtorelate outputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: htr-${{ inputs.mode }}-${{ github.run_id }}
+          path: out
+          if-no-files-found: warn
+          retention-days: 14
