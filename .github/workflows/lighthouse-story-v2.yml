@@ -1,0 +1,75 @@
+name: Original 3D v2 ULTRA — PBR + Planar Reflections + Bloom + Spatial Audio
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: "Branch"
+        type: string
+        default: "lighthouse-demo"
+
+jobs:
+  render-lighthouse-v2:
+    name: "Render Dark Lighthouse v2 ULTRA (12/12 Cinema VFX, ZERO 3d-animator-lite files)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch }}
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install ffmpeg, Chrome libs, edge-tts
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            ffmpeg fonts-dejavu-core libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 \
+            libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 \
+            libgbm1 libasound2t64 libpango-1.0-0 libcairo2 libgl1 libegl1
+          python3 -m pip install -q --break-system-packages edge-tts
+
+      - name: Install MIT three + puppeteer via pnpm
+        run: pnpm install --no-frozen-lockfile
+
+      - name: Fetch real CC0 Poly Haven PBR textures (Diffuse, Normal, Roughness)
+        run: |
+          python3 fetch_pbr.py
+          ls -lh public/pbr/
+
+      - name: Build single-take FREE Hindi VO + TRUE spatial stereo SFX (-14 LUFS)
+        env:
+          FISH_AUDIO_API_KEY: ${{ secrets.FISH_AUDIO_API_KEY }}
+        run: |
+          python3 build_audio.py
+          cat out/audio/meta.json
+
+      - name: Render ULTRA v2 (PBR + Planar Reflections + Bloom + Shadows + Fog + Rain + Shake + FOV Kick + Motion Blur)
+        run: |
+          node render.mjs
+          ffmpeg -y -v error -i out/video/silent_v2.mp4 -i out/audio/master_spatial.m4a \
+            -c:v copy -c:a copy -shortest -movflags +faststart out/video/the_dark_lighthouse_v2_ultra.mp4
+          DUR="$(ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 out/video/the_dark_lighthouse_v2_ultra.mp4)"
+          FPS_S="$(python3 -c "print(f'{max(0.03, 12.0 / max(1.0, float($DUR))):.4f}')")"
+          ffmpeg -y -v error -i out/video/the_dark_lighthouse_v2_ultra.mp4 \
+            -vf "fps=${FPS_S},scale=480:-1,tile=3x4:margin=6:padding=6:color=0x0a0e14" \
+            -frames:v 1 -q:v 2 out/video/lighthouse_v2_contact_sheet.jpg
+          ls -lh out/video/
+
+      - name: Upload Lighthouse v2 ULTRA MP4 + contact sheet
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-v2-ultra-${{ github.run_id }}
+          path: |
+            out/video/the_dark_lighthouse_v2_ultra.mp4
+            out/video/lighthouse_v2_contact_sheet.jpg
+            out/audio/meta.json
+            public/pbr/manifest.json
+          retention-days: 14
