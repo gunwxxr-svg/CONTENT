@@ -1,0 +1,131 @@
+name: RelateFiles v3 PRO — 1:23 Voice + V1 3D Studio + WhisperX/Parallax/B-Roll
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: "Branch"
+        type: string
+        default: "relatedfiles"
+      voice_id_override:
+        description: "Optional pre-cloned Fish voice_id (leave empty to auto-clone ch01_v2 1:23!)"
+        type: string
+        default: ""
+      sample_start:
+        description: "Voice sample start sec in ch01_v2 (74 = 1:14, covers 1:23)"
+        type: string
+        default: "74"
+      sample_dur:
+        description: "Voice sample duration sec"
+        type: string
+        default: "19"
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  produce-v3:
+    name: "Produce RelateFiles v3 PRO (~2m15s Proof, NO Colab/Kaggle)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch }}
+
+      - name: Install ffmpeg, OpenCV deps, fonts, Python pro stack
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            curl unzip ffmpeg fonts-dejavu-core fonts-liberation libgl1 libglib2.0-0
+          python3 -m pip install -q --break-system-packages \
+            pillow numpy opencv-python-headless onnxruntime faster-whisper edge-tts
+
+      - name: Download V1 real moving 3D Studio clip + Ch01 v2 (for 1:23 voice clone)
+        env:
+          GH_TOK: ${{ github.token }}
+        run: |
+          mkdir -p assets/prev
+          # 1. V1 real moving 3D Blender Studio v6 clip (3.13 MB)
+          curl -fL --retry 3 -H "Authorization: Bearer $GH_TOK" -H "Accept: application/vnd.github+json" \
+            -o "$RUNNER_TEMP/v1_ep.zip" \
+            "https://api.github.com/repos/${{ github.repository }}/actions/artifacts/17973154683/zip"
+          unzip -oq "$RUNNER_TEMP/v1_ep.zip" -d assets/prev/v1_ep
+          # 2. Ch01 v2 MP4 to clone exact 1:23 narrator voice (91 MB — ~2 sec on CI fiber!)
+          curl -fL --retry 3 -H "Authorization: Bearer $GH_TOK" -H "Accept: application/vnd.github+json" \
+            -o "$RUNNER_TEMP/ch01_v2.zip" \
+            "https://api.github.com/repos/${{ github.repository }}/actions/artifacts/18070647235/zip"
+          unzip -oq "$RUNNER_TEMP/ch01_v2.zip" -d assets/prev/ch01_v2
+          rm -f "$RUNNER_TEMP/v1_ep.zip" "$RUNNER_TEMP/ch01_v2.zip"
+          ls -lh assets/prev/v1_ep assets/prev/ch01_v2
+
+      - name: Fetch CC0 Poly Haven tactile bgs + BGM + 27+ real Wikipedia photos + Archive.org moving B-roll + Foley SFX
+        run: |
+          python3 scripts/fetch_creator_backgrounds.py --out assets/creator_backgrounds || true
+          python3 scripts/build_bgm_pack.py --out assets/bgm_pack
+          python3 scripts/build_pro_sfx.py --out assets/sfx_pro
+          python3 scripts/fetch_topic_photos.py \
+            --queries episodes/ep01_tesla_vanished/v2/ch01_photos.json \
+            --out assets/evidence_photos_v3
+          python3 scripts/fetch_archive_broll.py --out assets/broll_v3 --res-x 1280 --res-y 720 --fps 24 || true
+          ls -lh assets/broll_v3/ assets/sfx_pro/ || true
+
+      - name: Optional — download MiDaS small ONNX for TRUE AI 2.5D depth parallax
+        run: |
+          mkdir -p assets/models
+          curl -fL --retry 2 --max-time 60 \
+            -o assets/models/midas_small.onnx \
+            "https://huggingface.co/julienkay/sentis-MiDaS/resolve/main/onnx/midas_v21_small_256.onnx" \
+            || echo "[INFO] MiDaS ONNX unavailable — using sharp fast saliency depth map!"
+          ls -lh assets/models/ || true
+
+      - name: Clone exact 1:23 voice + Single-Take FREE s3-pro-free Hindi VO + faster-whisper word sync
+        env:
+          FISH_AUDIO_API_KEY: ${{ secrets.FISH_AUDIO_API_KEY }}
+          VID: ${{ inputs.voice_id_override }}
+          S_START: ${{ inputs.sample_start }}
+          S_DUR: ${{ inputs.sample_dur }}
+        run: |
+          mkdir -p out/v3_audio
+          EXTRA=""
+          if [ -n "$VID" ]; then EXTRA="--voice-id $VID"; fi
+          python3 scripts/clone_and_tts_v3.py \
+            --src-mp4 assets/prev/ch01_v2/ch01_hook_mystery_v2.mp4 \
+            --text-file episodes/ep01_tesla_vanished/v3/ch01_v3_script.txt \
+            --out-dir out/v3_audio \
+            --sample-start "$S_START" \
+            --sample-dur "$S_DUR" \
+            $EXTRA
+          cat out/v3_audio/vo_meta.json
+
+      - name: Produce PRO v3 Documentary (V1 3D Studio + 2.5D Parallax + B-Roll + Corkboard + Word Pops + Foley SFX)
+        run: |
+          mkdir -p out/v3_final
+          python3 scripts/produce_doc_v3.py \
+            --vo out/v3_audio/vo_v3_single_take.mp3 \
+            --words out/v3_audio/words_v3.json \
+            --photos-manifest assets/evidence_photos_v3/photo_manifest.json \
+            --broll-manifest assets/broll_v3/broll_manifest.json \
+            --v1-studio-mp4 assets/prev/v1_ep/ep01_tesla_full_animated_final.mp4 \
+            --v1-start 3.05 \
+            --v1-dur 3.40 \
+            --sfx-dir assets/sfx_pro \
+            --bgm assets/bgm_pack/dark_mystery_drone.wav \
+            --midas-onnx assets/models/midas_small.onnx \
+            --out out/v3_final/relatefiles_tesla_v3_pro.mp4 \
+            --res-x 1280 --res-y 720 --fps 24
+          ls -lh out/v3_final/
+
+      - name: Upload v3 PRO MP4 + contact sheet + VO/clone metadata + Whisper words
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatefiles-v3-pro-${{ github.run_id }}
+          path: |
+            out/v3_final/relatefiles_tesla_v3_pro.mp4
+            out/v3_final/relatefiles_tesla_v3_pro_contact_sheet.jpg
+            out/v3_audio/vo_meta.json
+            out/v3_audio/voice_sample_1m23.mp3
+            out/v3_audio/words_v3.json
+          retention-days: 14
