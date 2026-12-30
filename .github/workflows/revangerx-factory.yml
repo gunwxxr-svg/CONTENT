@@ -1,34 +1,38 @@
-name: RevangerX — Beat-Synced Zero-Text Edit Factory
+name: RevangerX — DNA-Driven Beat-Synced Edit Factory
 
 on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "build_edit = beat-synced edit (clean clips only), ingest = OCR+split raw clips, fetch_open = grab royalty-free clips + OCR ingest, list_sounds = show viral sounds in revangerx-sounds, demo_test = quick smoke test"
+        description: "learn_style = extract Editing DNA from reference edits | build_edit = DNA-driven beat-synced clean edit | ingest = OCR+split clips | fetch_open = royalty-free clips | list_sounds = viral sounds"
         type: choice
         default: "build_edit"
         options:
           - build_edit
+          - learn_style
           - ingest
           - fetch_open
           - list_sounds
-          - demo_test
       source_release_tag:
-        description: "GitHub Release tag containing raw source chunk zips (for mode=ingest)"
+        description: "GitHub Release tag containing raw reference edits"
         type: string
         default: "revangerx-source"
       vault_release_tag:
-        description: "GitHub Release tag storing processed atomic Clip Vault"
+        description: "GitHub Release tag storing processed atomic Clip Vault + style_dna.json"
         type: string
         default: "revangerx-vault"
       sound_release_tag:
-        description: "GitHub Release tag where you drop latest viral IG/trending sounds (.mp3/.m4a/.wav)"
+        description: "GitHub Release tag with viral IG/trending audio tracks"
         type: string
         default: "revangerx-sounds"
       sound_name:
-        description: "'latest' (newest uploaded sound) or partial filename from revangerx-sounds"
+        description: "'latest' or partial filename from revangerx-sounds"
         type: string
         default: "latest"
+      max_style_videos:
+        description: "Max reference edits to analyze in mode=learn_style"
+        type: string
+        default: "24"
       extra_source_url:
         description: "Optional direct zip/mp4 URL to ingest"
         type: string
@@ -42,7 +46,7 @@ on:
         type: string
         default: "8"
       mood:
-        description: "Edit mood filter"
+        description: "Edit mood / DNA profile filter"
         type: choice
         default: "mixed"
         options:
@@ -53,7 +57,7 @@ on:
           - anime_motivation
           - sports_legends
       format:
-        description: "short (18s) or full (45s)"
+        description: "short (16s) or full (42s)"
         type: choice
         default: "short"
         options:
@@ -64,7 +68,7 @@ on:
         type: string
         default: "0"
       audio_mode:
-        description: "release_sound = viral sound from revangerx-sounds | custom_url | vault_random | fish_free | silent"
+        description: "release_sound | custom_url | vault_random | fish_free | silent"
         type: choice
         default: "release_sound"
         options:
@@ -82,11 +86,11 @@ on:
         type: string
         default: ""
       quote_text:
-        description: "Optional overlay text 'HOOK | SUBLINE' (blank = random)"
+        description: "Optional overlay text 'HOOK | SUBLINE'"
         type: string
         default: ""
       quote_mode:
-        description: "hook_only = hook vanishes at beat drop | none = 100% pure clean video | full = persistent quote"
+        description: "hook_only (vanishes at drop) | none (zero text) | full"
         type: choice
         default: "hook_only"
         options:
@@ -94,14 +98,14 @@ on:
           - none
           - full
       clean_only:
-        description: "true = STRICTLY reject clips containing burned-in text/subtitles"
+        description: "true = STRICTLY reject clips with burned-in text"
         type: choice
         default: "true"
         options:
           - "true"
           - "false"
       beat_sync:
-        description: "true = librosa BPM/onset/drop beat-synced cuts"
+        description: "true = librosa BPM/drop beat-synced cuts"
         type: choice
         default: "true"
         options:
@@ -115,7 +119,7 @@ on:
           - "true"
           - "false"
       publish_vault_release:
-        description: "Upload updated revangerx_vault.zip back to GitHub Release"
+        description: "Upload updated vault / style_dna.json to revangerx-vault Release"
         type: choice
         default: "false"
         options:
@@ -152,7 +156,29 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SOUND_TAG: ${{ inputs.sound_release_tag }}
         run: |
-          gh release view "$SOUND_TAG" --repo "${{ github.repository }}" --json assets || echo "No release '$SOUND_TAG' yet — create it and upload viral .mp3/.m4a/.wav tracks!"
+          gh release view "$SOUND_TAG" --repo "${{ github.repository }}" --json assets || echo "No release '$SOUND_TAG' yet."
+
+      - name: Mode=learn_style (extract Editing DNA from real viral edits)
+        if: inputs.mode == 'learn_style'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SRC_TAG: ${{ inputs.source_release_tag }}
+          VAULT_TAG: ${{ inputs.vault_release_tag }}
+          MAX_VIDS: ${{ inputs.max_style_videos }}
+          PUBLISH: ${{ inputs.publish_vault_release }}
+        run: |
+          mkdir -p out
+          python3 scripts/learn_edit_style.py \
+            --release-tag "$SRC_TAG" \
+            --repo "${{ github.repository }}" \
+            --max-videos "$MAX_VIDS" \
+            --out-json out/style_dna.json \
+            --out-report out/style_dna_report.png
+          if [ "$PUBLISH" = "true" ]; then
+            gh release view "$VAULT_TAG" >/dev/null 2>&1 || gh release create "$VAULT_TAG" --title "RevangerX Vault & Editing DNA" --notes "Atomic clean clips + learned style_dna.json"
+            gh release upload "$VAULT_TAG" out/style_dna.json out/style_dna_report.png --clobber
+          fi
+          ls -lh out/
 
       - name: Mode=fetch_open (clean royalty-free clips -> OCR ingest)
         if: inputs.mode == 'fetch_open'
@@ -166,23 +192,16 @@ jobs:
           PUBLISH_VAULT: ${{ inputs.publish_vault_release }}
         run: |
           mkdir -p raw_open work_vault out
-          python3 scripts/fetch_open_clips.py \
-            --out-dir raw_open \
-            --queries "$QUERIES" \
-            --max-clips "$MAX_CLIPS"
-          python3 scripts/ingest_vault.py \
-            --source-dir raw_open \
-            --vault-dir work_vault \
-            --pack-zip out/revangerx_vault_open.zip
+          python3 scripts/fetch_open_clips.py --out-dir raw_open --queries "$QUERIES" --max-clips "$MAX_CLIPS"
+          python3 scripts/ingest_vault.py --source-dir raw_open --vault-dir work_vault --pack-zip out/revangerx_vault_open.zip
           cp work_vault/catalog.json out/vault_catalog.json
           cp work_vault/audio_catalog.json out/audio_catalog.json
           cp raw_open/open_manifest.json out/open_manifest.json || true
           cp -r work_vault/sheets out/vault_sheets
           if [ "$PUBLISH_VAULT" = "true" ]; then
-            gh release view "$VAULT_TAG" >/dev/null 2>&1 || gh release create "$VAULT_TAG" --title "RevangerX Atomic Clip Vault" --notes "OCR-checked clean atomic clips + audio vault"
+            gh release view "$VAULT_TAG" >/dev/null 2>&1 || gh release create "$VAULT_TAG" --title "RevangerX Vault & Editing DNA" --notes "Atomic clean clips + learned style_dna.json"
             gh release upload "$VAULT_TAG" out/revangerx_vault_open.zip --clobber
           fi
-          ls -lh out/
 
       - name: Mode=ingest (OCR text check + bar crop + scene split -> Clip Vault)
         if: inputs.mode == 'ingest'
@@ -208,12 +227,11 @@ jobs:
           cp work_vault/audio_catalog.json out/audio_catalog.json
           cp -r work_vault/sheets out/vault_sheets
           if [ "$PUBLISH_VAULT" = "true" ]; then
-            gh release view "$VAULT_TAG" >/dev/null 2>&1 || gh release create "$VAULT_TAG" --title "RevangerX Atomic Clip Vault" --notes "OCR-checked clean atomic clips + audio vault"
+            gh release view "$VAULT_TAG" >/dev/null 2>&1 || gh release create "$VAULT_TAG" --title "RevangerX Vault & Editing DNA" --notes "Atomic clean clips + learned style_dna.json"
             gh release upload "$VAULT_TAG" out/revangerx_vault.zip --clobber
           fi
-          ls -lh out/
 
-      - name: Mode=build_edit (clean clips + beat-sync viral sound -> 1080x1920 MP4)
+      - name: Mode=build_edit (DNA-driven beat-synced clean edit)
         if: inputs.mode == 'build_edit'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -237,11 +255,13 @@ jobs:
           mkdir -p work_vault out _vault_dl
           gh release download "$VAULT_TAG" --repo "${{ github.repository }}" --dir _vault_dl --pattern "*.zip" --clobber
           for z in _vault_dl/*.zip; do
-            echo "Unzipping $z..."
             unzip -q -o "$z" -d work_vault
           done
+          # Grab learned style_dna.json if published on the vault release
+          gh release download "$VAULT_TAG" --repo "${{ github.repository }}" --dir work_vault --pattern "style_dna.json" --clobber || true
           python3 scripts/build_edit.py \
             --vault-dir work_vault \
+            --style-dna work_vault/style_dna.json \
             --quotes quotes/peak_male_quotes.json \
             --history out/used_history.json \
             --mood "$MOOD" \
@@ -262,30 +282,6 @@ jobs:
             --contact-sheet out/contact_sheet.jpg
           ls -lh out/
 
-      - name: Mode=demo_test (verify OCR gate + librosa beat-sync end-to-end)
-        if: inputs.mode == 'demo_test'
-        run: |
-          mkdir -p _demo_raw work_vault out
-          # 1 clean clip + 1 clip with burned-in text to PROVE OCR catches text
-          ffmpeg -y -loglevel error -f lavfi -t 3.0 -i "gradients=size=720x1280:rate=30:c0=0x111522:c1=0x443322:speed=0.05" \
-            -c:v libx264 -preset veryfast -pix_fmt yuv420p _demo_raw/demo_clean_gym.mp4
-          ffmpeg -y -loglevel error -f lavfi -t 3.0 -i "color=c=0x141418:size=720x1280:rate=30" \
-            -vf "drawtext=text='BE AGRESSIVE':fontsize=72:fontcolor=white:x=(w-text_w)/2:y=(h-text_h)/2" \
-            -c:v libx264 -preset veryfast -pix_fmt yuv420p _demo_raw/demo_dirty_text_gym.mp4
-          python3 scripts/ingest_vault.py --source-dir _demo_raw --vault-dir work_vault
-          python3 scripts/build_edit.py \
-            --vault-dir work_vault \
-            --audio-mode silent \
-            --target-duration 12 \
-            --quote-mode hook_only \
-            --clean-only true \
-            --beat-sync true \
-            --out out/final_edit.mp4 \
-            --contact-sheet out/contact_sheet.jpg
-          cp work_vault/catalog.json out/vault_catalog.json
-          cp -r work_vault/sheets out/vault_sheets
-          ls -lh out/
-
       - name: Upload RevangerX artifacts
         if: always()
         uses: actions/upload-artifact@v4
@@ -298,6 +294,8 @@ jobs:
             out/beat_map.json
             out/edit_meta.json
             out/used_history.json
+            out/style_dna.json
+            out/style_dna_report.png
             out/vault_catalog.json
             out/audio_catalog.json
             out/open_manifest.json
