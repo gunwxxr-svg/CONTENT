@@ -1,0 +1,300 @@
+name: RelateFiles Case 02 — Mind Control Files (10-Runner Parallel Farm)
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: "Branch"
+        type: string
+        default: "relatedfiles"
+      voice_id_override:
+        description: "Optional Fish Audio Hindi voice reference_id (blank = locked Devang in config.json)"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  # STAGE 1A (Parallel): FREE s3-pro-free Hindi VO (fixed voice Devang) + stable-ts Forced Alignment + -14 LUFS Mix
+  prep-audio:
+    name: "Stage 1A — VO + Forced Alignment + Mix"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch }}
+
+      - name: Install ffmpeg, PyTorch CPU, stable-ts, edge-tts
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends ffmpeg
+          python3 -m pip install -q --break-system-packages numpy edge-tts
+          python3 -m pip install -q --break-system-packages torch --extra-index-url https://download.pytorch.org/whl/cpu
+          python3 -m pip install -q --break-system-packages stable-ts
+
+      - name: Build BGM + Foley SFX & generate VO + forced alignment
+        env:
+          FISH_AUDIO_API_KEY: ${{ secrets.FISH_AUDIO_API_KEY }}
+          VID_OVR: ${{ inputs.voice_id_override }}
+        run: |
+          python3 scripts/build_bgm_pack.py --out assets/bgm_pack
+          python3 scripts/build_pro_sfx.py --out assets/sfx_pro
+          if [ -n "$VID_OVR" ]; then
+            python3 -c "import json; c=json.load(open('episodes/ep02_mind_control_files/config.json')); c['audio']['voice_id']='$VID_OVR'; json.dump(c, open('episodes/ep02_mind_control_files/config.json','w'), indent=2)"
+          fi
+          mkdir -p out/mc_audio
+          python3 scripts/build_mindcontrol_v5.py \
+            --config episodes/ep02_mind_control_files/config.json \
+            --script episodes/ep02_mind_control_files/chapters_script.json \
+            --bgm-dir assets/bgm_pack \
+            --sfx-dir assets/sfx_pro \
+            --out-dir out/mc_audio \
+            --mix-out out/mc_audio/vo_mix_mc.m4a
+          cat out/mc_audio/alignment_check.txt
+          cat out/mc_audio/vo_mc_meta.json
+
+      - name: Upload audio bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: mc-prep-audio-${{ github.run_id }}
+          path: |
+            out/mc_audio/props_mc.json
+            out/mc_audio/vo_mix_mc.m4a
+            out/mc_audio/vo_mc_meta.json
+            out/mc_audio/alignment_check.txt
+          retention-days: 3
+
+  # STAGE 1B (Parallel): Fetch 32 unique real photos + CC0 creator bgs + Archive.org B-roll + 3D Studio clip
+  prep-visuals:
+    name: "Stage 1B — Photos + B-Roll + 3D Studio"
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch }}
+
+      - name: Install ffmpeg & Pillow
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends curl unzip ffmpeg
+          python3 -m pip install -q --break-system-packages pillow
+
+      - name: Download real moving V1 3D Studio v6 clip (artifact 17973154683)
+        env:
+          GH_TOK: ${{ github.token }}
+        run: |
+          mkdir -p assets/prev/v1_ep visual_bundle/studio
+          curl -fL --retry 3 -H "Authorization: Bearer $GH_TOK" -H "Accept: application/vnd.github+json" \
+            -o "$RUNNER_TEMP/v1_ep.zip" \
+            "https://api.github.com/repos/${{ github.repository }}/actions/artifacts/17973154683/zip"
+          unzip -oq "$RUNNER_TEMP/v1_ep.zip" -d assets/prev/v1_ep
+          ffmpeg -y -v error -ss 3.05 -t 3.40 -i assets/prev/v1_ep/ep01_tesla_full_animated_final.mp4 \
+            -filter_complex "[0:v]scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,fps=24,split=2[a][b];[b]reverse[br];[a][br]concat=n=2:v=1:a=0,format=yuv420p[v]" \
+            -map "[v]" -an -c:v libx264 -preset veryfast -crf 17 visual_bundle/studio/v1_studio_pingpong.mp4
+          rm -f "$RUNNER_TEMP/v1_ep.zip"
+
+      - name: Fetch CC0 bgs, 32 Wikipedia/Commons photos & clean Archive.org B-roll
+        run: |
+          mkdir -p visual_bundle/photos visual_bundle/bgs visual_bundle/broll
+          python3 scripts/fetch_creator_backgrounds.py --out assets/creator_backgrounds || true
+          cp assets/creator_backgrounds/bg_*.jpg visual_bundle/bgs/ || true
+          python3 scripts/fetch_topic_photos.py \
+            --queries episodes/ep02_mind_control_files/photos.json \
+            --out assets/mc_photos
+          python3 - <<'PY'
+          import json, os, shutil
+          from PIL import Image
+          man = json.load(open("assets/mc_photos/photo_manifest.json"))
+          first_ok = None
+          for k, v in man.items():
+              p = v["path"]
+              if os.path.isfile(p):
+                  dst = f"visual_bundle/photos/{k}.jpg"
+                  Image.open(p).convert("RGB").save(dst, "JPEG", quality=90)
+                  if not first_ok:
+                      first_ok = dst
+          q = json.load(open("episodes/ep02_mind_control_files/photos.json"))
+          # Ensure every referenced photo exists (no Remotion 404 crash!)
+          for k in q:
+              dst = f"visual_bundle/photos/{k}.jpg"
+              if not os.path.isfile(dst) and first_ok:
+                  shutil.copy2(first_ok, dst)
+                  print(f"[FALLBACK COPY] {k}.jpg <- {os.path.basename(first_ok)}")
+          print(f"[PHOTOS READY] {len(os.listdir('visual_bundle/photos'))} photos")
+          PY
+          python3 scripts/fetch_mindcontrol_broll.py --out assets/mc_broll --res-x 1280 --res-y 720 --fps 24 --dur 10 || true
+          cp assets/mc_broll/*.mp4 visual_bundle/broll/ || true
+          # Guarantee every broll filename exists (if Archive.org misses one, reuse a valid clip or synthesize subtle moving ken-burns fallback)
+          FIRST_BR="$(ls visual_bundle/broll/*.mp4 2>/dev/null | head -n 1 || true)"
+          for BR in broll_cold_war.mp4 broll_lab_1950s.mp4 broll_1920s_crowd.mp4 broll_city_night.mp4; do
+            if [ ! -f "visual_bundle/broll/$BR" ]; then
+              if [ -n "$FIRST_BR" ]; then
+                cp "$FIRST_BR" "visual_bundle/broll/$BR"
+              else
+                BG_IMG="$(ls visual_bundle/photos/vintage_laboratory.jpg visual_bundle/photos/*.jpg | head -n 1)"
+                ffmpeg -y -v error -loop 1 -i "$BG_IMG" -t 10 \
+                  -vf "scale=1600:-1,zoompan=z='min(zoom+0.0008,1.18)':d=240:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1280x720:fps=24,eq=saturation=0.55:contrast=1.1,format=yuv420p" \
+                  -c:v libx264 -preset veryfast -crf 20 "visual_bundle/broll/$BR"
+              fi
+            fi
+          done
+          ls -lh visual_bundle/broll/ visual_bundle/studio/
+
+      - name: Upload visual bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: mc-prep-visuals-${{ github.run_id }}
+          path: visual_bundle/
+          retention-days: 3
+
+  # STAGE 2: 10 PARALLEL UBUNTU RUNNERS rendering Remotion frame slices simultaneously!
+  render-shard:
+    name: "Stage 2 — Render Shard ${{ matrix.shard }}/9"
+    needs: [prep-audio, prep-visuals]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch }}
+
+      - name: Setup Node 22 + pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Chrome libs & ffmpeg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            ffmpeg fonts-dejavu-core fonts-liberation \
+            libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 \
+            libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64 libpango-1.0-0 libcairo2
+
+      - name: Download prepped audio & visual bundles
+        uses: actions/download-artifact@v4
+        with:
+          name: mc-prep-audio-${{ github.run_id }}
+          path: out/mc_audio
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: mc-prep-visuals-${{ github.run_id }}
+          path: remotion-v4/public
+
+      - name: Copy mixed audio into public (for metadata parity)
+        run: |
+          mkdir -p remotion-v4/public/audio
+          cp out/mc_audio/vo_mix_mc.m4a remotion-v4/public/audio/vo_mix_mc.m4a
+
+      - name: Compute shard frame slice & render muted H.264 chunk
+        working-directory: remotion-v4
+        env:
+          SHARD: ${{ matrix.shard }}
+          TOTAL_SHARDS: "10"
+        run: |
+          pnpm install --no-frozen-lockfile
+          npx remotion browser ensure
+          read -r F_START F_END TOTAL_F <<< "$(python3 - <<'PY'
+          import json, math, os
+          props = json.load(open("../out/mc_audio/props_mc.json"))
+          sb = props["storyboard"]
+          fps = sb.get("fps", 24)
+          total_f = max(96, math.ceil(sb["totalSec"] * fps))
+          sh = int(os.environ["SHARD"])
+          n = int(os.environ["TOTAL_SHARDS"])
+          s = (total_f * sh) // n
+          e = (total_f * (sh + 1)) // n - 1
+          if sh == n - 1:
+              e = total_f - 1
+          print(f"{s} {e} {total_f}")
+          PY
+          )"
+          echo "Shard $SHARD rendering frames $F_START..$F_END (of $TOTAL_F total)"
+          mkdir -p ../out/shards
+          npx remotion render src/index.ts TeslaPart1V4 "../out/shards/shard_${SHARD}.mp4" \
+            --props="../out/mc_audio/props_mc.json" \
+            --frames="${F_START}-${F_END}" \
+            --muted \
+            --codec=h264 --crf=20 --concurrency=2
+          ls -lh ../out/shards/
+
+      - name: Upload shard video
+        uses: actions/upload-artifact@v4
+        with:
+          name: mc-shard-${{ matrix.shard }}-${{ github.run_id }}
+          path: out/shards/shard_${{ matrix.shard }}.mp4
+          retention-days: 3
+
+  # STAGE 3: Lossless concat + mux -14 LUFS audio + contact sheet QA + upload final MP4!
+  stitch-final:
+    name: "Stage 3 — Stitch Final HD Documentary"
+    needs: [prep-audio, render-shard]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Install ffmpeg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends ffmpeg
+
+      - name: Download audio bundle & all 10 shards
+        uses: actions/download-artifact@v4
+        with:
+          name: mc-prep-audio-${{ github.run_id }}
+          path: out/mc_audio
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: mc-shard-*-${{ github.run_id }}
+          path: out/shards_dl
+          merge-multiple: true
+
+      - name: Stitch shards losslessly + mux audio + generate contact sheet
+        run: |
+          mkdir -p out/final
+          : > out/shards_dl/list.txt
+          for i in 0 1 2 3 4 5 6 7 8 9; do
+            echo "file '$(pwd)/out/shards_dl/shard_${i}.mp4'" >> out/shards_dl/list.txt
+          done
+          cat out/shards_dl/list.txt
+          ffmpeg -y -v error -f concat -safe 0 -i out/shards_dl/list.txt \
+            -c copy out/final/video_only.mp4
+          ffmpeg -y -v error -i out/final/video_only.mp4 -i out/mc_audio/vo_mix_mc.m4a \
+            -map 0:v:0 -map 1:a:0 -c:v copy -c:a copy -shortest -movflags +faststart \
+            out/final/mind_control_files_final.mp4
+          DUR="$(ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 out/final/mind_control_files_final.mp4)"
+          echo "FINAL DURATION: ${DUR}s"
+          FPS_S="$(python3 -c "print(f'{max(0.02, 16.0 / max(1.0, float($DUR))):.4f}')")"
+          ffmpeg -y -v error -i out/final/mind_control_files_final.mp4 \
+            -vf "fps=${FPS_S},scale=480:-1,tile=4x4:margin=6:padding=6:color=0x161616" \
+            -frames:v 1 -q:v 2 out/final/mind_control_contact_sheet.jpg
+          ls -lh out/final/
+
+      - name: Upload FINAL Mind Control Documentary
+        uses: actions/upload-artifact@v4
+        with:
+          name: mind-control-files-final-${{ github.run_id }}
+          path: |
+            out/final/mind_control_files_final.mp4
+            out/final/mind_control_contact_sheet.jpg
+            out/mc_audio/alignment_check.txt
+            out/mc_audio/vo_mc_meta.json
+            out/mc_audio/props_mc.json
+          retention-days: 14
