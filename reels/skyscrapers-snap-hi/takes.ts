@@ -15,15 +15,15 @@ export const TAKES: Take[] = [
     why: 'sweeping crane dive from the giant 600T pendulum down into an orbiting hero shot on the architect',
     keys: [
       K(R.hook, 'prop:ball', 'MS', -34, 14, 54, {arc: 40, crane: -1.1, push: 1.16}),
-      K(T('hook', 'स्टील'), 'architect', 'MS', 20, -2, 44, {move: 'arc', lead: 0.25, dur: 0.65, arc: -28, crane: 0.6, push: 1.15}),
+      K(T('hook', 'स्टील'), 'architect', 'MS', 20, -2, 44, {move: 'arc', lead: 0.2, dur: 0.6, arc: -28, crane: 0.6, push: 1.15}),
     ],
   },
   {
     name: 'race',
-    why: 'orbiting wide around rival billionaires then sweeping right to look up at the rival glass tower',
+    why: 'orbiting wide around rival billionaires then clean cut right to look up at the rival glass tower',
     keys: [
-      K(R.race, ['boss', 'rival_dev'], 'FS', -24, 12, 62, {dissolve: 6, dissolveCol: '#0f1622', arc: 24, crane: -0.8, push: 1.04}),
-      K(T('race', 'ग्राहक'), 'prop:rivalTower', 'FS', 24, 8, 52, {dissolve: 6, dissolveCol: '#0f1622', arc: -18, crane: 0.8, push: 1.15}),
+      K(R.race, ['boss', 'rival_dev'], 'FS', -18, 12, 64, {dissolve: 6, dissolveCol: '#0f1622', arc: 20, crane: -0.8, push: 1.04, smooth: 0}),
+      K(T('race', 'ग्राहक'), 'prop:rivalTower', 'FS', 24, 8, 52, {dissolve: 6, dissolveCol: '#0f1622', arc: -18, crane: 0.8, push: 1.15, smooth: 0}),
     ],
   },
   {
@@ -87,9 +87,9 @@ export const TAKES: Take[] = [
     name: 'snap',
     why: 'sweeping crane watch -> unobstructed rival tower bend & snap -> golden iris loop back onto 600T ball',
     keys: [
-      K(R.snap, ['architect', 'boss'], 'FS', -24, 12, 62, {arc: 24, crane: 0.9, push: 1.05}),
-      K(T('snap', 'टूट'), 'prop:rivalTower', 'FS', 24, 8, 52, {dissolve: 6, dissolveCol: '#131d2d', arc: -16, roll: -3.2, roll1: 2.2, push: 1.2}),
-      K(T('snap', 'यही'), 'prop:ball', 'MS', -34, 14, 54, {wipe: 'iris', dissolve: 10, dissolveCol: '#f6d288', arc: 36, crane: -1.0, push: 1.15}),
+      K(R.snap, ['architect', 'boss'], 'FS', -18, 12, 64, {arc: 20, crane: 0.8, push: 1.04, smooth: 0}),
+      K(T('snap', 'टूट'), 'prop:rivalTower', 'FS', 24, 8, 52, {dissolve: 6, dissolveCol: '#131d2d', arc: -16, roll: -3.2, roll1: 2.2, push: 1.2, smooth: 0}),
+      K(T('snap', 'यही'), 'prop:ball', 'MS', -34, 14, 54, {wipe: 'iris', dissolve: 10, dissolveCol: '#f6d288', arc: 36, crane: -1.0, push: 1.15, smooth: 0}),
     ],
   },
 ];
