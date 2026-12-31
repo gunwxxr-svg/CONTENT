@@ -24,16 +24,32 @@ BAD_TITLE_WORDS = (
 )
 
 
+import time
+
 def fetch_json(url: str) -> dict:
-    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
-    with urllib.request.urlopen(req, timeout=20) as r:
-        return json.loads(r.read().decode("utf-8"))
+    for attempt in range(4):
+        try:
+            time.sleep(0.45)
+            req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
+            with urllib.request.urlopen(req, timeout=25) as r:
+                return json.loads(r.read().decode("utf-8"))
+        except Exception as ex:
+            if attempt == 3:
+                raise
+            time.sleep(1.5 * (attempt + 1))
 
 
 def download_bytes(url: str) -> bytes:
-    req = urllib.request.Request(url, headers={"User-Agent": UA})
-    with urllib.request.urlopen(req, timeout=30) as r:
-        return r.read()
+    for attempt in range(4):
+        try:
+            time.sleep(0.35)
+            req = urllib.request.Request(url, headers={"User-Agent": UA})
+            with urllib.request.urlopen(req, timeout=30) as r:
+                return r.read()
+        except Exception as ex:
+            if attempt == 3:
+                raise
+            time.sleep(1.5 * (attempt + 1))
 
 
 def is_clean_photo(title: str, w: int, h: int, mime: str = "") -> bool:

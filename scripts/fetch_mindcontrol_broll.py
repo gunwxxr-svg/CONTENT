@@ -13,8 +13,8 @@ UA = "RelateFilesDocBot/5.0 (https://github.com/gunwxxr-svg/CONTENT; educational
 
 QUERIES = [
     ("broll_cold_war", "Cold War atomic defense 1950s Prelinger", 62.0),
-    ("broll_lab_1950s", "brain psychology science laboratory 1950s Prelinger", 55.0),
-    ("broll_1920s_crowd", "New York City street crowd 1930s advertising Prelinger", 60.0),
+    ("broll_lab_1950s", "medical chemistry laboratory 1950s Prelinger", 48.0),
+    ("broll_1920s_crowd", "New York City street crowd 1930s Prelinger", 60.0),
     ("broll_city_night", "Times Square Manhattan night neon lights Prelinger", 68.0),
 ]
 
