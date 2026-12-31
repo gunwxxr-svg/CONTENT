@@ -11,6 +11,10 @@ on:
         description: "Optional Fish Audio Hindi voice reference_id (blank = locked Devang in config.json)"
         type: string
         default: ""
+      reuse_audio_artifact_id:
+        description: "Optional existing mc-prep-audio artifact ID to skip re-generating VO/alignment"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -28,7 +32,22 @@ jobs:
         with:
           ref: ${{ inputs.branch }}
 
+      - name: Reuse existing prepped audio artifact (fast visual re-render!)
+        if: inputs.reuse_audio_artifact_id != ''
+        env:
+          GH_TOK: ${{ github.token }}
+          AID: ${{ inputs.reuse_audio_artifact_id }}
+        run: |
+          mkdir -p out/mc_audio
+          curl -fL --retry 3 -H "Authorization: Bearer $GH_TOK" -H "Accept: application/vnd.github+json" \
+            -o "$RUNNER_TEMP/reuse_audio.zip" \
+            "https://api.github.com/repos/${{ github.repository }}/actions/artifacts/${AID}/zip"
+          unzip -oq "$RUNNER_TEMP/reuse_audio.zip" -d out/mc_audio
+          rm -f "$RUNNER_TEMP/reuse_audio.zip"
+          ls -lh out/mc_audio/
+
       - name: Install ffmpeg, PyTorch CPU, stable-ts, edge-tts
+        if: inputs.reuse_audio_artifact_id == ''
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends ffmpeg
@@ -37,6 +56,7 @@ jobs:
           python3 -m pip install -q --break-system-packages stable-ts
 
       - name: Build BGM + Foley SFX & generate VO + forced alignment
+        if: inputs.reuse_audio_artifact_id == ''
         env:
           FISH_AUDIO_API_KEY: ${{ secrets.FISH_AUDIO_API_KEY }}
           VID_OVR: ${{ inputs.voice_id_override }}
@@ -111,37 +131,50 @@ jobs:
           import json, os, shutil
           from PIL import Image
           man = json.load(open("assets/mc_photos/photo_manifest.json"))
-          first_ok = None
+          ok_list = []
           for k, v in man.items():
               p = v["path"]
               if os.path.isfile(p):
                   dst = f"visual_bundle/photos/{k}.jpg"
-                  Image.open(p).convert("RGB").save(dst, "JPEG", quality=90)
-                  if not first_ok:
-                      first_ok = dst
+                  im = Image.open(p)
+                  if im.mode in ("RGBA", "LA", "P"):
+                      im = im.convert("RGBA")
+                      bg = Image.new("RGBA", im.size, (244, 237, 224, 255))
+                      bg.paste(im, (0, 0), im)
+                      im = bg.convert("RGB")
+                  else:
+                      im = im.convert("RGB")
+                  im.save(dst, "JPEG", quality=90)
+                  ok_list.append(dst)
           q = json.load(open("episodes/ep02_mind_control_files/photos.json"))
-          # Ensure every referenced photo exists (no Remotion 404 crash!)
+          print(f"[UNIQUE REAL PHOTOS] {len(ok_list)}/{len(q)}")
+          assert len(ok_list) >= 22, f"Too few unique photos fetched: {len(ok_list)}/{len(q)}"
+          fb_idx = 0
           for k in q:
               dst = f"visual_bundle/photos/{k}.jpg"
-              if not os.path.isfile(dst) and first_ok:
-                  shutil.copy2(first_ok, dst)
-                  print(f"[FALLBACK COPY] {k}.jpg <- {os.path.basename(first_ok)}")
+              if not os.path.isfile(dst) and ok_list:
+                  pick = ok_list[fb_idx % len(ok_list)]
+                  shutil.copy2(pick, dst)
+                  print(f"[FALLBACK COPY] {k}.jpg <- {os.path.basename(pick)}")
+                  fb_idx += 1
           print(f"[PHOTOS READY] {len(os.listdir('visual_bundle/photos'))} photos")
           PY
           python3 scripts/fetch_mindcontrol_broll.py --out assets/mc_broll --res-x 1280 --res-y 720 --fps 24 --dur 10 || true
           cp assets/mc_broll/*.mp4 visual_bundle/broll/ || true
-          # Guarantee every broll filename exists (if Archive.org misses one, reuse a valid clip or synthesize subtle moving ken-burns fallback)
-          FIRST_BR="$(ls visual_bundle/broll/*.mp4 2>/dev/null | head -n 1 || true)"
-          for BR in broll_cold_war.mp4 broll_lab_1950s.mp4 broll_1920s_crowd.mp4 broll_city_night.mp4; do
-            if [ ! -f "visual_bundle/broll/$BR" ]; then
-              if [ -n "$FIRST_BR" ]; then
-                cp "$FIRST_BR" "visual_bundle/broll/$BR"
-              else
-                BG_IMG="$(ls visual_bundle/photos/vintage_laboratory.jpg visual_bundle/photos/*.jpg | head -n 1)"
-                ffmpeg -y -v error -loop 1 -i "$BG_IMG" -t 10 \
-                  -vf "scale=1600:-1,zoompan=z='min(zoom+0.0008,1.18)':d=240:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1280x720:fps=24,eq=saturation=0.55:contrast=1.1,format=yuv420p" \
-                  -c:v libx264 -preset veryfast -crf 20 "visual_bundle/broll/$BR"
-              fi
+          # Guarantee every broll filename exists with its own matching motion visual (NEVER duplicate unrelated footage!)
+          declare -A BR_BG=(
+            ["broll_cold_war"]="cold_war_globe.jpg"
+            ["broll_lab_1950s"]="vintage_laboratory.jpg"
+            ["broll_1920s_crowd"]="torches_of_freedom.jpg"
+            ["broll_city_night"]="casino_neon.jpg"
+          )
+          for BR in broll_cold_war broll_lab_1950s broll_1920s_crowd broll_city_night; do
+            if [ ! -f "visual_bundle/broll/${BR}.mp4" ]; then
+              BG_IMG="visual_bundle/photos/${BR_BG[$BR]}"
+              echo "[BROLL KEN-BURNS FALLBACK] ${BR}.mp4 <- ${BG_IMG}"
+              ffmpeg -y -v error -loop 1 -i "$BG_IMG" -t 10 \
+                -vf "scale=1600:-1,zoompan=z='min(zoom+0.0009,1.20)':d=240:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1280x720:fps=24,eq=saturation=0.50:contrast=1.12,format=yuv420p" \
+                -c:v libx264 -preset veryfast -crf 20 "visual_bundle/broll/${BR}.mp4"
             fi
           done
           ls -lh visual_bundle/broll/ visual_bundle/studio/
