@@ -1,0 +1,30 @@
+units("mm")
+
+# Macro Hero Crash Sensor Module (cutaway showing internal spring-mass accelerometer!)
+_shell = box(260, 190, 130, z0=0)
+  | bevel(outer_rim, 16, segs=2)
+  | cut(box(190, 140, 96, at=(0, -32, 74)))
+housing = _shell
+  | mat("sensor_amber", color=(0.96, 0.68, 0.08), metallic=0.32, roughness=0.32)
+
+# Side mounting bolt flanges
+flanges = union([
+  box(66, 260, 28, at=(-120, 0, 14)) | cut(cyl(16, 40, segs=20, axis=z, at=(-120, -104, 14))) | cut(cyl(16, 40, segs=20, axis=z, at=(-120, 104, 14))),
+  box(66, 260, 28, at=(120, 0, 14))  | cut(cyl(16, 40, segs=20, axis=z, at=(120, -104, 14)))  | cut(cyl(16, 40, segs=20, axis=z, at=(120, 104, 14)))
+]) | mat("flange_steel", color=(0.64, 0.68, 0.74), metallic=0.92, roughness=0.22)
+
+# Green PCB floor inside cavity
+pcb = box(182, 132, 14, at=(0, -10, 32))
+  | mat("pcb_green", color=(0.06, 0.44, 0.22), metallic=0.1, roughness=0.45)
+
+# Internal guide rails + electrical gold contact plate (+X end)
+gold_contacts = union([
+  box(16, 86, 56, at=(80, -8, 66)),
+  box(18, 22, 16, at=(-100, -12, 66)),
+  box(18, 22, 16, at=(-100, 18, 66))
+]) | mat("gold_contact", color=(0.96, 0.78, 0.22), metallic=0.96, roughness=0.16, emissive=(0.22, 0.14, 0.02))
+
+# Waterproof wire connector socket (-X end)
+connector = box(68, 84, 72, at=(-156, 0, 58))
+  | bevel(outer_rim, 8, segs=1)
+  | mat("connector_black", color=(0.10, 0.11, 0.14), metallic=0.1, roughness=0.65)

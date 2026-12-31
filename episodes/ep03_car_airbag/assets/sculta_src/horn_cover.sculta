@@ -1,0 +1,11 @@
+units("mm")
+
+# Split-flap steering wheel airbag horn cover (upper & lower halves rip open!)
+horn_pad = box(22, 132, 118, at=(0, 0, 0))
+  | bevel(all, 8, segs=1)
+  | mat("horn_matte", color=(0.14, 0.15, 0.18), metallic=0.05, roughness=0.60)
+
+emblem = torus(24, 5, segs=24, rings=10)
+  | rot(0, 90, 0)
+  | move(-14, 0, 0)
+  | mat("emblem_chrome", color=(0.82, 0.85, 0.90), metallic=0.95, roughness=0.18)

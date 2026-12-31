@@ -1,0 +1,103 @@
+units("mm")
+
+# Detailed cutaway modern sedan front-end & cockpit (nose -> +X, cabin open toward -Y camera!)
+# Floor level Z=0, wheel radius=320mm, wheelbase cabin X=-1050..+1350mm, width Y=-780..+780mm
+
+# Solid dark chassis underbody floorpan
+chassis = box(2350, 1480, 90, at=(100, 0, 290))
+  | bevel(outer_rim, 14, segs=1)
+  | mat("chassis_dark", color=(0.10, 0.11, 0.14), metallic=0.65, roughness=0.45)
+
+# Front hood + sculpted bumper + side fenders (metallic crimson red!)
+_hood = box(960, 1500, 120, at=(820, 0, 830))
+  | bevel(all, 36, segs=2)
+  | rot(0, 7, 0)
+
+_bumper = box(280, 1540, 380, at=(1260, 0, 460))
+  | bevel(all, 40, segs=2)
+  | cut(box(140, 860, 150, at=(1380, 0, 420)))
+
+_far_side = box(1600, 110, 620, at=(-250, 710, 600))
+  | bevel(outer_rim, 24, segs=1)
+
+# Subtle low sill on camera side (-Y) so cabin interior & driver stay 100% visible!
+_near_sill = box(1500, 95, 130, at=(-280, -700, 360))
+  | bevel(all, 14, segs=1)
+
+_front_fender_l = box(860, 110, 500, at=(840, 705, 580))
+  | bevel(all, 22, segs=1)
+_front_fender_r = box(680, 85, 290, at=(920, -715, 690))
+  | bevel(all, 22, segs=1)
+
+body_paint = _hood
+  | add(_bumper)
+  | add(_far_side)
+  | add(_near_sill)
+  | add(_front_fender_l)
+  | add(_front_fender_r)
+  | mat("car_crimson", color=(0.76, 0.10, 0.12), metallic=0.72, roughness=0.22)
+
+# Front radiator grille slats & chrome emblem bar
+grille = union([
+  box(36, 820, 18, at=(1370, 0, 460 - i * 32)) for i in range(4)
+] + [box(42, 840, 22, at=(1375, 0, 520))])
+  | mat("grille_chrome", color=(0.76, 0.79, 0.84), metallic=0.92, roughness=0.18)
+
+# Twin glowing LED headlights
+headlights = union([
+  box(110, 260, 84, at=(1320, 560, 680)) | bevel(all, 16, segs=1),
+  box(110, 260, 84, at=(1320, -560, 680)) | bevel(all, 16, segs=1)
+]) | mat("headlight_led", color=(0.94, 0.97, 1.0), emissive=(0.85, 0.93, 1.0), roughness=0.12)
+
+# Windshield frame / A-pillars + far roofline (leaves -Y open for crystal-clear view!)
+pillars = union([
+  box(76, 76, 720, at=(380, 690, 1140)) | rot(0, -10, 0),
+  box(76, 76, 720, at=(380, -690, 1140)) | rot(0, -10, 0),
+  box(1150, 90, 66, at=(-280, 690, 1480)) | bevel(all, 14, segs=1),
+  box(90, 1420, 66, at=(220, 0, 1480)) | bevel(all, 14, segs=1)
+]) | mat("pillar_black", color=(0.11, 0.12, 0.15), metallic=0.45, roughness=0.35)
+
+# Interior dashboard cowl + center console + instrument cluster screen
+dash = box(480, 1440, 280, at=(360, 0, 800))
+  | bevel(all, 26, segs=2)
+  | mat("dash_matte", color=(0.12, 0.13, 0.16), metallic=0.05, roughness=0.72)
+
+cluster_screen = box(24, 340, 120, at=(135, -260, 880))
+  | rot(0, -18, 0)
+  | mat("cluster_cyan", color=(0.14, 0.86, 1.0), emissive=(0.10, 0.72, 0.95), roughness=0.18)
+
+console = box(860, 250, 240, at=(-160, 0, 460))
+  | bevel(all, 22, segs=1)
+  | mat("console_trim", color=(0.16, 0.17, 0.21), metallic=0.2, roughness=0.55)
+
+# Sculpted driver bucket seat (seamlessly fused base + reclined back + headrest!)
+_seat_base = box(500, 480, 110, at=(-480, -240, 420)) | bevel(all, 26, segs=2)
+_seat_back = box(130, 470, 640, at=(-680, -240, 740)) | bevel(all, 26, segs=2)
+_headrest  = box(115, 245, 175, at=(-680, -240, 1110)) | bevel(all, 24, segs=2)
+seat = _seat_base | add(_seat_back) | add(_headrest)
+  | mat("seat_charcoal", color=(0.15, 0.16, 0.19), metallic=0.0, roughness=0.80)
+
+# Steering column angled toward driver (-X)
+steering_col = cyl(38, 360, segs=20, axis=x, at=(140, -240, 865))
+  | rot(0, -18, 0)
+  | mat("col_steel", color=(0.34, 0.37, 0.42), metallic=0.85, roughness=0.30)
+
+# Front wheels (rubber tires + brushed alloy 5-spoke rims)
+_tire_l = pipe(320, 195, 220) | rot(90, 0, 0) | move(860, 720, 320)
+_tire_r = pipe(320, 195, 220) | rot(90, 0, 0) | move(860, -720, 320)
+_tire_bl = pipe(320, 195, 220) | rot(90, 0, 0) | move(-780, 720, 320)
+_tire_br = pipe(320, 195, 220) | rot(90, 0, 0) | move(-780, -720, 320)
+tires = union([_tire_l, _tire_r, _tire_bl, _tire_br])
+  | mat("tire_rubber", color=(0.06, 0.065, 0.075), metallic=0.0, roughness=0.88)
+
+_rim_l = cyl(200, 160, segs=24, axis=y, at=(860, 720, 320))
+_rim_r = cyl(200, 160, segs=24, axis=y, at=(860, -720, 320))
+_rim_bl = cyl(200, 160, segs=24, axis=y, at=(-780, 720, 320))
+_rim_br = cyl(200, 160, segs=24, axis=y, at=(-780, -720, 320))
+rims = union([_rim_l, _rim_r, _rim_bl, _rim_br])
+  | mat("alloy_rim", color=(0.74, 0.78, 0.84), metallic=0.92, roughness=0.20)
+
+# Visible yellow front bumper Crash Sensor module inside front bumper!
+bumper_sensor = box(95, 110, 78, at=(1320, -40, 560))
+  | bevel(all, 10, segs=1)
+  | mat("sensor_yellow_accent", color=(0.98, 0.74, 0.08), metallic=0.35, roughness=0.32, emissive=(0.24, 0.16, 0.0))

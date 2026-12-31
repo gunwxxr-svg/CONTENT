@@ -1,0 +1,22 @@
+units("mm")
+
+# Sporty 3-spoke car steering wheel (driver faces +X, so wheel face points -X!)
+wheel_rim = torus(175, 22, segs=40, rings=20)
+  | rot(0, 90, 0)
+  | mat("leather_dark", color=(0.08, 0.09, 0.11), metallic=0.05, roughness=0.62)
+
+# Red 12-o'clock motorsport centering stripe
+top_marker = box(48, 22, 48, at=(0, 0, 175))
+  | mat("stripe_red", color=(0.90, 0.12, 0.12), metallic=0.1, roughness=0.40)
+
+# Brushed aluminum 3-spoke spider
+spokes = union([
+  box(26, 150, 34, at=(10, -88, -12)) | rot(-10, 0, 0),
+  box(26, 150, 34, at=(10, 88, -12))  | rot(10, 0, 0),
+  box(26, 38, 150, at=(10, 0, -90))
+]) | mat("spoke_alu", color=(0.68, 0.72, 0.78), metallic=0.92, roughness=0.22)
+
+# Rear hub housing containing the hidden inflator cavity
+hub = cyl(86, 78, segs=32, axis=x, at=(28, 0, 0))
+  | cut(cyl(64, 62, segs=28, axis=x, at=(14, 0, 0)))
+  | mat("hub_polymer", color=(0.12, 0.13, 0.16), metallic=0.1, roughness=0.58)

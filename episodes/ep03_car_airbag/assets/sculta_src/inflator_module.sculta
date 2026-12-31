@@ -1,0 +1,27 @@
+units("mm")
+
+# Macro Hero Airbag Inflator Canister (cutaway facing -Y so pellets & igniter shine clearly!)
+_can = cyl(155, 190, segs=40, axis=z, at=(0, 0, 0))
+  | cut(cyl(126, 148, segs=36, axis=z, at=(0, 0, 0)))
+  | cut(box(340, 175, 220, at=(0, -95, 0)))
+  # Radial exhaust port holes around upper collar
+  | cut([cyl(18, 80, segs=16, axis=x, at=(0, 0, 56)) | rot(0, 0, i * 45) for i in range(8)])
+
+canister = _can
+  | mat("inflator_steel", color=(0.70, 0.74, 0.80), metallic=0.94, roughness=0.22)
+
+# Bottom bolted steel retaining flange ring (keeps front cutaway window 100% open!)
+flange = pipe(192, 134, 24)
+  | move(0, 0, -82)
+  | cut([cyl(10, 40, segs=12, axis=z, at=(168 * cos(2 * pi * i / 8), 168 * sin(2 * pi * i / 8), -82)) for i in range(8)])
+  | mat("flange_titanium", color=(0.46, 0.50, 0.56), metallic=0.90, roughness=0.28)
+
+# Center electrical igniter / squib core tower
+igniter = cyl(26, 118, segs=24, axis=z, at=(0, 0, -18))
+  | mat("igniter_copper", color=(0.88, 0.48, 0.18), metallic=0.92, roughness=0.22, emissive=(0.24, 0.08, 0.01))
+
+# Electrical wire terminal pins underneath
+pins = union([
+  cyl(9, 44, segs=14, axis=z, at=(-16, 0, -104)),
+  cyl(9, 44, segs=14, axis=z, at=(16, 0, -104))
+]) | mat("pin_gold", color=(0.96, 0.78, 0.22), metallic=0.96, roughness=0.18)

@@ -1,0 +1,25 @@
+units("mm")
+
+# Industrial NCAP/IIHS crash-test barrier wall (impact face points -X toward car!)
+base = box(950, 2350, 200, z0=0)
+  | bevel(outer_rim, 16, segs=1)
+  | mat("barrier_concrete", color=(0.30, 0.32, 0.36), metallic=0.0, roughness=0.84)
+
+wall_core = box(720, 2240, 1520, at=(90, 0, 960))
+  | bevel(outer_rim, 18, segs=1)
+  | mat("barrier_steel_back", color=(0.18, 0.20, 0.24), metallic=0.80, roughness=0.38)
+
+# Deformable aluminum honeycomb crush block facing -X
+crush_block = box(260, 1780, 780, at=(-340, 0, 660))
+  | bevel(all, 14, segs=1)
+  | mat("honeycomb_alu", color=(0.68, 0.72, 0.76), metallic=0.85, roughness=0.32)
+
+# Bold yellow/black hazard stripes across impact face
+stripes = union([
+  box(32, 160, 740, at=(-472, -720 + i * 288, 660))
+  for i in range(6)
+]) | mat("hazard_yellow", color=(0.96, 0.72, 0.06), metallic=0.15, roughness=0.40)
+
+target_ring = cyl(170, 26, segs=24, axis=x, at=(-478, 0, 680))
+  | cut(cyl(110, 44, segs=24, axis=x, at=(-478, 0, 680)))
+  | mat("target_red", color=(0.92, 0.14, 0.12), metallic=0.1, roughness=0.35, emissive=(0.25, 0.02, 0.02))
