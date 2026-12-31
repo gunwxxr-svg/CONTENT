@@ -136,7 +136,7 @@ try:
         scn.view_settings.look = "AgX - Medium High Contrast"
     except Exception:
         pass
-    scn.view_settings.exposure = 0.22
+    scn.view_settings.exposure = 0.08
 except Exception:
     scn.view_settings.view_transform = "Standard"
     scn.view_settings.exposure = -0.05
@@ -146,8 +146,8 @@ scn.world = world
 world.use_nodes = True
 bg = world.node_tree.nodes.get("Background")
 if bg:
-    bg.inputs[0].default_value = (0.06, 0.09, 0.14, 1.0)
-    bg.inputs[1].default_value = 0.24
+    bg.inputs[0].default_value = (0.72, 0.82, 0.92, 1.0)
+    bg.inputs[1].default_value = 0.65
 
 
 # ---------------------------------------------------------------------------
@@ -199,9 +199,9 @@ def make_concrete_floor_mat():
     brick.inputs["Mortar Size"].default_value = 0.012
     brick.inputs["Brick Width"].default_value = 0.8
     brick.inputs["Row Height"].default_value = 0.8
-    brick.inputs["Color1"].default_value = (0.20, 0.22, 0.26, 1.0)
-    brick.inputs["Color2"].default_value = (0.17, 0.19, 0.23, 1.0)
-    brick.inputs["Mortar"].default_value = (0.09, 0.10, 0.13, 1.0)
+    brick.inputs["Color1"].default_value = (0.64, 0.67, 0.72, 1.0)
+    brick.inputs["Color2"].default_value = (0.58, 0.61, 0.66, 1.0)
+    brick.inputs["Mortar"].default_value = (0.40, 0.43, 0.48, 1.0)
     bp = nt.nodes.new("ShaderNodeBump")
     bp.inputs["Strength"].default_value = 0.12
     nt.links.new(tc.outputs["Object"], brick.inputs["Vector"])
@@ -338,21 +338,21 @@ def import_sculta_glb(filename, root_name, loc=(0, 0, 0), rot=(0, 0, 0), scale=(
 
 
 # ---------------------------------------------------------------------------
-# 1. Dressed Crash-Test Bay Lab
+# 1. Dressed Bright Modern Crash-Test Bay Lab (Clean Light Studio!)
 # ---------------------------------------------------------------------------
 floor_mat = make_concrete_floor_mat()
-wall_mat = make_mat("BayWall", (0.14, 0.17, 0.22), rough=0.82, bump_scale=28.0, bump_str=0.08)
-rib_mat = make_mat("BayRib", (0.09, 0.11, 0.15), rough=0.72, metallic=0.45)
-steel_mat = make_mat("BaySteel", (0.48, 0.52, 0.58), rough=0.28, metallic=0.90)
+wall_mat = make_mat("BayWall", (0.76, 0.81, 0.86), rough=0.80, bump_scale=28.0, bump_str=0.05)
+rib_mat = make_mat("BayRib", (0.56, 0.61, 0.68), rough=0.62, metallic=0.30)
+steel_mat = make_mat("BaySteel", (0.58, 0.62, 0.68), rough=0.26, metallic=0.88)
 yellow_mat = make_mat("SafetyYellow", (0.96, 0.72, 0.08), rough=0.42)
-cyan_led = make_mat("BayCyanLED", (0.14, 0.88, 1.0), emission=(0.12, 0.82, 1.0), em_strength=3.0)
-amber_led = make_mat("BayAmberLED", (1.0, 0.56, 0.10), emission=(1.0, 0.50, 0.08), em_strength=2.6)
+cyan_led = make_mat("BayCyanLED", (0.14, 0.82, 0.98), emission=(0.12, 0.78, 0.98), em_strength=2.4)
+amber_led = make_mat("BayAmberLED", (1.0, 0.56, 0.10), emission=(1.0, 0.50, 0.08), em_strength=2.2)
 
-add_box("Floor", (0, 0, -0.05), (12.0, 9.0, 0.1), floor_mat)
-add_box("Ceiling", (0, 0, 3.65), (12.0, 9.0, 0.1), make_mat("BayCeil", (0.20, 0.22, 0.26), rough=0.86))
-add_box("BackWall", (0, 3.10, 1.8), (12.0, 0.15, 3.7), wall_mat)
-add_box("LeftWall", (-4.8, 0, 1.8), (0.15, 9.0, 3.7), wall_mat)
-add_box("RightWall", (3.6, 0, 1.8), (0.15, 9.0, 3.7), wall_mat)
+add_box("Floor", (0, 0, -0.05), (14.0, 12.0, 0.1), floor_mat)
+add_box("Ceiling", (0, 0, 3.85), (14.0, 12.0, 0.1), make_mat("BayCeil", (0.88, 0.90, 0.93), rough=0.86))
+add_box("BackWall", (0, 3.10, 1.9), (14.0, 0.15, 3.9), wall_mat)
+add_box("LeftWall", (-5.8, 0, 1.9), (0.15, 12.0, 3.9), wall_mat)
+add_box("RightWall", (4.2, 0, 1.9), (0.15, 12.0, 3.9), wall_mat)
 
 # Crash track guide rails & hazard stripes on floor
 add_box("TrackRail_L", (-0.6, 1.02, 0.008), (5.8, 0.08, 0.012), yellow_mat)
@@ -381,10 +381,10 @@ for lx in (-1.4, 0.5):
 # Sculta Crash Barrier Wall (honeycomb face pointing -X at X = +1.37!)
 barrier = import_sculta_glb("crash_barrier.glb", "Sculta_CrashBarrier", loc=(1.85, 0.0, 0.0))
 
-# Lab Lighting (warm key vs cool cyan rim)
-add_area("KeyLight", (-2.2, -3.4, 2.95), (0.0, 0.1, 1.05), 310.0, 2.2, (1.0, 0.92, 0.80))
-add_area("RimLight", (2.1, 1.8, 2.55), (0.2, 0.0, 1.05), 240.0, 1.6, (0.44, 0.84, 1.0))
-add_area("FillLight", (1.6, -3.2, 1.65), (-0.2, 0.1, 1.05), 72.0, 2.4, (0.78, 0.88, 1.0))
+# Bright studio Lab Lighting (warm key vs soft sky fill & rim)
+add_area("KeyLight", (-2.4, -4.0, 3.10), (0.0, 0.1, 1.05), 290.0, 2.6, (1.0, 0.95, 0.88))
+add_area("RimLight", (2.2, 1.8, 2.65), (0.2, 0.0, 1.05), 210.0, 1.8, (0.68, 0.88, 1.0))
+add_area("FillLight", (1.8, -3.8, 1.85), (-0.2, 0.1, 1.05), 140.0, 2.8, (0.90, 0.94, 1.0))
 
 
 # ---------------------------------------------------------------------------
@@ -639,18 +639,18 @@ set_bone_world(driver_rig, TOTAL_FRAMES, "spine_02", x=0.14)
 
 
 # ---------------------------------------------------------------------------
-# 3. Clean Isolated Macro Cutaway Studio (Crash Sensor + Inflator Pellets!)
+# 3. Clean Bright Isolated Macro Cutaway Studio (Sensor + Inflator!)
 # ---------------------------------------------------------------------------
 MACRO_POS = Vector((0.0, 0.0, 1.30))
-bpy.ops.mesh.primitive_uv_sphere_add(segments=28, ring_count=16, radius=1.45, location=MACRO_POS)
+bpy.ops.mesh.primitive_uv_sphere_add(segments=28, ring_count=16, radius=2.60, location=MACRO_POS)
 macro_dome = bpy.context.active_object; macro_dome.name = "MacroCutawayDome"
-macro_dome.data.materials.append(make_mat("MacroDomeMat", (0.012, 0.025, 0.052), rough=1.0,
-                                          emission=(0.012, 0.028, 0.060), em_strength=0.9))
+macro_dome.data.materials.append(make_mat("MacroDomeMat", (0.58, 0.72, 0.86), rough=1.0,
+                                          emission=(0.56, 0.70, 0.84), em_strength=0.95))
 macro_dome.visible_shadow = True
 bm = bmesh.new(); bm.from_mesh(macro_dome.data); bmesh.ops.reverse_faces(bm, faces=bm.faces); bm.to_mesh(macro_dome.data); bm.free()
 
-macro_key = add_area("MacroKey", (-0.38, -0.82, 1.72), MACRO_POS, 3.2, 0.65, (1.0, 0.94, 0.86))
-macro_rim = add_area("MacroRim", (0.58, 0.46, 1.62), MACRO_POS, 2.5, 0.55, (0.46, 0.88, 1.0))
+macro_key = add_area("MacroKey", (-0.52, -1.18, 1.92), MACRO_POS, 4.6, 0.85, (1.0, 0.96, 0.90))
+macro_rim = add_area("MacroRim", (0.78, 0.62, 1.78), MACRO_POS, 3.6, 0.75, (0.78, 0.92, 1.0))
 
 for mo in (macro_dome, macro_key, macro_rim):
     key_vis(mo, 1, False)
@@ -700,9 +700,9 @@ exp_mat = make_mat("MicroExplosion", (1.0, 0.24, 0.02), emission=(1.0, 0.22, 0.0
 bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=0.072, location=(0.0, 0.02, 1.31))
 exp_ball = bpy.context.active_object; exp_ball.name = "InflatorFlash"; exp_ball.data.materials.append(exp_mat)
 
-# Nitrogen Gas cloud spheres (used in BOTH Inflator burst AND rear Vent exhaust!)
-gas_mat = make_mat("NitrogenGas", (0.68, 0.94, 1.0), rough=0.22,
-                   emission=(0.24, 0.80, 1.0), em_strength=1.45, alpha=0.72)
+# Nitrogen Gas cloud spheres (vivid sky-teal so crisp against bright studio background!)
+gas_mat = make_mat("NitrogenGas", (0.14, 0.66, 0.95), rough=0.22,
+                   emission=(0.08, 0.48, 0.86), em_strength=1.15, alpha=0.78)
 n2_spheres = []
 for i in range(28):
     ang = rng.uniform(0, math.tau)
@@ -850,35 +850,35 @@ def key_cam(sec, pos, target, lens=30.0):
     tgt.keyframe_insert("location", frame=fr)
 
 
-OPEN_POS = (-0.55, -3.55, 1.48)
-OPEN_TGT = (0.05, 0.12, 1.02)
+OPEN_POS = (-0.42, -4.55, 1.64)
+OPEN_TGT = (0.08, 0.12, 1.02)
 
-# Beat 0: Dramatic 0.03s airbag hook
-key_cam(0.0, OPEN_POS, OPEN_TGT, lens=30)
-key_cam(f0_e, (-0.35, -3.35, 1.46), (0.08, 0.12, 1.02), lens=32)
+# Beat 0: Wide dramatic 0.03s airbag hook (full car, barrier, driver & bright bay!)
+key_cam(0.0, OPEN_POS, OPEN_TGT, lens=28)
+key_cam(f0_e, (-0.30, -4.35, 1.60), (0.08, 0.12, 1.02), lens=29)
 
 # Beat 1a: Wide crash impact into barrier -> Beat 1b: Macro Crash Sensor cutaway
-key_cam(f1_s + 0.15, (-0.65, -3.70, 1.50), (0.25, 0.0, 0.90), lens=28)
-key_cam(t_crash + 0.25, (0.55, -2.55, 1.24), (1.05, 0.0, 0.72), lens=34)
-key_cam(t_sensor_macro + 0.35, (-0.18, -0.92, 1.56), (0.0, 0.0, 1.32), lens=44)
-key_cam(f1_e, (-0.32, -0.96, 1.52), (-0.12, 0.0, 1.32), lens=42)
+key_cam(f1_s + 0.15, (-0.45, -4.75, 1.68), (0.25, 0.0, 0.92), lens=26)
+key_cam(t_crash + 0.25, (0.42, -3.55, 1.40), (1.00, 0.0, 0.74), lens=30)
+key_cam(t_sensor_macro + 0.35, (-0.18, -1.32, 1.68), (0.0, 0.0, 1.32), lens=38)
+key_cam(f1_e, (-0.30, -1.36, 1.64), (-0.12, 0.0, 1.32), lens=36)
 
 # Beat 2: Macro Inflator canister cutaway + glowing pellets + Nitrogen explosion!
-key_cam(f2_s + 0.8, (0.12, -0.88, 1.52), (0.0, 0.02, 1.30), lens=44)
-key_cam(t_explode + 0.6, (-0.16, -1.05, 1.58), (0.0, 0.02, 1.34), lens=38)
-key_cam(f2_e, (0.18, -1.10, 1.60), (0.0, 0.02, 1.36), lens=36)
+key_cam(f2_s + 0.8, (0.10, -1.34, 1.66), (0.0, 0.02, 1.30), lens=36)
+key_cam(t_explode + 0.6, (-0.14, -1.48, 1.72), (0.0, 0.02, 1.34), lens=34)
+key_cam(f2_e, (0.16, -1.52, 1.74), (0.0, 0.02, 1.36), lens=33)
 
 # Beat 3: Return to car cabin -> horn flaps pop & airbag explodes outward at 200 km/h!
-key_cam(f3_s + 0.4, (-0.36, -1.78, 1.28), (-0.22, -0.22, 0.98), lens=38)
-key_cam(t_deploy + 0.8, (-0.42, -1.62, 1.24), (-0.24, -0.22, 1.00), lens=40)
-key_cam(f3_e, (-0.28, -1.56, 1.22), (-0.20, -0.22, 1.00), lens=40)
+key_cam(f3_s + 0.4, (-0.32, -2.55, 1.40), (-0.22, -0.22, 0.98), lens=34)
+key_cam(t_deploy + 0.8, (-0.36, -2.42, 1.38), (-0.24, -0.22, 1.00), lens=35)
+key_cam(f3_e, (-0.24, -2.35, 1.36), (-0.20, -0.22, 1.00), lens=35)
 
-# Beat 4: Soft head cushion + rear orange-rimmed Vents venting Nitrogen gas (zero pillar overlap!)
-key_cam(f4_s + 1.2, (0.12, -1.52, 1.26), (-0.18, -0.24, 1.04), lens=42)
-key_cam(f4_e, (0.04, -1.64, 1.28), (-0.20, -0.24, 1.04), lens=40)
+# Beat 4: Soft head cushion + rear orange-rimmed Vents venting Nitrogen gas (wide clear view!)
+key_cam(f4_s + 1.2, (0.10, -2.28, 1.38), (-0.18, -0.24, 1.04), lens=36)
+key_cam(f4_e, (0.02, -2.42, 1.40), (-0.20, -0.24, 1.04), lens=35)
 
 # Beat 5: Exact seamless loop pull-back to Beat 0!
-key_cam(f5_e, OPEN_POS, OPEN_TGT, lens=30)
+key_cam(f5_e, OPEN_POS, OPEN_TGT, lens=28)
 
 os.makedirs(ARGS.out, exist_ok=True)
 bpy.ops.file.pack_all()
