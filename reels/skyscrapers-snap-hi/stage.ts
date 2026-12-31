@@ -153,7 +153,7 @@ export function stage(f: number): Stage {
       P.push({
         id: 'boss',
         who: 'boss',
-        p: [-1.15, 0, 0.65],
+        p: [-0.92, 0, 0.65],
         style: bossStyle,
         item: {kind: 'cash', side: 'R', scale: 0.95},
         ...seq(lf, [
@@ -161,19 +161,19 @@ export function stage(f: number): Stage {
           [wTall, 'flex', 'grin'],
           [wCust, 'proud', 'happy'],
         ]),
-        gaze: [1.15, 1.5, 0.65],
+        gaze: [0.92, 1.5, 0.65],
       });
       P.push({
         id: 'rival_dev',
         who: 'goldman',
-        p: [1.15, 0, 0.65],
+        p: [0.92, 0, 0.65],
         style: rivalStyle,
         item: {kind: 'flag', side: 'R', scale: 1.0},
         ...seq(lf, [
           [0, 'cross', 'smug'],
           [wCust, 'cheer', 'grin'],
         ]),
-        gaze: [-1.15, 1.5, 0.65],
+        gaze: [-0.92, 1.5, 0.65],
       });
       break;
     }
