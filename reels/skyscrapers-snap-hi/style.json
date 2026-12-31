@@ -1,0 +1,16 @@
+{
+  "biome": "modern_skyscraper_90th_floor_atrium",
+  "time_of_day": "golden_to_storm",
+  "palette": ["#d6a23e", "#2b3a4f", "#3f7ca6", "#ff6b35", "#c8d6e5"],
+  "camera_signature": "hero pendulum reveal -> golden penthouse confrontation -> daylight rival tower -> typhoon whip & snap",
+  "visual_metaphors": [
+    "giant_600t_steel_pendulum",
+    "bending_snapping_rival_skyscraper",
+    "hydraulic_damping_pistons",
+    "flip_counter_600t",
+    "cash_rent_stack_3d",
+    "animated_wind_arrows",
+    "swinging_chandelier_glass_break"
+  ],
+  "distinct_from_previous": true
+}

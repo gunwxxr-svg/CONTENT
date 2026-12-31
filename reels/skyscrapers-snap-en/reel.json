@@ -1,0 +1,9 @@
+{
+  "skill": "animated-shorts-kit",
+  "aspect": "9:16",
+  "look": "full",
+  "voice": "fish:0873499c22e24d13b074fa76d27562e5",
+  "fish_model": "s3-pro-free",
+  "shards": 10,
+  "workers": 2
+}

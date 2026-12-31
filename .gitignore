@@ -1,0 +1,12 @@
+.hardeep-studio.json
+config.local.json
+.env
+.env.*
+*.mp4
+*.mp3
+*.zip
+*.part
+__pycache__/
+*.pyc
+node_modules/
+ci-sheets/

@@ -1,0 +1,57 @@
+{
+  "lang": "en",
+  "voice": "fish:0873499c22e24d13b074fa76d27562e5",
+  "fish_model": "s3-pro-free",
+  "lines": [
+    {
+      "text": "[excited] He hangs a giant 600-ton steel ball right inside the top of a brand new skyscraper.",
+      "speed": 1.08,
+      "pause": 0.25
+    },
+    {
+      "text": "You see, two billionaire developers are racing to build the tallest glass tower in the city, and whoever finishes first gets the bragging rights and every major tenant.",
+      "speed": 1.12,
+      "pause": 0.25
+    },
+    {
+      "text": "He's the youngest architect on the project, and when his boss walks up to the 90th floor and sees a massive metal pendulum taking up three whole penthouses, his face goes pale. [nervous] \"You're throwing away millions in rent!\"",
+      "speed": 1.08,
+      "pause": 0.28
+    },
+    {
+      "text": "[calm] But he refuses to take it out.",
+      "speed": 0.94,
+      "pause": 0.35
+    },
+    {
+      "text": "Meanwhile, the rival tower uses every single inch for luxury offices and finishes first. Their building looks razor-straight and solid, while his tower gets mocked in the news as \"The Wrecking Ball Building.\" Rich clients cancel their leases and rush to the rival.",
+      "speed": 1.12,
+      "pause": 0.28
+    },
+    {
+      "text": "[whispers] Then typhoon season hits, and something weird happens. [excited] While the wind slams against the city, the giant ball starts swinging quietly inside his tower. When the wind pushes left, the ball swings right.",
+      "speed": 1.06,
+      "pause": 0.24
+    },
+    {
+      "text": "[laughs] His boss laughs, \"See? Even your building is dizzy.\"",
+      "speed": 1.02,
+      "pause": 0.30
+    },
+    {
+      "text": "[nervous] Meanwhile, inside the \"perfect\" rigid skyscraper, the top floors start swaying violently. Glass panels crack, elevators shut down, and chandeliers slam against the ceilings.",
+      "speed": 1.10,
+      "pause": 0.32
+    },
+    {
+      "text": "[calm] During the strongest gust in history, his tower barely moves a single inch.",
+      "speed": 0.95,
+      "pause": 0.35
+    },
+    {
+      "text": "[excited] And across the street, the perfect skyscraper bends so far its main steel core groans and snaps... which is why he hangs a giant 600-ton steel ball right inside the top of a brand new skyscraper.",
+      "speed": 1.04,
+      "pause": 0.12
+    }
+  ]
+}
