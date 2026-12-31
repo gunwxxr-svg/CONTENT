@@ -87,8 +87,8 @@ export const TAKES: Take[] = [
     name: 'snap',
     why: 'sweeping crane watch -> unobstructed rival tower bend & snap -> golden iris loop back onto 600T ball',
     keys: [
-      K(R.snap, ['architect', 'boss'], 'FS', -26, 12, 58, {arc: 28, crane: 0.9, push: 1.08}),
-      K(T('snap', 'टूट'), 'prop:rivalTower', 'FS', 24, 8, 52, {move: 'arc', lead: 0.0, dur: 0.4, arc: -16, roll: -3.2, roll1: 2.2, push: 1.2}),
+      K(R.snap, ['architect', 'boss'], 'FS', -24, 12, 62, {arc: 24, crane: 0.9, push: 1.05}),
+      K(T('snap', 'टूट'), 'prop:rivalTower', 'FS', 24, 8, 52, {dissolve: 6, dissolveCol: '#131d2d', arc: -16, roll: -3.2, roll1: 2.2, push: 1.2}),
       K(T('snap', 'यही'), 'prop:ball', 'MS', -34, 14, 54, {wipe: 'iris', dissolve: 10, dissolveCol: '#f6d288', arc: 36, crane: -1.0, push: 1.15}),
     ],
   },
