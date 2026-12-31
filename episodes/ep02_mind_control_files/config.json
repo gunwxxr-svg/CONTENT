@@ -1,0 +1,25 @@
+{
+  "episode_id": "ep02_mind_control_files",
+  "kicker": "RELATEFILES · CASE 02",
+  "title": "THE MIND CONTROL FILES",
+  "language": "hi",
+  "audio": {
+    "provider": "fish_audio",
+    "free_only": true,
+    "model_order": ["s3-pro-free", "s2.1-pro-free"],
+    "voice_id": "4b4ab9061658421489a402924cb38bb0",
+    "voice_name": "Devang (Deep Calm Cinematic Hindi Mystery Documentary Narrator)",
+    "fallback_edge_voice": "hi-IN-MadhurNeural",
+    "fallback_edge_rate": "+2%",
+    "chapter_pause_sec": 0.45,
+    "loudnorm_lufs": -14
+  },
+  "video": {
+    "width": 1280,
+    "height": 720,
+    "fps": 24,
+    "captions": false,
+    "transition_frames": 6,
+    "shards": 10
+  }
+}

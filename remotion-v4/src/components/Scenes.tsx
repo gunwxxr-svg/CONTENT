@@ -6,14 +6,14 @@ const FONT = "DejaVu Sans, Liberation Sans, sans-serif";
 const safeFile = (f?: string) => (f ? staticFile(f) : undefined);
 
 // 1. Opening deep-wood tactile chapter title (ONLY at chapter start!)
-export const OpeningTitleScene: React.FC<{kicker: string; title: string; subtitle?: string}> = ({kicker, title, subtitle}) => {
+export const OpeningTitleScene: React.FC<{kicker: string; title: string; subtitle?: string; bgFile?: string}> = ({kicker, title, subtitle, bgFile = "bgs/bg_deep_wood.jpg"}) => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
   const pop = spring({frame, fps, config: {damping: 14}});
   const barW = interpolate(frame, [2, 18], [0, 260], {extrapolateRight: "clamp"});
   return (
     <AbsoluteFill>
-      <PaperBackdrop tone="wood" bgUrl={safeFile("bgs/bg_deep_wood.jpg")} />
+      <PaperBackdrop tone="wood" bgUrl={safeFile(bgFile)} />
       <AbsoluteFill style={{alignItems: "center", justifyContent: "center", fontFamily: FONT, flexDirection: "column"}}>
         <div style={{color: "#f0b44e", fontSize: 22, fontWeight: 800, letterSpacing: 5, opacity: pop}}>{kicker}</div>
         <div style={{width: barW, height: 5, background: "#dc3a2e", margin: "18px 0 22px 0"}} />
@@ -29,9 +29,9 @@ export const OpeningTitleScene: React.FC<{kicker: string; title: string; subtitl
 };
 
 // 2. REAL moving V1 3D Studio v6 clip (holds entire first-person thought cleanly!)
-export const StudioHostScene: React.FC<{label?: string}> = () => {
+export const StudioHostScene: React.FC<{label?: string; zoomStart?: number; zoomEnd?: number}> = ({zoomStart = 1.0, zoomEnd = 1.045}) => {
   const frame = useCurrentFrame();
-  const zoom = interpolate(frame, [0, 260], [1.0, 1.045], {extrapolateRight: "clamp"});
+  const zoom = interpolate(frame, [0, 260], [zoomStart, zoomEnd], {extrapolateRight: "clamp"});
   return (
     <AbsoluteFill style={{backgroundColor: "#141210"}}>
       <Loop durationInFrames={160}>
@@ -48,8 +48,8 @@ export const StudioHostScene: React.FC<{label?: string}> = () => {
 
 // 3. Skill 01: VOX PAPER COLLAGE (multi-layer cut-out photos, torn strip, highlighter swipe, red string!)
 export const VoxCollageScene: React.FC<{
-  photoA: string; photoB?: string; headline: string; highlight: string; kicker?: string; sub?: string;
-}> = ({photoA, photoB, headline, highlight, kicker = "ARCHIVED CASE", sub}) => {
+  photoA: string; photoB?: string; headline: string; highlight: string; kicker?: string; sub?: string; bgFile?: string;
+}> = ({photoA, photoB, headline, highlight, kicker = "ARCHIVED CASE", sub, bgFile = "bgs/bg_newsprint.jpg"}) => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
   const p1 = spring({frame, fps, config: {damping: 13}});
@@ -61,7 +61,7 @@ export const VoxCollageScene: React.FC<{
   const parts = headline.split(highlight);
   return (
     <AbsoluteFill>
-      <PaperBackdrop tone="news" bgUrl={safeFile("bgs/bg_newsprint.jpg")} />
+      <PaperBackdrop tone="news" bgUrl={safeFile(bgFile)} />
       {/* Animated red yarn connecting collage photos */}
       {photoB ? (
         <svg style={{position: "absolute", inset: 0, width: "100%", height: "100%", zIndex: 2}}>
@@ -176,8 +176,8 @@ export const MapRouteScene: React.FC<{title: string; fromLabel: string; toLabel:
 
 // 5. Skill 03: DECLASSIFIED DOSSIER + REAL PHOTO + WORD-SYNCED HIGHLIGHT + STAMP
 export const DossierHighlightScene: React.FC<{
-  kicker: string; headline: string; body: string; highlight: string; stamp: string; photo?: string;
-}> = ({kicker, headline, body, highlight, stamp, photo}) => {
+  kicker: string; headline: string; body: string; highlight: string; stamp: string; photo?: string; exhibit?: string;
+}> = ({kicker, headline, body, highlight, stamp, photo, exhibit = "EXHIBIT A · ARCHIVE"}) => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
   const slide = spring({frame, fps, config: {damping: 15}});
@@ -209,7 +209,7 @@ export const DossierHighlightScene: React.FC<{
         {photo ? (
           <div style={{width: 280, alignSelf: "flex-start", background: "#fff", padding: "10px 10px 28px 10px", boxShadow: "0 10px 24px rgba(0,0,0,0.22)", transform: "rotate(2deg)"}}>
             <img src={staticFile(photo)} style={{width: "100%", height: 320, objectFit: "cover"}} />
-            <div style={{color: "#4a4036", fontSize: 13, fontWeight: 800, textAlign: "center", marginTop: 8, letterSpacing: 1.5}}>EXHIBIT A · 1943</div>
+            <div style={{color: "#4a4036", fontSize: 13, fontWeight: 800, textAlign: "center", marginTop: 8, letterSpacing: 1.5}}>{exhibit}</div>
           </div>
         ) : null}
       </div>
@@ -277,7 +277,7 @@ export const CounterSplitScene: React.FC<{
         <img src={staticFile(rightPhoto)} style={{width: "100%", height: "100%", objectFit: "cover", filter: "brightness(0.42)"}} />
         <AbsoluteFill style={{alignItems: "center", justifyContent: "center", flexDirection: "column"}}>
           <div style={{color: "#ff8c78", fontSize: 22, fontWeight: 800, letterSpacing: 3}}>{rightTitle}</div>
-          <div style={{color: "#ffffff", fontSize: 78, fontWeight: 900, marginTop: 10}}>{rightText}</div>
+          <div style={{color: "#ffffff", fontSize: rightText.length > 8 ? 56 : 78, fontWeight: 900, marginTop: 10, textAlign: "center", padding: "0 28px"}}>{rightText}</div>
         </AbsoluteFill>
       </div>
       {/* Center divider */}
@@ -295,7 +295,9 @@ export const BRollCalloutScene: React.FC<{videoFile: string; label?: string; sub
   const brOp = interpolate(frame, [0, 10], [0, 1], {extrapolateRight: "clamp"});
   return (
     <AbsoluteFill style={{background: "#12100e"}}>
-      <OffthreadVideo src={staticFile(videoFile)} style={{width: "100%", height: "100%", objectFit: "cover", transform: `scale(${zoom})`, filter: "contrast(1.1) saturate(0.82)"}} muted />
+      <Loop durationInFrames={220}>
+        <OffthreadVideo src={staticFile(videoFile)} style={{width: "100%", height: "100%", objectFit: "cover", transform: `scale(${zoom})`, filter: "contrast(1.1) saturate(0.82)"}} muted />
+      </Loop>
       <div style={{position: "absolute", inset: 34, opacity: brOp * 0.65, pointerEvents: "none"}}>
         <div style={{position: "absolute", left: 0, top: 0, width: 42, height: 42, borderLeft: "4px solid #f0b44e", borderTop: "4px solid #f0b44e"}} />
         <div style={{position: "absolute", right: 0, top: 0, width: 42, height: 42, borderRight: "4px solid #f0b44e", borderTop: "4px solid #f0b44e"}} />

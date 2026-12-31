@@ -24,9 +24,10 @@ export interface StoryboardBeat {
   props: Record<string, any>;
 }
 
-const DEFAULT_STORYBOARD: {fps: number; totalSec: number; audioFile?: string; beats: StoryboardBeat[]} = {
+const DEFAULT_STORYBOARD: {fps: number; totalSec: number; kicker?: string; audioFile?: string; beats: StoryboardBeat[]} = {
   fps: 24,
   totalSec: 12,
+  kicker: "RELATEFILES · CASE 01",
   beats: [
     {kind: "title", brandLabel: "CASE 01", startSec: 0, endSec: 4, props: {kicker: "RELATEFILES · CASE 01", title: "THE NIKOLA TESLA FILES", subtitle: "Part 1 · Forced-Aligned v5"}},
     {kind: "vox", brandLabel: "100 YEARS AHEAD", startSec: 4, endSec: 8, props: {photoA: "photos/tesla_portrait.jpg", photoB: "photos/tesla_colorado.jpg", headline: "100 YEARS AHEAD", highlight: "100 YEARS", kicker: "VOX COLLAGE"}},
@@ -63,7 +64,9 @@ const TeslaPart1V4: React.FC<{storyboard?: typeof DEFAULT_STORYBOARD}> = ({story
       <TransitionSeries>
         {sb.beats.map((b, i) => {
           const isLast = i === sb.beats.length - 1;
-          const baseDur = Math.max(12, Math.round((b.endSec - b.startSec) * fps));
+          const startF = Math.round(b.startSec * fps);
+          const endF = Math.round(b.endSec * fps);
+          const baseDur = Math.max(12, endF - startF);
           // Pad non-last beats by TRANS so total timeline length stays 100.0% EXACT to audio!
           const seqDur = isLast ? baseDur : baseDur + TRANS;
           return (
@@ -81,8 +84,8 @@ const TeslaPart1V4: React.FC<{storyboard?: typeof DEFAULT_STORYBOARD}> = ({story
       {/* ONE UNIVERSAL LOCKED BRANDING CORNER (lower-left!) on every beat except opening wood title */}
       {activeBeat && activeBeat.kind !== "title" ? (
         <BrandBadge
-          label={activeBeat.brandLabel || "NIKOLA TESLA"}
-          kicker="RELATEFILES · CASE 01"
+          label={activeBeat.brandLabel || "RELATEFILES"}
+          kicker={sb.kicker || "RELATEFILES · CASE 01"}
           beatStartFrame={Math.round(activeBeat.startSec * fps)}
         />
       ) : null}

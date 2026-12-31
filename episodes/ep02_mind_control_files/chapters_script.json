@@ -1,0 +1,674 @@
+{
+  "kicker": "RELATEFILES · CASE 02",
+  "chapters": [
+    {
+      "id": "ch00_intro",
+      "name": "Intro & Hook",
+      "bgm": "dark_mystery_drone.wav",
+      "chapter_sting": false,
+      "beats": [
+        {
+          "kind": "title",
+          "brand": "CASE 02",
+          "sfx": "bass_boom.wav",
+          "sentences": [
+            "क्या आपका दिमाग वाकई आपका है?"
+          ],
+          "props": {
+            "kicker": "RELATEFILES · CASE 02",
+            "title": "THE MIND CONTROL FILES",
+            "subtitle": "Who Really Controls Your Thoughts?",
+            "bgFile": "bgs/bg_deep_wood.jpg"
+          }
+        },
+        {
+          "kind": "studio",
+          "brand": "STOP & THINK",
+          "sfx": "whoosh.wav",
+          "sentences": [
+            "एक सेकंड के लिए रुकिए और सोचिए—आज सुबह उठने से लेकर अभी इस वीडियो को देखने तक, आपने जितने भी फैसले लिए… क्या वो सच में आपके फैसले थे?"
+          ],
+          "props": {"zoomStart": 1.0, "zoomEnd": 1.055}
+        },
+        {
+          "kind": "vox",
+          "brand": "THE REMOTE CONTROL",
+          "sfx": "shutter.wav",
+          "sentences": [
+            "आप कौन सी रील देखते हैं, किससे गुस्सा होते हैं, क्या खरीदते हैं, और किसे वोट देते हैं—अगर मैं कहूं कि इन सबका रिमोट कंट्रोल किसी और के हाथ में है, तो शायद आप मुझे पागल बोलेंगे।"
+          ],
+          "props": {
+            "photoA": "photos/puppet_strings.jpg",
+            "photoB": "photos/smartphone_night.jpg",
+            "headline": "Remote Control In Someone Else's Hands",
+            "highlight": "Remote Control",
+            "kicker": "EVERYDAY ILLUSION",
+            "sub": "What you watch, buy, fear, and choose",
+            "bgFile": "bgs/bg_newsprint.jpg"
+          }
+        },
+        {
+          "kind": "dossier",
+          "brand": "CLASSIFIED ARCHIVES",
+          "sfx": "stamp_thud.wav",
+          "sentences": [
+            "लेकिन इतिहास के कुछ सबसे डार्क और क्लासिफाइड एक्सपेरिमेंट्स यह साबित करते हैं कि इंसानी दिमाग को हैक करना सिर्फ साइंस फिक्शन नहीं है।"
+          ],
+          "props": {
+            "kicker": "DECLASSIFIED HISTORY",
+            "headline": "Hacking The Human Mind Is Real",
+            "body": "Decades of dark classified government experiments prove that human behavior and perception can be systematically engineered.",
+            "highlight": "systematically engineered",
+            "stamp": "CLASSIFIED",
+            "photo": "photos/classified_doc.jpg",
+            "exhibit": "EXHIBIT A · ARCHIVE"
+          }
+        },
+        {
+          "kind": "vox",
+          "brand": "70-YEAR BLUEPRINT",
+          "sfx": "paper_tear.wav",
+          "sentences": [
+            "बल्कि आज से 70 साल पहले ही इसके ब्लूप्रिंट्स तैयार कर लिए गए थे।"
+          ],
+          "props": {
+            "photoA": "photos/vintage_laboratory.jpg",
+            "photoB": "photos/human_brain.jpg",
+            "headline": "Blueprints Drawn 70 Years Ago",
+            "highlight": "70 Years Ago",
+            "kicker": "1950s SECRET PROGRAMS",
+            "sub": "From secret labs to modern screens",
+            "bgFile": "bgs/bg_concrete_wall.jpg"
+          }
+        },
+        {
+          "kind": "counter",
+          "brand": "THEN VS NOW",
+          "sfx": "stamp_thud.wav",
+          "sentences": [
+            "और आज वो ब्लूप्रिंट्स किसी सीक्रेट लैब में नहीं… बल्कि आपकी जेब में रखे उस स्मार्टफोन में चल रहे हैं।"
+          ],
+          "props": {
+            "title": "FROM LAB TO POCKET",
+            "leftTitle": "BLUEPRINT AGE",
+            "leftNum": 70,
+            "leftSuffix": " YRS",
+            "leftPhoto": "photos/vintage_laboratory.jpg",
+            "rightTitle": "RUNNING TODAY IN",
+            "rightText": "YOUR PHONE",
+            "rightPhoto": "photos/smartphone_night.jpg"
+          }
+        },
+        {
+          "kind": "studio",
+          "brand": "NOT MOTIVATION",
+          "sfx": "whoosh.wav",
+          "sentences": [
+            "देखो, आज की ये डॉक्यूमेंट्री कोई आम मोटिवेशनल वीडियो नहीं है।",
+            "इसमें हम उन तीन तरीकों को डिकोड करेंगे जिनसे पिछले 100 सालों में इंसानी दिमाग को कंट्रोल करने का गेम खेला गया है।",
+            "और ट्रस्ट मी, तीसरे पॉइंट तक आते-आते आप अपना फोन थोड़ी देर के लिए नीचे रख दोगे।"
+          ],
+          "props": {"zoomStart": 1.03, "zoomEnd": 1.09}
+        },
+        {
+          "kind": "title",
+          "brand": "CASE 02",
+          "sfx": "bass_boom.wav",
+          "sentences": [
+            "नाउ, लेट्स गेट स्टार्टेड विथ दिस माइंड-बेंडिंग डॉक्यूमेंट्री: द माइंड कंट्रोल फाइल्स।"
+          ],
+          "props": {
+            "kicker": "RELATEFILES · INVESTIGATIVE DOC",
+            "title": "THE MIND CONTROL FILES",
+            "subtitle": "3 Stages · 100 Years of Influence",
+            "bgFile": "bgs/bg_dark_planks.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ch01_layers",
+      "name": "The 3 Layers",
+      "bgm": "dark_mystery_drone.wav",
+      "chapter_sting": false,
+      "beats": [
+        {
+          "kind": "studio",
+          "brand": "THE PATTERN",
+          "sfx": "whoosh.wav",
+          "sentences": [
+            "जब मैंने माइंड कंट्रोल, साइकोलॉजी, और डीक्लासिफाइड गवर्नमेंट डॉक्यूमेंट्स पर रिसर्च की, तो मुझे एक साफ पैटर्न दिखा।",
+            "दुनिया में दिमाग को कंट्रोल करने की कोशिश सिर्फ एक बार नहीं, बल्कि तीन अलग-अलग स्टेजेस में की गई है:"
+          ],
+          "props": {"zoomStart": 1.0, "zoomEnd": 1.06}
+        },
+        {
+          "kind": "triple",
+          "brand": "3 LAYERS OF CONTROL",
+          "sfx": "shutter.wav",
+          "sentences": [
+            "पहला, केमिकल और फिजिकल कंट्रोल, यानी दवाइयों और एक्सपेरिमेंट्स से।",
+            "दूसरा, सोशल और मीडिया प्रोग्रामिंग, यानी डर और प्रोपेगेंडा से।",
+            "और तीसरा, अल्गोरिथमिक कंट्रोल, यानी डेटा और डोपामिन से।"
+          ],
+          "props": {
+            "items": [
+              {"photo": "photos/vintage_laboratory.jpg", "label": "01 CHEMICAL CONTROL"},
+              {"photo": "photos/newspaper_stack.jpg", "label": "02 MEDIA PROGRAMMING"},
+              {"photo": "photos/data_center.jpg", "label": "03 ALGORITHMIC TRAP"}
+            ]
+          }
+        },
+        {
+          "kind": "title",
+          "brand": "STAGE 01",
+          "sfx": "bass_boom.wav",
+          "sentences": [
+            "लेट्स स्टार्ट विद स्टेज नंबर वन: द सीक्रेट लैब्स।"
+          ],
+          "props": {
+            "kicker": "CHAPTER 01 · STAGE ONE",
+            "title": "PROJECT MK-ULTRA",
+            "subtitle": "The Secret Labs · 1953",
+            "bgFile": "bgs/bg_deep_wood.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ch02_mkultra",
+      "name": "Project MK-Ultra",
+      "bgm": "dark_mystery_drone.wav",
+      "chapter_sting": true,
+      "beats": [
+        {
+          "kind": "broll",
+          "brand": "1953 · COLD WAR",
+          "sfx": "whoosh.wav",
+          "sentences": [
+            "साल 1953। कोल्ड वॉर का दौर चल रहा था।"
+          ],
+          "props": {"videoFile": "broll/broll_cold_war.mp4"}
+        },
+        {
+          "kind": "map",
+          "brand": "COLD WAR RIVALRY",
+          "sfx": "shutter.wav",
+          "sentences": [
+            "अमेरिका और सोवियत यूनियन के बीच दुनिया पर राज करने की होड़ मची थी।"
+          ],
+          "props": {
+            "title": "COLD WAR SUPERPOWERS",
+            "fromLabel": "MOSCOW · USSR",
+            "toLabel": "WASHINGTON · USA",
+            "detail": "CIA HEADQUARTERS",
+            "photo": "photos/cia_headquarters.jpg"
+          }
+        },
+        {
+          "kind": "dossier",
+          "brand": "PROJECT MK-ULTRA",
+          "sfx": "stamp_thud.wav",
+          "sentences": [
+            "इसी दौरान CIA ने एक ऐसा टॉप-सीक्रेट प्रोजेक्ट शुरू किया, जिसका नाम था—प्रोजेक्ट MK-Ultra।"
+          ],
+          "props": {
+            "kicker": "1953 · CENTRAL INTELLIGENCE AGENCY",
+            "headline": "Project MK-Ultra Launched",
+            "body": "Authorized in 1953 during the height of the Cold War, MK-Ultra was a covert CIA program designed to master human behavioral modification.",
+            "highlight": "covert CIA program",
+            "stamp": "TOP SECRET",
+            "photo": "photos/cia_headquarters.jpg",
+            "exhibit": "CIA FILE · 1953"
+          }
+        },
+        {
+          "kind": "vox",
+          "brand": "THE GOAL",
+          "sfx": "paper_tear.wav",
+          "sentences": [
+            "इसका मकसद एक लाइन में सीधा था: क्या हम किसी इंसान के दिमाग को पूरी तरह धोकर उसे एक ऐसा रोबोट बना सकते हैं, जो बिना सवाल किए हमारे हर ऑर्डर को माने?"
+          ],
+          "props": {
+            "photoA": "photos/human_brain.jpg",
+            "photoB": "photos/cia_seal.jpg",
+            "headline": "Total Brainwashing Without Questions",
+            "highlight": "Total Brainwashing",
+            "kicker": "COVERT OBJECTIVE",
+            "sub": "Turning humans into obedient instruments",
+            "bgFile": "bgs/bg_newsprint.jpg"
+          }
+        },
+        {
+          "kind": "corkboard",
+          "brand": "THE EXPERIMENTS",
+          "sfx": "paper_tear.wav",
+          "sentences": [
+            "इसके लिए CIA ने अमेरिका और कनाडा की यूनिवर्सिटीज़, अस्पतालों और जेलों में सैकड़ों आम लोगों पर—उन्हें बिना बताए—खतरनाक ड्रग्स जैसे LSD, इलेक्ट्रिक शॉक्स, हिप्नोसिस और स्लीप डेप्रिवेशन के एक्सपेरिमेंट्स किए।"
+          ],
+          "props": {
+            "title": "MK-ULTRA METHODS",
+            "stamp": "UNCONSENTED",
+            "cards": [
+              {"photo": "photos/lsd_molecule.jpg", "label": "SECRET LSD DOSING"},
+              {"photo": "photos/eeg_electrodes.jpg", "label": "ELECTRIC SHOCKS"},
+              {"photo": "photos/vintage_hospital.jpg", "label": "HOSPITALS & PRISONS"},
+              {"photo": "photos/hypnosis_wheel.jpg", "label": "HYPNOSIS & ISOLATION"}
+            ]
+          }
+        },
+        {
+          "kind": "broll",
+          "brand": "THE HUMAN COST",
+          "sfx": "whoosh.wav",
+          "sentences": [
+            "कई लोगों की याददाश्त हमेशा के लिए चली गई, तो कई लोगों ने अपनी जान दे दी।"
+          ],
+          "props": {"videoFile": "broll/broll_lab_1950s.mp4"}
+        },
+        {
+          "kind": "dossier",
+          "brand": "1973 · COVER-UP",
+          "sfx": "stamp_thud.wav",
+          "sentences": [
+            "साल 1973 में जब इस प्रोजेक्ट के लीक होने का खतरा बढ़ा, तो उस वक्त के CIA डायरेक्टर ने इसके ज्यादातर रिकॉर्ड्स को जला देने का आदेश दे दिया।"
+          ],
+          "props": {
+            "kicker": "1973 · RECORD DESTRUCTION",
+            "headline": "Majority of Files Destroyed",
+            "body": "Fearing public exposure in 1973, the CIA director ordered the vast majority of MK-Ultra records burned before investigators could seize them.",
+            "highlight": "records burned",
+            "stamp": "DESTROYED",
+            "photo": "photos/national_archives.jpg",
+            "exhibit": "ARCHIVE · 1973"
+          }
+        },
+        {
+          "kind": "timeline",
+          "brand": "1975 · EXPOSED",
+          "sfx": "shutter.wav",
+          "sentences": [
+            "फिर भी कुछ हज़ार फाइलें बच गईं, जिन्होंने 1975 में पूरी दुनिया को हिलाकर रख दिया।"
+          ],
+          "props": {
+            "title": "MK-ULTRA TIMELINE",
+            "events": [
+              {"year": "1953", "label": "Program Launched"},
+              {"year": "1963", "label": "Peak Testing"},
+              {"year": "1973", "label": "Files Burned"},
+              {"year": "1975", "label": "Senate Exposed"}
+            ],
+            "bgPhoto": "photos/us_capitol.jpg"
+          }
+        },
+        {
+          "kind": "studio",
+          "brand": "THE PIVOT",
+          "sfx": "whoosh.wav",
+          "sentences": [
+            "लेकिन सवाल यह था—जब दवाइयों और ज़ोर-ज़बरदस्ती से दिमाग कंट्रोल करना रिस्की और महंगा था, तो फिर क्या हुआ?"
+          ],
+          "props": {"zoomStart": 1.0, "zoomEnd": 1.07}
+        },
+        {
+          "kind": "title",
+          "brand": "STAGE 02",
+          "sfx": "bass_boom.wav",
+          "sentences": [
+            "यहीं से शुरू होता है स्टेज नंबर टू।"
+          ],
+          "props": {
+            "kicker": "CHAPTER 02 · STAGE TWO",
+            "title": "SOCIAL ENGINEERING",
+            "subtitle": "Edward Bernays & The Art of Illusion",
+            "bgFile": "bgs/bg_dark_planks.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ch03_bernays",
+      "name": "Social Engineering",
+      "bgm": "dark_mystery_drone.wav",
+      "chapter_sting": true,
+      "beats": [
+        {
+          "kind": "vox",
+          "brand": "EDWARD BERNAYS",
+          "sfx": "shutter.wav",
+          "sentences": [
+            "आपने एडवर्ड बर्नाइस का नाम शायद ही सुना हो, लेकिन ये वो इंसान हैं जिन्हें 'फादर ऑफ पब्लिक रिलेशंस' कहा जाता है।"
+          ],
+          "props": {
+            "photoA": "photos/edward_bernays.jpg",
+            "photoB": "photos/newspaper_stack.jpg",
+            "headline": "The Father of Public Relations",
+            "highlight": "Public Relations",
+            "kicker": "MASS PSYCHOLOGY",
+            "sub": "Edward Bernays reshaped modern persuasion",
+            "bgFile": "bgs/bg_newsprint.jpg"
+          }
+        },
+        {
+          "kind": "broll",
+          "brand": "1929 · TORCHES OF FREEDOM",
+          "sfx": "whoosh.wav",
+          "sentences": [
+            "1920 के दौर में जब सिगरेट कंपनियों की बिक्री महिलाओं के बीच बहुत कम थी—क्योंकि उस वक्त महिलाओं का सिगरेट पीना समाज में गलत माना जाता था—तो उन्होंने सिगरेट को टॉर्चेस ऑफ फ्रीडम, यानी आज़ादी की मशाल का नाम देकर बेच दिया।"
+          ],
+          "props": {"videoFile": "broll/broll_1920s_crowd.mp4"}
+        },
+        {
+          "kind": "counter",
+          "brand": "EMOTION OVER PRODUCT",
+          "sfx": "stamp_thud.wav",
+          "sentences": [
+            "उन्होंने सीधे यह नहीं कहा कि सिगरेट खरीदो। उन्होंने सिगरेट को इमोशन और आज़ादी से जोड़ दिया।"
+          ],
+          "props": {
+            "title": "SELLING IDENTITY",
+            "leftTitle": "1929 TABOO SHIFT",
+            "leftNum": 100,
+            "leftSuffix": "%",
+            "leftPhoto": "photos/vintage_cigarette_ad.jpg",
+            "rightTitle": "WHAT HE SOLD",
+            "rightText": "FREEDOM",
+            "rightPhoto": "photos/torches_of_freedom.jpg"
+          }
+        },
+        {
+          "kind": "vox",
+          "brand": "SALES EXPLODED",
+          "sfx": "paper_tear.wav",
+          "sentences": [
+            "और कुछ ही महीनों में बिक्री आसमान छूने लगी।"
+          ],
+          "props": {
+            "photoA": "photos/torches_of_freedom.jpg",
+            "photoB": "photos/vintage_cigarette_ad.jpg",
+            "headline": "Sales Skyrocketed Overnight",
+            "highlight": "Skyrocketed",
+            "kicker": "1929 CAMPAIGN RESULT",
+            "sub": "Emotion outperformed logic every time",
+            "bgFile": "bgs/bg_concrete_wall.jpg"
+          }
+        },
+        {
+          "kind": "studio",
+          "brand": "MODERN INDIA",
+          "sfx": "whoosh.wav",
+          "sentences": [
+            "आज इसे समझना बहुत आसान है। आप इंडिया में देखिए—बड़े-बड़े ब्रांड्स अब प्रोडक्ट नहीं बेचते, वो इनसिक्योरिटी और स्टेटस बेचते हैं।"
+          ],
+          "props": {"zoomStart": 1.0, "zoomEnd": 1.06}
+        },
+        {
+          "kind": "triple",
+          "brand": "DESIRE ENGINE",
+          "sfx": "shutter.wav",
+          "sentences": [
+            "कोई फेयरनेस क्रीम गोरापन नहीं बेचती, वो कॉन्फिडेंस बेचती है।",
+            "कोई महंगा फोन सिर्फ फीचर नहीं बेचता, वो अमीरी का एहसास बेचता है।"
+          ],
+          "props": {
+            "items": [
+              {"photo": "photos/shopping_mall.jpg", "label": "INSECURITY"},
+              {"photo": "photos/newspaper_stack.jpg", "label": "CONFIDENCE"},
+              {"photo": "photos/luxury_smartphone.jpg", "label": "STATUS SYMBOL"}
+            ]
+          }
+        },
+        {
+          "kind": "dossier",
+          "brand": "MANUFACTURING CONSENT",
+          "sfx": "stamp_thud.wav",
+          "sentences": [
+            "इसे साइकोलॉजी में 'कंसेंट मैन्युफैक्चरिंग' कहते हैं—यानी आपसे वही करवाया जाता है जो सिस्टम चाहता है, लेकिन आपको ऐसा महसूस कराया जाता है कि ये फैसला आपका अपना था।"
+          ],
+          "props": {
+            "kicker": "PSYCHOLOGY CONCEPT",
+            "headline": "Manufacturing Consent",
+            "body": "You are guided to do exactly what the system desires—while genuinely believing the choice was entirely your own.",
+            "highlight": "entirely your own",
+            "stamp": "ILLUSION",
+            "photo": "photos/noam_chomsky.jpg",
+            "exhibit": "CONCEPT · PR"
+          }
+        },
+        {
+          "kind": "timeline",
+          "brand": "2007 · THE SHIFT",
+          "sfx": "shutter.wav",
+          "sentences": [
+            "लेकिन फिर आता है साल 2007 और उसके बाद का सोशल मीडिया दौर—जिसने MK-Ultra और प्रोपेगेंडा दोनों को बहुत पीछे छोड़ दिया।"
+          ],
+          "props": {
+            "title": "EVOLUTION OF MIND CONTROL",
+            "events": [
+              {"year": "1929", "label": "Bernays PR"},
+              {"year": "1953", "label": "MK-Ultra Labs"},
+              {"year": "2007", "label": "Smartphone Era"},
+              {"year": "NOW", "label": "AI Algorithms"}
+            ],
+            "bgPhoto": "photos/social_media_phone.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ch04_algorithm",
+      "name": "Algorithmic Control",
+      "bgm": "investigative_pulse.wav",
+      "chapter_sting": true,
+      "beats": [
+        {
+          "kind": "title",
+          "brand": "STAGE 03",
+          "sfx": "bass_boom.wav",
+          "sentences": [
+            "अब ज़रा ईमानदारी से अपने दिन के बारे में सोचो।"
+          ],
+          "props": {
+            "kicker": "CHAPTER 03 · STAGE THREE",
+            "title": "ALGORITHMIC CONTROL",
+            "subtitle": "The Modern Trap",
+            "bgFile": "bgs/bg_deep_wood.jpg"
+          }
+        },
+        {
+          "kind": "studio",
+          "brand": "BE HONEST",
+          "sfx": "whoosh.wav",
+          "sentences": [
+            "आप दिन में कितनी बार बिना किसी काम के अपना फोन अनलॉक करते हो?"
+          ],
+          "props": {"zoomStart": 1.02, "zoomEnd": 1.08}
+        },
+        {
+          "kind": "triple",
+          "brand": "INFINITE SCROLL",
+          "sfx": "shutter.wav",
+          "sentences": [
+            "जब आप स्विगी या ज़ोमैटो पर रात के 11 बजे बिना भूख के भी स्क्रॉल करते हो, या यूट्यूब और इंस्टाग्राम पर सिर्फ एक और रील देखते-देखते 2 घंटे निकाल देते हो—ये आपकी कमज़ोरी नहीं है।"
+          ],
+          "props": {
+            "items": [
+              {"photo": "photos/food_delivery.jpg", "label": "11 PM APPS"},
+              {"photo": "photos/scrolling_phone.jpg", "label": "ONE MORE REEL"},
+              {"photo": "photos/smartphone_night.jpg", "label": "2 HOURS GONE"}
+            ]
+          }
+        },
+        {
+          "kind": "broll",
+          "brand": "ENGINEERED TO HOOK",
+          "sfx": "whoosh.wav",
+          "sentences": [
+            "ये दुनिया के सबसे तेज़ दिमाग वाले इंजीनियर्स की जीत है।"
+          ],
+          "props": {"videoFile": "broll/broll_city_night.mp4"}
+        },
+        {
+          "kind": "counter",
+          "brand": "NEW WEAPON: DOPAMINE",
+          "sfx": "stamp_thud.wav",
+          "sentences": [
+            "आज के अल्गोरिदम को किसी LSD ड्रग या इलेक्ट्रिक शॉक की ज़रूरत नहीं है। उनका हथियार है—डोपामिन।"
+          ],
+          "props": {
+            "title": "THE WEAPON EVOLVED",
+            "leftTitle": "YEARS SINCE 1953",
+            "leftNum": 73,
+            "leftSuffix": " YRS",
+            "leftPhoto": "photos/eeg_electrodes.jpg",
+            "rightTitle": "TODAY'S WEAPON",
+            "rightText": "DOPAMINE",
+            "rightPhoto": "photos/dopamine_molecule.jpg"
+          }
+        },
+        {
+          "kind": "vox",
+          "brand": "PREDICTION GAP",
+          "sfx": "paper_tear.wav",
+          "sentences": [
+            "जब आप कोई वीडियो स्क्रॉल करते हो, तो आपको पता नहीं होता कि अगला वीडियो बोरिंग होगा या ज़बरदस्त।"
+          ],
+          "props": {
+            "photoA": "photos/scrolling_phone.jpg",
+            "photoB": "photos/dopamine_molecule.jpg",
+            "headline": "Unpredictable Reward Loops",
+            "highlight": "Reward Loops",
+            "kicker": "NEUROLOGICAL HOOK",
+            "sub": "Uncertainty spikes dopamine higher than certainty",
+            "bgFile": "bgs/bg_newsprint.jpg"
+          }
+        },
+        {
+          "kind": "vox",
+          "brand": "SLOT MACHINE DESIGN",
+          "sfx": "shutter.wav",
+          "sentences": [
+            "साइकोलॉजी में इसे 'वेरिएबल रिवॉर्ड सिस्टम' कहते हैं—बिल्कुल वैसा ही जैसा किसी कसीनो की स्लॉट मशीन में होता है।"
+          ],
+          "props": {
+            "photoA": "photos/slot_machine.jpg",
+            "photoB": "photos/casino_neon.jpg",
+            "headline": "Variable Reward System",
+            "highlight": "Variable Reward",
+            "kicker": "CASINO PSYCHOLOGY",
+            "sub": "Every pull-to-refresh is a slot machine spin",
+            "bgFile": "bgs/bg_brown_leather.jpg"
+          }
+        },
+        {
+          "kind": "studio",
+          "brand": "WHAT TO THINK ABOUT",
+          "sfx": "whoosh.wav",
+          "sentences": [
+            "आज सरकारें या कंपनियां आपके दिमाग में विचार डालती नहीं हैं; वो बस ये तय करती हैं कि आप किस बारे में सोचोगे और किस पर गुस्सा करोगे।"
+          ],
+          "props": {"zoomStart": 1.0, "zoomEnd": 1.07}
+        },
+        {
+          "kind": "corkboard",
+          "brand": "THE OUTRAGE ENGINE",
+          "sfx": "paper_tear.wav",
+          "sentences": [
+            "अगर कोई चीज़ आपको गुस्सा दिलाती है, तो आप उस पर ज़्यादा देर रुकते हो, कमेंट करते हो, शेयर करते हो—और जितना ज़्यादा आप रुकते हो, उतना ज़्यादा पैसा सिस्टम कमाता है।"
+          ],
+          "props": {
+            "title": "THE ATTENTION ECONOMY",
+            "stamp": "HOOKED",
+            "cards": [
+              {"photo": "photos/angry_crowd.jpg", "label": "ANGER TRIGGERS"},
+              {"photo": "photos/social_media_phone.jpg", "label": "WATCH & SHARE"},
+              {"photo": "photos/data_center.jpg", "label": "DATA HARVEST"},
+              {"photo": "photos/casino_neon.jpg", "label": "SYSTEM PROFIT"}
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "ch05_outro",
+      "name": "How To Break Free",
+      "bgm": "soft_outro_pad.wav",
+      "chapter_sting": true,
+      "beats": [
+        {
+          "kind": "title",
+          "brand": "OUTRO",
+          "sfx": "bass_boom.wav",
+          "sentences": [
+            "तो अब सवाल ये आता है कि क्या इस माइंड कंट्रोल से बाहर निकलने का कोई रास्ता है?"
+          ],
+          "props": {
+            "kicker": "OUTRO · THE WAY OUT",
+            "title": "HOW TO BREAK FREE",
+            "subtitle": "Reclaiming Your Own Mind",
+            "bgFile": "bgs/bg_dark_planks.jpg"
+          }
+        },
+        {
+          "kind": "vox",
+          "brand": "THE INVISIBLE CAGE",
+          "sfx": "paper_tear.wav",
+          "sentences": [
+            "इतिहास के पन्नों से एक सीधी सी बात समझ आती है: जिस इंसान को यह पता ही नहीं है कि वो एक पिंजरे में है, वो कभी आज़ाद नहीं हो सकता।"
+          ],
+          "props": {
+            "photoA": "photos/bird_cage.jpg",
+            "photoB": "photos/thinking_silhouette.jpg",
+            "headline": "You Cannot Escape An Invisible Cage",
+            "highlight": "Invisible Cage",
+            "kicker": "FIRST TRUTH",
+            "sub": "Seeing the bars is the start of freedom",
+            "bgFile": "bgs/bg_newsprint.jpg"
+          }
+        },
+        {
+          "kind": "dossier",
+          "brand": "STEP 1: AWARENESS",
+          "sfx": "stamp_thud.wav",
+          "sentences": [
+            "MK-Ultra फेल हुआ क्योंकि लोगों को उस पर शक हुआ। और आज के डिजिटल जाल से निकलने का पहला कदम है—अवेयरनेस।"
+          ],
+          "props": {
+            "kicker": "BREAKING THE LOOP",
+            "headline": "First Step: Awareness",
+            "body": "MK-Ultra ended when people questioned what was happening. Escaping the digital trap begins with one quiet pause: Awareness.",
+            "highlight": "Awareness",
+            "stamp": "AWARENESS",
+            "photo": "photos/sunrise_freedom.jpg",
+            "exhibit": "CASE 02 · VERDICT"
+          }
+        },
+        {
+          "kind": "studio",
+          "brand": "THE 5-SECOND PAUSE",
+          "sfx": "whoosh.wav",
+          "sentences": [
+            "अगली बार जब आपका हाथ अपने आप फोन की तरफ जाए, या कोई खबर देखकर आपको अचानक बहुत तेज़ गुस्सा आए, तो बस 5 सेकंड रुककर खुद से एक सवाल पूछना:",
+            "ये मेरा अपना विचार है… या किसी अल्गोरिदम ने मुझे ये सोचने पर मजबूर किया है?"
+          ],
+          "props": {"zoomStart": 1.0, "zoomEnd": 1.06}
+        },
+        {
+          "kind": "title",
+          "brand": "YOUR TURN",
+          "sfx": "bass_boom.wav",
+          "sentences": [
+            "अब आप ही बताओ—क्या आपको लगता है कि आज इंसान वाकई आज़ाद है, या हम सिर्फ एक नए और स्मार्ट पिंजरे में रह रहे हैं?",
+            "कमेंट्स में अपने ओपिनियंस ज़रूर बताना।"
+          ],
+          "props": {
+            "kicker": "RELATEFILES · CASE 02",
+            "title": "ARE WE REALLY FREE?",
+            "subtitle": "Share Your Thoughts In The Comments",
+            "bgFile": "bgs/bg_deep_wood.jpg"
+          }
+        }
+      ]
+    }
+  ]
+}
