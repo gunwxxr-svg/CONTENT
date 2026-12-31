@@ -256,7 +256,7 @@ export function stage(f: number): Stage {
         style: client1Style,
         item: {kind: 'paper', side: 'R', scale: 0.9},
         ...seq(lf, [
-          [0, 'lookSide', 'suspicious'],
+          [0, 'lookSide', 'smirk'],
           [rushF, 'walk', 'happy'],
         ]),
         gaze: [1.15, 1.5, 0.6],
