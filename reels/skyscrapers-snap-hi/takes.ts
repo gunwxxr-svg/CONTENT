@@ -23,7 +23,7 @@ export const TAKES: Take[] = [
     why: 'orbiting wide around rival billionaires then sweeping right to look up at the rival glass tower',
     keys: [
       K(R.race, ['boss', 'rival_dev'], 'FS', -26, 12, 58, {dissolve: 6, dissolveCol: '#0f1622', arc: 32, crane: -0.9, push: 1.08}),
-      K(T('race', 'ग्राहक'), 'prop:rivalTower', 'FS', 24, 8, 52, {move: 'arc', lead: 0.0, dur: 0.55, arc: -16, crane: 0.8, push: 1.15}),
+      K(T('race', 'ग्राहक'), 'prop:rivalTower', 'FS', 24, 8, 52, {dissolve: 6, dissolveCol: '#0f1622', arc: -18, crane: 0.8, push: 1.15}),
     ],
   },
   {
