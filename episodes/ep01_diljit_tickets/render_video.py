@@ -92,22 +92,24 @@ def lerp(a, b, u):
 # ---------------------------------------------------------------------------
 # Character preparation (clean faint bottom watermarks & add Diljit shades)
 # ---------------------------------------------------------------------------
-def clean_sprite_shadow(im: Image.Image, remove_box_right=False) -> Image.Image:
-    """Remove faint pale-blue floor watermark/box halo strictly in-memory without touching originals."""
+def clean_sprite_shadow(im: Image.Image, remove_box_right=False, aggressive_oval=False) -> Image.Image:
+    """Remove faint pale-blue floor watermark/oval shadow strictly in-memory without touching originals."""
     arr = np.array(im.convert("RGBA"))
     h, w, _ = arr.shape
-    # Remove very faint low-alpha ghost text or detached pale blue bottom shadow strips
     rgb = arr[:, :, :3].astype(np.int16)
     alpha = arr[:, :, 3]
-    # Remove near-white / pale-cyan background halo leaking inside bottom 12%
     yy = np.arange(h)[:, None]
-    pale_blue = (rgb[:, :, 2] > rgb[:, :, 0] + 8) & (rgb[:, :, 0] > 165) & (rgb[:, :, 1] > 190)
-    arr[pale_blue & (yy > int(h * 0.86)), 3] = 0
-    # Remove semi-transparent watermark text (e.g. alpha < 120) inside lower area
+    pale_blue = (rgb[:, :, 2] > rgb[:, :, 0] + 8) & (rgb[:, :, 0] > 140) & (rgb[:, :, 1] > 170)
+    if aggressive_oval:
+        # Remove Diljit's floating pale-blue floor oval cleanly while preserving black/white shoes!
+        arr[pale_blue & (yy > int(h * 0.78)), 3] = 0
+        # Also remove pale blue pixels outside legs/below bottom sneaker soles
+        teal_oval = (rgb[:, :, 2] - rgb[:, :, 0] > 6) & (rgb[:, :, 1] - rgb[:, :, 0] > 4) & (rgb[:, :, 2] > 160)
+        arr[teal_oval & (yy > int(h * 0.74)), 3] = 0
+    else:
+        arr[pale_blue & (yy > int(h * 0.86)), 3] = 0
+    # Remove semi-transparent watermark text inside lower area
     arr[(alpha < 130) & (yy > int(h * 0.65)), 3] = 0
-    if remove_box_right:
-        # Optional cleanup if needed
-        pass
     return Image.fromarray(arr)
 
 
@@ -170,7 +172,7 @@ class Cast:
         for name in ["diljit", "gurinder", "karan", "maisa", "dhanda", "nav"]:
             pup = Puppet(name)
             # Clean faint shadow watermark in-memory inside the padded puppet image
-            pup.im = clean_sprite_shadow(pup.im)
+            pup.im = clean_sprite_shadow(pup.im, aggressive_oval=(name in ("diljit", "nav", "dhanda")))
             if name == "diljit":
                 # Composite sunglasses directly inside the padded puppet frame so head tilt warps them together!
                 pad = pup.pad
@@ -178,7 +180,7 @@ class Cast:
                 raw_shades = add_diljit_sunglasses(raw_orig, rigs["diljit"])
                 buf = Image.new("RGBA", pup.im.size, (0, 0, 0, 0))
                 buf.paste(raw_shades, (pad, pad))
-                pup.im = clean_sprite_shadow(buf)
+                pup.im = clean_sprite_shadow(buf, aggressive_oval=True)
                 # Disable blink for sunglasses character (per SKILL.md rule!)
                 pup.eyes = []
             self.p[name] = pup
@@ -285,8 +287,12 @@ def draw_windows_error(canvas: Image.Image, cx: int, cy: int, w: int, h: int, ti
     d.ellipse((28, 82, 100, 154), fill=(220, 25, 32, 255), outline=(15, 10, 10, 255), width=4)
     d.line((46, 100, 82, 136), fill=(255, 255, 255, 255), width=9)
     d.line((82, 100, 46, 136), fill=(255, 255, 255, 255), width=9)
-    # Message text
-    d.text((120, 118), msg, font=FONT_SM, anchor="lm", fill=(20, 20, 25, 255))
+    # Message text (auto-fit width cleanly inside dialog box!)
+    max_tw = w - 148
+    mf = FONT_SM
+    if d.textlength(msg, font=mf) > max_tw:
+        mf = FONT_XS
+    d.text((118, 118), msg, font=mf, anchor="lm", fill=(20, 20, 25, 255))
     # OK button
     d.rectangle((w // 2 - 72, h - 58, w // 2 + 72, h - 14), fill=(235, 232, 226, 255), outline=(15, 15, 15, 255), width=4)
     d.text((w // 2, h - 36), "OK :(", font=FONT_XS, anchor="mm", fill=(0, 0, 0, 255))
@@ -553,30 +559,33 @@ def build_drop_panorama() -> Image.Image:
             d.ellipse((jx - r_sz * 1.2, jy + r_sz * 0.5, jx + r_sz * 1.2, jy + r_sz * 2.1), fill=(8, 6, 18, 255))
 
     # ===== ZONE B: RESELLER'S GIANT PHONE SCREEN (1080 .. 2160) =====
-    bx = W
+    # Draw onto isolated canvas so diagonal lines NEVER bleed across into Zone A!
+    zb = Image.new("RGBA", (W, H), (18, 36, 24, 255))
+    bd = ImageDraw.Draw(zb)
     for y in range(0, H, 40):
         u = y / H
-        d.rectangle((bx, y, bx + W, y + 40), fill=(int(lerp(18, 42, u)), int(lerp(36, 16, u)), int(lerp(24, 34, u)), 255))
-    # Subtle dollar pattern diagonal lines
-    for i in range(-10, 28):
-        d.line((bx + i * 70, 0, bx + i * 70 - 500, H), fill=(26, 78, 46, 70), width=4)
+        bd.rectangle((0, y, W, y + 40), fill=(int(lerp(18, 42, u)), int(lerp(36, 16, u)), int(lerp(24, 34, u)), 255))
+    # Subtle dollar pattern diagonal lines (strictly clipped to Zone B!)
+    for i in range(-10, 32):
+        bd.line((i * 70, 0, i * 70 - 500, H), fill=(28, 86, 52, 90), width=4)
     # Huge giant smartphone frame in background (Diljit glides straight through it!)
-    px0, py0, px1, py1 = bx + 115, 250, bx + W - 115, 1340
-    d.rounded_rectangle((px0 - 16, py0 - 16, px1 + 16, py1 + 16), 72, fill=(14, 14, 20, 255), outline=(90, 255, 138, 255), width=10)
-    d.rounded_rectangle((px0 + 18, py0 + 26, px1 - 18, py1 - 26), 48, fill=(16, 36, 28, 255))
-    d.rounded_rectangle((bx + W // 2 - 90, py0 + 36, bx + W // 2 + 90, py0 + 62), 14, fill=(10, 12, 16, 255))
-    # Resell App UI inside the giant phone screen
-    d.rounded_rectangle((px0 + 50, py0 + 96, px1 - 50, py0 + 188), 22, fill=(24, 195, 92, 255), outline=OUTLINE, width=6)
-    d.text((bx + W // 2, py0 + 142), "VIP RESELL • LIVE", font=FONT_MD, anchor="mm", fill=(10, 20, 12, 255))
-    d.rounded_rectangle((px0 + 50, py0 + 220, px1 - 50, py0 + 425), 24, fill=(28, 52, 40, 255), outline=(120, 255, 160, 255), width=5)
-    d.text((bx + W // 2, py0 + 275), "1x FAN PIT TICKET", font=FONT_SM, anchor="mm", fill=(210, 255, 220, 255))
-    d.text((bx + W // 2, py0 + 355), "Rs.45,000 -> Rs.1.2L", font=FONT_MD, anchor="mm", fill=(255, 232, 68, 255))
+    px0, py0, px1, py1 = 95, 210, W - 95, 1340
+    bd.rounded_rectangle((px0 - 16, py0 - 16, px1 + 16, py1 + 16), 72, fill=(14, 14, 20, 255), outline=(90, 255, 138, 255), width=10)
+    bd.rounded_rectangle((px0 + 18, py0 + 26, px1 - 18, py1 - 26), 48, fill=(16, 36, 28, 255))
+    bd.rounded_rectangle((W // 2 - 90, py0 + 36, W // 2 + 90, py0 + 62), 14, fill=(10, 12, 16, 255))
+    # Resell App UI inside the giant phone screen (high, completely clear of Diljit!)
+    bd.rounded_rectangle((px0 + 50, py0 + 96, px1 - 50, py0 + 188), 22, fill=(24, 195, 92, 255), outline=OUTLINE, width=6)
+    bd.text((W // 2, py0 + 142), "VIP RESELL • LIVE", font=FONT_MD, anchor="mm", fill=(10, 20, 12, 255))
+    bd.rounded_rectangle((px0 + 50, py0 + 216, px1 - 50, py0 + 408), 24, fill=(28, 52, 40, 255), outline=(120, 255, 160, 255), width=5)
+    bd.text((W // 2, py0 + 268), "1x FAN PIT TICKET", font=FONT_SM, anchor="mm", fill=(210, 255, 220, 255))
+    bd.text((W // 2, py0 + 345), "Rs.45,000 -> Rs.1.2L", font=FONT_MD, anchor="mm", fill=(255, 232, 68, 255))
     # Fake stonks chart green arrow line
     pts = [(px0 + 70, py1 - 260), (px0 + 220, py1 - 310), (px0 + 360, py1 - 290),
            (px0 + 500, py1 - 440), (px0 + 640, py1 - 490), (px1 - 70, py1 - 610)]
-    d.line(pts, fill=(85, 255, 130, 255), width=16)
-    d.polygon([(px1 - 70, py1 - 610), (px1 - 125, py1 - 590), (px1 - 95, py1 - 540)], fill=(85, 255, 130, 255))
-    d.rectangle((bx, 1340, bx + W, H), fill=(10, 24, 18, 255), outline=OUTLINE, width=8)
+    bd.line(pts, fill=(85, 255, 130, 255), width=16)
+    bd.polygon([(px1 - 70, py1 - 610), (px1 - 125, py1 - 590), (px1 - 95, py1 - 540)], fill=(85, 255, 130, 255))
+    bd.rectangle((0, 1340, W, H), fill=(10, 24, 18, 255), outline=OUTLINE, width=8)
+    pan.paste(zb, (W, 0))
 
     # ===== ZONE C: SOLD-OUT SERVER ROOM (2160 .. 3240) =====
     cx = W * 2
@@ -732,11 +741,16 @@ def draw_smoke_transition(canvas: Image.Image, cover: float, t: float):
 
 
 def draw_loading_wheel(canvas: Image.Image, cx: int, cy: int, radius: int, t: float, alpha: float = 1.0):
+    glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    gd = ImageDraw.Draw(glow)
+    # Soft feathered glow behind spinner (no hard disk edge!)
+    glow_r = int(radius * 1.45)
+    gd.ellipse((cx - glow_r, cy - glow_r, cx + glow_r, cy + glow_r), fill=(70, 200, 255, int(115 * alpha)))
+    glow = glow.filter(ImageFilter.GaussianBlur(54))
+    canvas.alpha_composite(glow)
+
     ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(ov)
-    # Soft glow behind spinner
-    glow_r = int(radius * 1.45)
-    d.ellipse((cx - glow_r, cy - glow_r, cx + glow_r, cy + glow_r), fill=(70, 200, 255, int(60 * alpha)))
     # Crisp 12-spoke modern white iOS/web loading wheel
     base_ang = t * 6.8
     for i in range(12):
@@ -831,14 +845,14 @@ class Renderer:
         gy = 1420 - math.sin(fall_u * math.pi) * 210 + fall_u * 165
         place_puppet(c, gur, img_g, gx, gy, 920, rot_deg=-fall_u * 52)
 
-        # Big flashing Queue #4,82,910 phone popup dominating upper center!
+        # Big flashing Queue #4,82,910 phone popup dominating upper center (leaving shocked face clear!)
         p_scale = max(0.55, ease_out_back(clamp((t - 3.0) / 0.25)))
-        draw_phone_countdown(c, W // 2, 740, int(520 * p_scale), int(640 * p_scale), "queue", t, progress=u)
+        draw_phone_countdown(c, W // 2, 650, int(475 * p_scale), int(565 * p_scale), "queue", t, progress=u)
 
         # First Windows error slams in at 3.55s!
         if t >= self.error_times[0]:
             eu = max(0.18, ease_out_back(clamp((t - self.error_times[0]) / 0.2)))
-            draw_windows_error(c, 540, 1340, 620, 235, "CRITICAL ERROR 500", "Too many Punjabi fans!", scale=eu, rot=-4)
+            draw_windows_error(c, 540, 1490, 620, 225, "CRITICAL ERROR 500", "Too many Punjabi fans!", scale=eu, rot=-3)
 
         # Red shock strobe flash right at 3.0s
         if t < 3.22:
@@ -890,13 +904,13 @@ class Renderer:
         place_puppet(c, mai, img_m, 535, 1620, 660)
         draw_ipad(c, 535, 1555, t)
 
-        # 5x cascading Windows Error dialogs synced to audio error blasts!
+        # 5x cascading Windows Error dialogs synced to audio error blasts (framed cleanly above friends & fridge!)
         errs = [
-            (290, 500, 520, 210, "ERROR 500", "Page Refresh Fail!", -6),
-            (725, 420, 510, 205, "CAPTCHA ERROR", "Select all Turbans!", 5),
-            (315, 760, 540, 210, "PAYMENT FAIL", "Try again in 2029", 4),
-            (710, 880, 530, 210, "QUEUE DROPPED", "Back to #9,99,999", -5),
-            (540, 1080, 620, 235, "FATAL CRASH!!", "SERVER IS ON FIRE!", 2),
+            (280, 425, 495, 190, "ERROR 500", "Page Refresh Fail!", -5),
+            (750, 405, 490, 185, "CAPTCHA ERROR", "Select all Turbans!", 4),
+            (295, 625, 505, 190, "PAYMENT FAIL", "Try again in 2029", 3),
+            (545, 520, 560, 205, "QUEUE DROPPED", "Back to #9,99,999", -3),
+            (375, 815, 555, 205, "FATAL CRASH!!", "SERVER IS ON FIRE!", 2),
         ]
         for idx, te in enumerate(self.error_times):
             if t >= te:
@@ -981,11 +995,11 @@ class Renderer:
         # ---- Zone A live stadium effects (visible when cam_x < 1080) ----
         if cam_x < W:
             off_a = -cam_x
-            # LED backdrop pulsing text
+            # LED backdrop pulsing text (positioned high cleanly above Diljit's turban!)
             led_col = (255, 232, 72, 255) if bp > 0.35 else (255, 110, 225, 255)
-            d.text((int(off_a + 540), 425), "DILJIT LIVE", font=FONT_XL, anchor="mm",
+            d.text((int(off_a + 540), 395), "DILJIT LIVE", font=FONT_XL, anchor="mm",
                    fill=led_col, stroke_width=6, stroke_fill=OUTLINE)
-            d.text((int(off_a + 540), 545), "STADIUM TOUR", font=FONT_MD, anchor="mm",
+            d.text((int(off_a + 540), 495), "STADIUM TOUR", font=FONT_MD, anchor="mm",
                    fill=(120, 240, 255, 255), stroke_width=4, stroke_fill=OUTLINE)
             # Sweeping concert spotlights
             draw_spotlights(c, t, bp)
@@ -995,24 +1009,24 @@ class Renderer:
         # ---- Zone B live reseller effects (visible around W) ----
         if 150 < cam_x < W * 2 - 150:
             off_b = W - cam_x
-            # Shady Reseller (Nav in shades + XO chain!) popping up bottom right
+            # Shady Reseller (Nav in shades + XO chain!) standing clean on right side
             nav = self.cast.get("nav")
             img_n = nav.pose(breath=5 * math.sin(t * 7), tilt=6 * math.sin(t * 4.5 + 1), talk=0.0)
-            place_puppet(c, nav, img_n, off_b + 820, 1790, 810 + int(bp * 28))
-            # Bouncing SOLD! stamp
+            place_puppet(c, nav, img_n, off_b + 815, 1785, 760 + int(bp * 24))
+            # Bouncing 10X PRICE! stamp (cleanly left side above floor!)
             if t > 20.1:
                 su = max(0.20, ease_out_back(clamp((t - 20.1) / 0.25)))
-                st = Image.new("RGBA", (360, 130), (0, 0, 0, 0))
+                st = Image.new("RGBA", (360, 126), (0, 0, 0, 0))
                 sd = ImageDraw.Draw(st)
-                sd.rounded_rectangle((8, 8, 352, 122), 20, fill=(235, 34, 48, 245), outline=(255, 232, 72, 255), width=8)
-                sd.text((180, 65), "10X PRICE!", font=FONT_MD, anchor="mm", fill=(255, 255, 255, 255))
-                st = st.resize((max(12, int(360 * su)), max(12, int(130 * su))), Image.BICUBIC).rotate(-12, expand=True)
-                c.alpha_composite(st, (int(off_b + 300 - st.width / 2), int(1120 - st.height / 2)))
+                sd.rounded_rectangle((8, 8, 352, 118), 20, fill=(235, 34, 48, 245), outline=(255, 232, 72, 255), width=8)
+                sd.text((180, 63), "10X PRICE!", font=FONT_MD, anchor="mm", fill=(255, 255, 255, 255))
+                st = st.resize((max(12, int(360 * su)), max(12, int(126 * su))), Image.BICUBIC).rotate(-10, expand=True)
+                c.alpha_composite(st, (int(off_b + 295 - st.width / 2), int(1515 - st.height / 2)))
 
         # ---- Zone C live smoking server effects (visible when cam_x > W) ----
         if cam_x > W * 1.15:
             off_c = W * 2 - cam_x
-            draw_smoking_server(c, off_c + 540, 1020, t, bp)
+            draw_smoking_server(c, off_c + 540, 880, t, bp)
             # Red emergency strobe overlay on beat!
             if bp > 0.25:
                 c.alpha_composite(Image.new("RGBA", (W, H), (255, 30, 42, int(68 * bp))))
@@ -1022,24 +1036,32 @@ class Renderer:
 
         # ---- HERO 2D DILJIT (cool shades, chill cross-legged vibe, smooth slide!) ----
         dil = self.cast.get("diljit")
-        # Entry swoosh from left during 14.0..14.65
         entry_u = ease_out_back(clamp((t - 14.0) / 0.65), s=1.2)
-        if t < 26.2:
-            dx = lerp(-360, 540, entry_u)
+        if t < 18.4:
+            dx, dy_foot, d_h = lerp(-360, 540, entry_u), 1370, 680
+        elif t < 19.6:
+            su = ease_in_out_cubic((t - 18.4) / 1.2)
+            dx, dy_foot, d_h = lerp(540, 345, su), lerp(1370, 1340, su), lerp(680, 585, su)
+        elif t < 23.0:
+            dx, dy_foot, d_h = 345, 1340, 585
+        elif t < 24.2:
+            su = ease_in_out_cubic((t - 23.0) / 1.2)
+            dx, dy_foot, d_h = lerp(345, 540, su), lerp(1340, 1665, su), lerp(585, 560, su)
+        elif t < 26.5:
+            dx, dy_foot, d_h = 540, 1665, 560
         else:
-            # Smoothly glides right off through the smoke at end of drop
-            dx = lerp(540, 1320, ease_in_out_cubic((t - 26.2) / 1.8))
-        # Subtle hover bob synced strictly to 130 BPM beat!
-        bob_y = math.sin(t * 2 * math.pi * (self.bpm / 60.0) * 0.5) * 26 - bp * 34
-        # Golden bass aura ring directly behind Diljit!
-        aura_r = int(285 + 68 * bp)
+            dx, dy_foot, d_h = lerp(540, 1320, ease_in_out_cubic((t - 26.5) / 1.5)), 1665, 560
+
+        bob_y = math.sin(t * 2 * math.pi * (self.bpm / 60.0) * 0.5) * 22 - bp * 28
+        aura_cy = dy_foot - d_h * 0.44 + bob_y
+        aura_r = int(d_h * 0.44 + 48 * bp)
         ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         od = ImageDraw.Draw(ov)
-        od.ellipse((dx - aura_r, 980 + bob_y - aura_r, dx + aura_r, 980 + bob_y + aura_r),
-                   outline=(255, 224, 68, int(190 * (0.4 + 0.6 * bp))), width=14)
-        od.ellipse((dx - int(aura_r * 0.8), 980 + bob_y - int(aura_r * 0.8),
-                    dx + int(aura_r * 0.8), 980 + bob_y + int(aura_r * 0.8)),
-                   fill=(255, 200, 50, int(32 + 48 * bp)))
+        od.ellipse((dx - aura_r, aura_cy - aura_r, dx + aura_r, aura_cy + aura_r),
+                   outline=(255, 224, 68, int(195 * (0.4 + 0.6 * bp))), width=12)
+        od.ellipse((dx - int(aura_r * 0.8), aura_cy - int(aura_r * 0.8),
+                    dx + int(aura_r * 0.8), aura_cy + int(aura_r * 0.8)),
+                   fill=(255, 200, 50, int(30 + 44 * bp)))
         c.alpha_composite(ov)
 
         img_dil = dil.pose(
@@ -1048,11 +1070,8 @@ class Renderer:
             nod=4 * bp,
             talk=0.0,
         )
-        # During the whip-slide transitions, slightly tilt Diljit for fluid motion feel
-        slide_tilt = 0.0
-        if 18.4 < t < 19.6 or 23.0 < t < 24.2:
-            slide_tilt = -8.0
-        place_puppet(c, dil, img_dil, dx, 1280 + bob_y, 760 + int(bp * 28), rot_deg=slide_tilt)
+        slide_tilt = -8.0 if (18.4 < t < 19.6 or 23.0 < t < 24.2) else 0.0
+        place_puppet(c, dil, img_dil, dx, dy_foot + bob_y, d_h + int(bp * 24), rot_deg=slide_tilt)
 
         # Bass-reactive camera zoom pump on every beat!
         if bp > 0.05:

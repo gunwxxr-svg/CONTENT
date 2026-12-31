@@ -155,7 +155,7 @@ jobs:
         with:
           name: exoticmxsic-ep01-diljit-tickets
           path: |
-            final/${OUT_NAME}
+            final/${{ env.OUT_NAME }}
             qc/*.png
             build_audio/audio_meta.json
           retention-days: 14
