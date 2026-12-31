@@ -1,0 +1,161 @@
+name: ExoticMxsic — 2D Loop Render Farm (10 Runners)
+
+on:
+  push:
+    branches:
+      - exoticmxsic
+    paths:
+      - 'episodes/ep01_diljit_tickets/**'
+      - 'skill/modern-bhapa-animation/**'
+      - '.github/workflows/exoticmxsic-render.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  EPISODE_DIR: episodes/ep01_diljit_tickets
+  OUT_NAME: exoticmxsic_diljit_loop_1080x1920.mp4
+  TOTAL_FRAMES: 960
+  SHARDS: 10
+  FPS: 30
+
+jobs:
+  audio:
+    name: Audio Master (FREE Fish s3-pro-free + 130 BPM Punjabi Drop)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: exoticmxsic
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install audio dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          pip install -q numpy scipy edge-tts
+      - name: Synthesize fixed voices & master 32s soundtrack
+        env:
+          FISH_AUDIO_API_KEY: ${{ secrets.FISH_AUDIO_API_KEY }}
+        run: |
+          python3 "${EPISODE_DIR}/generate_audio.py" \
+            --config "${EPISODE_DIR}/config.json" \
+            --outdir build_audio
+          ls -lh build_audio/
+          cat build_audio/audio_meta.json | python3 -c "
+          import sys, json
+          m = json.load(sys.stdin)
+          print('DURATION:', m['duration'], 'BEATS:', len(m['beats']))
+          for ln in m['lines']:
+              print(' ', ln['id'], ln['speaker'], f\"{ln['start']}s-{ln['end']}s\", 'via', ln['provider'])
+          "
+      - uses: actions/upload-artifact@v4
+        with:
+          name: exoticmxsic-audio
+          path: |
+            build_audio/master_audio.wav
+            build_audio/audio_meta.json
+          retention-days: 7
+
+  render:
+    name: Render Shard ${{ matrix.shard }}/9
+    needs: audio
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: exoticmxsic
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install render dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          pip install -q pillow numpy scipy
+      - uses: actions/download-artifact@v4
+        with:
+          name: exoticmxsic-audio
+          path: build_audio
+      - name: Render assigned frame shard
+        run: |
+          PER=$(( TOTAL_FRAMES / SHARDS ))
+          F0=$(( ${{ matrix.shard }} * PER ))
+          if [ "${{ matrix.shard }}" -eq "$(( SHARDS - 1 ))" ]; then
+            F1=$TOTAL_FRAMES
+          else
+            F1=$(( F0 + PER ))
+          fi
+          echo "Shard ${{ matrix.shard }}: frames [$F0 .. $F1)"
+          mkdir -p shards
+          python3 "${EPISODE_DIR}/render_video.py" \
+            --meta build_audio/audio_meta.json \
+            --out "shards/shard_${{ matrix.shard }}.mp4" \
+            --start-frame "$F0" \
+            --end-frame "$F1" \
+            --fps "$FPS"
+          ls -lh "shards/shard_${{ matrix.shard }}.mp4"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shard-${{ matrix.shard }}
+          path: shards/shard_${{ matrix.shard }}.mp4
+          retention-days: 3
+
+  assemble:
+    name: Assemble Final Loop + QC Keyframes
+    needs: [audio, render]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: exoticmxsic-audio
+          path: build_audio
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: shard-*
+          path: shards
+          merge-multiple: true
+      - name: Install ffmpeg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+      - name: Concatenate 10 shards & mux -14 LUFS audio
+        run: |
+          mkdir -p final qc
+          > list.txt
+          for i in $(seq 0 9); do
+            echo "file 'shards/shard_${i}.mp4'" >> list.txt
+          done
+          cat list.txt
+          ffmpeg -v error -y -f concat -safe 0 -i list.txt -c copy shards/video_only.mp4
+          ffmpeg -v error -y \
+            -i shards/video_only.mp4 \
+            -i build_audio/master_audio.wav \
+            -c:v copy -c:a aac -b:a 192k -ar 48000 \
+            -movflags +faststart -shortest \
+            "final/${OUT_NAME}"
+          ffprobe -v error -show_entries format=duration,size -show_entries stream=codec_name,width,height,r_frame_rate -of default=noprint_wrappers=1 "final/${OUT_NAME}"
+          ls -lh "final/${OUT_NAME}"
+      - name: Extract 7 QC keyframes across all beats
+        run: |
+          for ts in 0.8 3.8 8.2 12.4 16.5 21.4 26.2 29.8; do
+            safe=$(echo "$ts" | tr '.' '_')
+            ffmpeg -v error -y -ss "$ts" -i "final/${OUT_NAME}" -frames:v 1 "qc/frame_${safe}s.png"
+          done
+          ls -lh qc/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: exoticmxsic-ep01-diljit-tickets
+          path: |
+            final/${OUT_NAME}
+            qc/*.png
+            build_audio/audio_meta.json
+          retention-days: 14

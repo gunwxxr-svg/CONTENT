@@ -1,0 +1,79 @@
+{
+  "channel": "ExoticMxsic",
+  "handle": "@ExoticMxsic",
+  "episode": "ep01_diljit_tickets",
+  "title": "When Diljit Opens Concert Sales",
+  "format": "9:16-loop",
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "duration": 32.0,
+  "bpm": 130.0,
+  "tts": {
+    "provider": "fish-audio",
+    "allowed_free_models": ["s3-pro-free", "s2.1-pro-free"],
+    "fixed_voices": {
+      "narrator": {
+        "name": "Amir (ExoticMxsic Fixed Narrator)",
+        "reference_id": "7cccb9161ca24b13861f77f038aaa97a",
+        "fallback_edge": "hi-IN-MadhurNeural"
+      },
+      "dost1": {
+        "name": "Bunty (ExoticMxsic Fixed Dost 1)",
+        "reference_id": "6366ea69a97d41ada9eb855a64e56fba",
+        "fallback_edge": "hi-IN-MadhurNeural"
+      },
+      "dost2": {
+        "name": "Hindi Gojo (ExoticMxsic Fixed Dost 2)",
+        "reference_id": "b79b6174191548d08af0fb6bf0396127",
+        "fallback_edge": "en-IN-PrabhatNeural"
+      }
+    },
+    "backup_reference_id": "0de8162a9e384545a0106046b57488a7"
+  },
+  "lines": [
+    {
+      "id": "vo_hook",
+      "speaker": "narrator",
+      "target_start": 0.12,
+      "max_duration": 2.75,
+      "text": "और बस एक सेकंड लेट होते ही वेबसाइट...",
+      "caption": "...aur bas ek second late hote hi website..."
+    },
+    {
+      "id": "dost1",
+      "speaker": "dost1",
+      "target_start": 5.35,
+      "max_duration": 2.25,
+      "text": "भाई मेरा पेज रिफ्रेश हुआ!",
+      "caption": "Bhai mera page refresh hua!"
+    },
+    {
+      "id": "dost2",
+      "speaker": "dost2",
+      "target_start": 7.75,
+      "max_duration": 2.55,
+      "text": "चुप रह, सर्वर फट जाएगा!",
+      "caption": "Chup reh, server phat jayega!"
+    },
+    {
+      "id": "vo_loop",
+      "speaker": "narrator",
+      "target_start": 28.15,
+      "max_duration": 3.65,
+      "text": "इसलिए फैन ने सोचा था कि इस बार पक्का टिकट मिल जाएगा...",
+      "caption": "...isliye fan ne socha tha ki is baar pakka ticket mil jayega..."
+    }
+  ],
+  "error_times": [3.55, 4.95, 6.25, 7.60, 9.15],
+  "sections": {
+    "hook": [0.0, 3.0],
+    "queue_shock": [3.0, 5.2],
+    "chaos": [5.2, 11.0],
+    "timecard": [11.0, 14.0],
+    "drop_stage": [14.0, 19.2],
+    "drop_reseller": [19.2, 23.6],
+    "drop_server": [23.6, 28.0],
+    "loop_exit": [28.0, 32.0]
+  }
+}
