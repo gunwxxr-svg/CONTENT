@@ -1,0 +1,474 @@
+name: X CRAFTZ — Studio v2 Cloud Render (animated-shorts-kit)
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'Reel directory (e.g. reels/skyscrapers-snap-en or __check__)'
+        required: true
+        default: '__check__'
+        type: string
+      branch:
+        description: 'Source branch containing skills/scripts/kit/reels'
+        required: false
+        default: 'x-craftz'
+        type: string
+      mode:
+        description: 'Render full video or quick PNG stills'
+        required: false
+        default: 'video'
+        type: choice
+        options:
+          - video
+          - stills
+      snap_times:
+        description: 'Comma-separated seconds for stills/--snap'
+        required: false
+        default: ''
+        type: string
+      aspect:
+        description: 'Output aspect ratio (auto reads reel.json, 9:16 Reels/Shorts, 16:9 YouTube)'
+        required: false
+        default: 'auto'
+        type: choice
+        options:
+          - auto
+          - '9:16'
+          - '16:9'
+      voice:
+        description: 'Voice override (auto reads reel.json/script.json, or fish/edge/keep)'
+        required: false
+        default: 'auto'
+        type: choice
+        options:
+          - auto
+          - fish
+          - edge
+          - keep
+      reuse_run_id:
+        description: 'Optional earlier CI Run ID whose prepared audio & shard segments should be re-assembled directly'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: xcraft-render-${{ github.event.inputs.branch || 'x-craftz' }}-${{ github.event.inputs.target || github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: Plan Cloud Render
+    runs-on: ubuntu-latest
+    outputs:
+      has_targets: ${{ steps.plan.outputs.has_targets }}
+      is_check: ${{ steps.plan.outputs.is_check }}
+      targets: ${{ steps.plan.outputs.targets }}
+      use_shards: ${{ steps.plan.outputs.use_shards }}
+      shard_count: ${{ steps.plan.outputs.shard_count }}
+      shards_json: ${{ steps.plan.outputs.shards_json }}
+      reel_rel: ${{ steps.plan.outputs.reel_rel }}
+      reuse_run_id: ${{ steps.plan.outputs.reuse_run_id }}
+    steps:
+      - name: Checkout studio branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.branch || 'x-craftz' }}
+
+      - name: Determine render target & shard matrix
+        id: plan
+        run: |
+          set -euo pipefail
+          MODE="${{ github.event.inputs.mode || 'video' }}"
+          TARGET="${{ github.event.inputs.target || '' }}"
+          REUSE_RUN_ID="${{ github.event.inputs.reuse_run_id || '' }}"
+          echo "reuse_run_id=$REUSE_RUN_ID" >> "$GITHUB_OUTPUT"
+
+          if [ "$TARGET" = "__check__" ]; then
+            echo "is_check=true" >> "$GITHUB_OUTPUT"
+            echo "has_targets=true" >> "$GITHUB_OUTPUT"
+            echo "targets=__check__" >> "$GITHUB_OUTPUT"
+            echo "use_shards=false" >> "$GITHUB_OUTPUT"
+            echo "shard_count=1" >> "$GITHUB_OUTPUT"
+            echo "shards_json=[]" >> "$GITHUB_OUTPUT"
+            echo "reel_rel=" >> "$GITHUB_OUTPUT"
+          else
+            echo "is_check=false" >> "$GITHUB_OUTPUT"
+            echo "has_targets=true" >> "$GITHUB_OUTPUT"
+            echo "targets=$TARGET" >> "$GITHUB_OUTPUT"
+            python3 scripts/render_reel.py shard-info "$TARGET" --skill animated-shorts-kit --mode "$MODE" --github-output "$GITHUB_OUTPUT"
+          fi
+          cat "$GITHUB_OUTPUT"
+
+  render:
+    name: Render Single / Stills / Check
+    needs: plan
+    runs-on: ubuntu-latest
+    if: needs.plan.outputs.has_targets == 'true' && needs.plan.outputs.use_shards != 'true'
+    env:
+      GL: swiftshader
+      ANIM_IPV4: '1'
+      ONNXRUNTIME_NODE_INSTALL_CUDA: skip
+      FISH_API_KEY: ${{ secrets.FISH_API_KEY || secrets.FISH_AUDIO_API_KEY }}
+      FISH_MODEL: s3-pro-free
+    steps:
+      - name: Checkout studio branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.branch || 'x-craftz' }}
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Ensure ffmpeg, Chrome OS deps & userns
+        run: |
+          set -euo pipefail
+          if ! command -v ffmpeg >/dev/null 2>&1 || ! dpkg -s libgbm1 >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq ffmpeg libnss3 libnspr4 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64 || true
+          fi
+          if [ -f /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+            echo 0 | sudo tee /proc/sys/kernel/apparmor_restrict_unprivileged_userns >/dev/null || true
+          fi
+
+      - name: Cache Python audio venv & Whisper
+        uses: actions/cache@v4
+        with:
+          path: |
+            kit/.venv
+            kit/models
+          key: xcraft-voice-v2-${{ runner.os }}-${{ hashFiles('scripts/render_reel.py') }}
+
+      - name: Cache Remotion dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            skills/animated-shorts-kit/code/node_modules
+            ~/.cache/remotion
+          key: xcraft-remotion-v2-${{ runner.os }}-${{ hashFiles('skills/animated-shorts-kit/code/package.json') }}
+
+      - name: Setup lightweight Python audio & Remotion
+        run: |
+          set -euo pipefail
+          if [ ! -x kit/.venv/bin/python ]; then
+            python3 -m venv kit/.venv
+          fi
+          kit/.venv/bin/python -m pip install -q --timeout 30 --retries 5 --upgrade pip
+          kit/.venv/bin/python -m pip install -q --timeout 30 --retries 5 numpy scipy soundfile edge-tts gTTS faster-whisper pillow
+          (cd skills/animated-shorts-kit/code && npm install --no-audit --no-fund && npx --no-install remotion browser ensure)
+
+      - name: Check Fish/Remotion setup (__check__)
+        if: needs.plan.outputs.is_check == 'true'
+        run: |
+          set -euo pipefail
+          python3 -m py_compile scripts/render_reel.py skills/animated-shorts-kit/code/tools/*.py
+          python3 skills/animated-shorts-kit/code/tools/fish_voices.py --resolve-models --model s3-pro-free
+          (cd skills/animated-shorts-kit/code && npx --no-install tsc --noEmit -p src/videos/_template/tsconfig.json || true)
+          echo "X CRAFTZ Studio v2 check passed."
+
+      - name: Render target reels / stills
+        if: needs.plan.outputs.is_check == 'false'
+        run: |
+          set -euo pipefail
+          mapfile -t TARGET_LIST <<< "${{ needs.plan.outputs.targets }}"
+          ARGS=(
+            render "${TARGET_LIST[@]}"
+            --skill animated-shorts-kit
+            --mode "${{ github.event.inputs.mode || 'video' }}"
+            --aspect "${{ github.event.inputs.aspect || 'auto' }}"
+            --voice "${{ github.event.inputs.voice || 'auto' }}"
+            --workers 2
+            --manifest-out build-artifacts/manifest.txt
+          )
+          if [ -n "${{ github.event.inputs.snap_times || '' }}" ]; then
+            ARGS+=(--snap "${{ github.event.inputs.snap_times }}")
+          fi
+          mkdir -p build-artifacts
+          python3 scripts/render_reel.py "${ARGS[@]}"
+
+      - name: Upload outputs
+        if: needs.plan.outputs.is_check == 'false'
+        uses: actions/upload-artifact@v4
+        with:
+          name: x-supreme-renders-${{ github.run_number }}
+          path: |
+            reels/**/*.mp4
+            reels/**/*.sheet.jpg
+            reels/**/stills/*
+            !reels/**/silent.mp4
+            !reels/**/seg/**
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload lightweight sheets (<1.5MB)
+        if: needs.plan.outputs.is_check == 'false'
+        uses: actions/upload-artifact@v4
+        with:
+          name: x-supreme-sheets-${{ github.run_number }}
+          path: |
+            reels/**/*.sheet.jpg
+            reels/**/stills/*
+          if-no-files-found: ignore
+          retention-days: 7
+
+  prepare:
+    name: Prepare Voice, Timing & Gates
+    needs: plan
+    runs-on: ubuntu-latest
+    if: needs.plan.outputs.has_targets == 'true' && needs.plan.outputs.use_shards == 'true' && needs.plan.outputs.reuse_run_id == ''
+    env:
+      ANIM_IPV4: '1'
+      ONNXRUNTIME_NODE_INSTALL_CUDA: skip
+      FISH_API_KEY: ${{ secrets.FISH_API_KEY || secrets.FISH_AUDIO_API_KEY }}
+      FISH_MODEL: s3-pro-free
+    steps:
+      - name: Checkout studio branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.branch || 'x-craftz' }}
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Ensure ffmpeg & Chrome OS deps
+        run: |
+          set -euo pipefail
+          if ! command -v ffmpeg >/dev/null 2>&1 || ! dpkg -s libgbm1 >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq ffmpeg libnss3 libnspr4 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64 || true
+          fi
+          if [ -f /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+            echo 0 | sudo tee /proc/sys/kernel/apparmor_restrict_unprivileged_userns >/dev/null || true
+          fi
+
+      - name: Cache Python audio venv & Whisper
+        uses: actions/cache@v4
+        with:
+          path: |
+            kit/.venv
+            kit/models
+          key: xcraft-voice-v2-${{ runner.os }}-${{ hashFiles('scripts/render_reel.py') }}
+
+      - name: Cache Remotion dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            skills/animated-shorts-kit/code/node_modules
+            ~/.cache/remotion
+          key: xcraft-remotion-v2-${{ runner.os }}-${{ hashFiles('skills/animated-shorts-kit/code/package.json') }}
+
+      - name: Setup lightweight Python audio & Remotion
+        run: |
+          set -euo pipefail
+          if [ ! -x kit/.venv/bin/python ]; then
+            python3 -m venv kit/.venv
+          fi
+          kit/.venv/bin/python -m pip install -q --timeout 30 --retries 5 --upgrade pip
+          kit/.venv/bin/python -m pip install -q --timeout 30 --retries 5 numpy scipy soundfile edge-tts gTTS faster-whisper pillow
+          (cd skills/animated-shorts-kit/code && npm install --no-audit --no-fund && npx --no-install remotion browser ensure)
+
+      - name: Synthesize Fish/Edge VO, timeline & verify TypeScript + Gates
+        run: python3 scripts/render_reel.py prepare-stick "${{ needs.plan.outputs.reel_rel }}" --voice "${{ github.event.inputs.voice || 'auto' }}" --aspect "${{ github.event.inputs.aspect || 'auto' }}"
+
+      - name: Upload prepared web bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: prep-web-${{ github.run_id }}
+          path: ${{ needs.plan.outputs.reel_rel }}/prep-web
+          retention-days: 1
+
+      - name: Upload prepared audio bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: prep-audio-${{ github.run_id }}
+          path: ${{ needs.plan.outputs.reel_rel }}/prep-audio
+          retention-days: 1
+
+  render-shard:
+    name: Render Shard ${{ matrix.shard }}
+    needs: [plan, prepare]
+    runs-on: ubuntu-latest
+    if: needs.plan.outputs.has_targets == 'true' && needs.plan.outputs.use_shards == 'true' && needs.plan.outputs.reuse_run_id == ''
+    strategy:
+      fail-fast: true
+      matrix:
+        shard: ${{ fromJson(needs.plan.outputs.shards_json) }}
+    env:
+      GL: swiftshader
+      ANIM_IPV4: '1'
+      ONNXRUNTIME_NODE_INSTALL_CUDA: skip
+    steps:
+      - name: Checkout studio branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.branch || 'x-craftz' }}
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Ensure ffmpeg & Chrome OS deps
+        run: |
+          set -euo pipefail
+          if ! command -v ffmpeg >/dev/null 2>&1 || ! dpkg -s libgbm1 >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq ffmpeg libnss3 libnspr4 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64 || true
+          fi
+          if [ -f /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+            echo 0 | sudo tee /proc/sys/kernel/apparmor_restrict_unprivileged_userns >/dev/null || true
+          fi
+
+      - name: Cache Remotion dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            skills/animated-shorts-kit/code/node_modules
+            ~/.cache/remotion
+          key: xcraft-remotion-v2-${{ runner.os }}-${{ hashFiles('skills/animated-shorts-kit/code/package.json') }}
+
+      - name: Setup Remotion
+        run: |
+          set -euo pipefail
+          (cd skills/animated-shorts-kit/code && npm install --no-audit --no-fund && npx --no-install remotion browser ensure)
+
+      - name: Download prepared web bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: prep-web-${{ github.run_id }}
+          path: ${{ needs.plan.outputs.reel_rel }}/prep-web
+
+      - name: Render shard frames
+        run: python3 scripts/render_reel.py render-shard "${{ needs.plan.outputs.reel_rel }}" --shard "${{ matrix.shard }}" --shards "${{ needs.plan.outputs.shard_count }}" --workers 2
+
+      - name: Upload shard segment
+        uses: actions/upload-artifact@v4
+        with:
+          name: shard-${{ github.run_id }}-${{ matrix.shard }}
+          path: ${{ needs.plan.outputs.reel_rel }}/seg/*.mp4
+          retention-days: 1
+
+  assemble:
+    name: Assemble Video & Publish Release
+    needs: [plan, prepare, render-shard]
+    runs-on: ubuntu-latest
+    if: >
+      always() &&
+      needs.plan.outputs.has_targets == 'true' &&
+      needs.plan.outputs.use_shards == 'true' &&
+      (
+        (needs.plan.outputs.reuse_run_id != '' && needs.plan.result == 'success') ||
+        (needs.plan.outputs.reuse_run_id == '' && needs.prepare.result == 'success' && needs.render-shard.result == 'success')
+      )
+    steps:
+      - name: Checkout studio branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.branch || 'x-craftz' }}
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Ensure ffmpeg
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          fi
+
+      - name: Install numpy & pillow for contact sheets
+        run: python3 -m pip install -q --timeout 30 --retries 3 numpy pillow
+
+      - name: Download prepared audio bundle
+        if: needs.plan.outputs.reuse_run_id == ''
+        uses: actions/download-artifact@v4
+        with:
+          name: prep-audio-${{ github.run_id }}
+          path: ${{ needs.plan.outputs.reel_rel }}/prep-audio
+
+      - name: Download rendered shard segments
+        if: needs.plan.outputs.reuse_run_id == ''
+        uses: actions/download-artifact@v4
+        with:
+          pattern: shard-${{ github.run_id }}-*
+          merge-multiple: true
+          path: ${{ needs.plan.outputs.reel_rel }}/seg
+
+      - name: Download saved audio & shards from reuse_run_id
+        if: needs.plan.outputs.reuse_run_id != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          RID="${{ needs.plan.outputs.reuse_run_id }}"
+          REL="${{ needs.plan.outputs.reel_rel }}"
+          mkdir -p "$REL/prep-audio" "$REL/seg"
+          gh run download "$RID" -n "prep-audio-${RID}" -D "$REL/prep-audio"
+          for s in $(seq 0 $(( ${{ needs.plan.outputs.shard_count }} - 1 ))); do
+            gh run download "$RID" -n "shard-${RID}-${s}" -D "$REL/seg"
+          done
+
+      - name: Concatenate shards, mix audio & create half-second sheets
+        run: |
+          set -euo pipefail
+          mkdir -p build-artifacts
+          python3 scripts/render_reel.py assemble-stick "${{ needs.plan.outputs.reel_rel }}" --aspect "${{ github.event.inputs.aspect || 'auto' }}" --shards "${{ needs.plan.outputs.shard_count }}" --manifest-out build-artifacts/manifest.txt
+
+      - name: Upload rendered video artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: x-supreme-renders-${{ github.run_number }}
+          path: |
+            ${{ needs.plan.outputs.reel_rel }}/*.mp4
+            ${{ needs.plan.outputs.reel_rel }}/*.sheet.jpg
+            ${{ needs.plan.outputs.reel_rel }}/stills/*
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload lightweight inspection sheets (<1.5MB)
+        uses: actions/upload-artifact@v4
+        with:
+          name: x-supreme-sheets-${{ github.run_number }}
+          path: |
+            ${{ needs.plan.outputs.reel_rel }}/*.sheet.jpg
+            ${{ needs.plan.outputs.reel_rel }}/stills/*
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Publish public direct-download Release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          REL="${{ needs.plan.outputs.reel_rel }}"
+          NAME=$(basename "$REL")
+          TAG="reel-${NAME}"
+          FILES=()
+          for f in "$REL"/*.mp4 "$REL"/*.sheet.jpg; do
+            [ -f "$f" ] && FILES+=("$f")
+          done
+          if [ "${#FILES[@]}" -gt 0 ]; then
+            if gh release view "$TAG" >/dev/null 2>&1; then
+              gh release upload "$TAG" "${FILES[@]}" --clobber
+            else
+              gh release create "$TAG" "${FILES[@]}" --title "X CRAFTZ Studio: $NAME" --notes "Rendered for X CRAFTZ — Studio v2 (Run ${{ github.run_number }})"
+            fi
+          fi
