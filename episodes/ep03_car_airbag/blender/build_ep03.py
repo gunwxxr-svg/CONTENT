@@ -405,12 +405,12 @@ horn_bot = import_sculta_glb("horn_cover.glb", "Sculta_HornBot",
 
 # Sculpted Nylon Airbag Cushion (driver hits -X face; orange-rimmed rear vents clearly visible!)
 airbag = import_sculta_glb("airbag_cushion.glb", "Sculta_AirbagCushion",
-                           loc=(-0.18, -0.24, 1.02), scale=(0.86, 0.86, 0.86), parent=car_root)
-
-# Seatbelt diagonal webbing across Driver's chest
-belt_mat = make_mat("SeatbeltStrap", (0.06, 0.07, 0.09), rough=0.80)
-add_box("Seatbelt", (-0.50, -0.26, 0.92), (0.025, 0.055, 0.62), belt_mat,
-        rot=(math.radians(28), math.radians(16), 0), parent=car_root)
+                           loc=(-0.21, -0.24, 1.07), scale=(0.86, 0.86, 0.86), parent=car_root)
+# Smooth-shade the white nylon cushion surface so it reads silky & pillowy!
+for ch in airbag.children_recursive:
+    if ch.type == "MESH" and ch.data and "cushion" in ch.name.lower():
+        for poly in ch.data.polygons:
+            poly.use_smooth = True
 
 
 def tint_clothes(obj, col):
@@ -695,9 +695,9 @@ for i in range(22):
     pl = bpy.context.active_object; pl.name = f"Pellet_{i}"; pl.data.materials.append(pellet_mat)
     pellets.append(pl)
 
-# Micro-explosion core flash (tuned AgX vivid orange, zero whiteout!)
-exp_mat = make_mat("MicroExplosion", (1.0, 0.36, 0.04), emission=(1.0, 0.34, 0.03), em_strength=3.6, alpha=0.88)
-bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=0.08, location=(0.0, 0.02, 1.31))
+# Micro-explosion core flash (rich fiery orange, zero AgX peach whiteout!)
+exp_mat = make_mat("MicroExplosion", (1.0, 0.24, 0.02), emission=(1.0, 0.22, 0.01), em_strength=2.2, alpha=0.82)
+bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=0.072, location=(0.0, 0.02, 1.31))
 exp_ball = bpy.context.active_object; exp_ball.name = "InflatorFlash"; exp_ball.data.materials.append(exp_mat)
 
 # Nitrogen Gas cloud spheres (used in BOTH Inflator burst AND rear Vent exhaust!)
@@ -740,17 +740,19 @@ key_loc(car_root, t_crash + 0.16, (-0.06, 0, 0))
 key_loc(car_root, t_crash + 0.40, (-0.02, 0, 0))
 key_loc(car_root, f5_e, (-0.02, 0, 0))
 
-# Horn cover flaps (closed before deploy, rip open cleanly on Beat 3!)
-key_rot(horn_top, 0.0, (0, math.radians(-115), 0))
-key_rot(horn_bot, 0.0, (0, math.radians(115), 0))
+# Horn cover flaps (closed before deploy, rip open & hide cleanly so ZERO clip on airbag!)
+key_vis_tree(horn_top, 1, False)
+key_vis_tree(horn_bot, 1, False)
+key_vis_tree(horn_top, F(f1_s + 0.05), True)
+key_vis_tree(horn_bot, F(f1_s + 0.05), True)
 key_rot(horn_top, f1_s + 0.05, (0, 0, 0))
 key_rot(horn_bot, f1_s + 0.05, (0, 0, 0))
 key_rot(horn_top, t_deploy - 0.10, (0, 0, 0))
 key_rot(horn_bot, t_deploy - 0.10, (0, 0, 0))
-key_rot(horn_top, t_deploy + 0.35, (0, math.radians(-115), 0))
-key_rot(horn_bot, t_deploy + 0.35, (0, math.radians(115), 0))
-key_rot(horn_top, f5_e, (0, math.radians(-115), 0))
-key_rot(horn_bot, f5_e, (0, math.radians(115), 0))
+key_rot(horn_top, t_deploy + 0.30, (0, math.radians(-115), 0))
+key_rot(horn_bot, t_deploy + 0.30, (0, math.radians(115), 0))
+key_vis_tree(horn_top, F(t_deploy + 0.35), False)
+key_vis_tree(horn_bot, F(t_deploy + 0.35), False)
 
 # Airbag cushion (Beat 0 hook inflated -> Beat 1 hidden -> Beat 3 explosive inflate -> Beat 4 soft squish!)
 key_scale(airbag, 0.0, (0.86, 0.86, 0.86))
@@ -871,9 +873,9 @@ key_cam(f3_s + 0.4, (-0.36, -1.78, 1.28), (-0.22, -0.22, 0.98), lens=38)
 key_cam(t_deploy + 0.8, (-0.42, -1.62, 1.24), (-0.24, -0.22, 1.00), lens=40)
 key_cam(f3_e, (-0.28, -1.56, 1.22), (-0.20, -0.22, 1.00), lens=40)
 
-# Beat 4: Soft head cushion + rear orange-rimmed Vents venting Nitrogen gas!
-key_cam(f4_s + 1.2, (0.38, -1.42, 1.28), (-0.16, -0.24, 1.00), lens=44)
-key_cam(f4_e, (0.28, -1.58, 1.32), (-0.18, -0.24, 1.00), lens=40)
+# Beat 4: Soft head cushion + rear orange-rimmed Vents venting Nitrogen gas (zero pillar overlap!)
+key_cam(f4_s + 1.2, (0.12, -1.52, 1.26), (-0.18, -0.24, 1.04), lens=42)
+key_cam(f4_e, (0.04, -1.64, 1.28), (-0.20, -0.24, 1.04), lens=40)
 
 # Beat 5: Exact seamless loop pull-back to Beat 0!
 key_cam(f5_e, OPEN_POS, OPEN_TGT, lens=30)
