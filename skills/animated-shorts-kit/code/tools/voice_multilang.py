@@ -124,6 +124,9 @@ async def _edge_one(text: str, out_mp3: Path, voice: str, rate_str: str) -> list
     return bounds
 
 
+_DEAD_FISH_MODELS: set[str] = set()
+
+
 def _fish_one(text: str, ref_id: str, out_mp3: Path, api_key: str, model: str) -> None:
     body: dict[str, str] = {'text': text, 'format': 'mp3'}
     if ref_id and ref_id.strip().lower() not in ('default', 'none', 'auto'):
@@ -135,7 +138,7 @@ def _fish_one(text: str, ref_id: str, out_mp3: Path, api_key: str, model: str) -
         method='POST',
         headers={'Authorization': f'Bearer {api_key}', 'Content-Type': 'application/json', 'model': model},
     )
-    with urllib.request.urlopen(req, timeout=35) as resp:
+    with urllib.request.urlopen(req, timeout=18) as resp:
         data = resp.read()
     if len(data) < 512:
         raise RuntimeError(f'fish.audio tiny response ({len(data)}B)')
@@ -238,7 +241,9 @@ def synth_segment(
         tagged = f'{fish_tag} {spoken}'.strip() if fish_tag else spoken
         models = resolve_fish_models(fish_model)
         for mod in models:
-            for att in range(3):
+            if mod in _DEAD_FISH_MODELS:
+                continue
+            for att in range(2):
                 try:
                     if att > 0:
                         time.sleep(0.4 * att)
@@ -248,10 +253,15 @@ def synth_segment(
                     return f'fish:{mod}', x, tr, []
                 except urllib.error.HTTPError as exc:
                     print(f'note: seg {idx}.{part_idx} fish({mod}) HTTP {exc.code}', flush=True)
-                    if exc.code in (401, 402, 403):
+                    if exc.code in (401, 402, 403, 404):
+                        _DEAD_FISH_MODELS.add(mod)
                         break
                 except Exception as exc:
                     print(f'note: seg {idx}.{part_idx} fish({mod}) err: {exc}', flush=True)
+                    if 'timed out' in str(exc).lower():
+                        _DEAD_FISH_MODELS.add(mod)
+                        print(f'note: skipping slow/unresponsive fish model {mod} for rest of run', flush=True)
+                        break
 
     # 2. Edge Neural TTS (rich Indian Hindi voices + native WordBoundary)
     if backend in ('fish', 'edge', 'auto'):
