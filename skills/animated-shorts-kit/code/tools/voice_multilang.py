@@ -422,7 +422,8 @@ def main() -> int:
                 bounds = whisper_bounds(whisper_model, line_wav, lang=lang)
                 trim_offset = 0.0
 
-        disp_tokens = text.split()
+        clean_disp = re.sub(r'\[[^\]]*\]\s*', '', text).strip()
+        disp_tokens = clean_disp.split()
         lwords = align_words(disp_tokens, bounds, trim_offset, t_cursor, line_dur)
         for w in lwords:
             w['line'] = li
