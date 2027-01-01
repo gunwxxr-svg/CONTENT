@@ -1,0 +1,47 @@
+{
+  "lang": "en",
+  "voice": "fish:536d3a5e000945adb7038665781a4aca",
+  "fish_model": "s2.1-pro-free",
+  "lines": [
+    {
+      "text": "Why did an old lighthouse keeper bolt cast-iron shutters over his four polished brass mirrors every foggy dawn?",
+      "speed": 1.04,
+      "pause": 0.22
+    },
+    {
+      "text": "Along the jagged harbor shoals, towering glass beacons kept freight ships safe through pitch-black Atlantic gales.",
+      "speed": 1.06,
+      "pause": 0.22
+    },
+    {
+      "text": "When the port inspector climbed the stone steps and saw heavy iron hiding the mirrors, he exploded. You are blocking the signal!",
+      "speed": 1.05,
+      "pause": 0.24
+    },
+    {
+      "text": "Yet the keeper locked the last brass bolt without saying a word.",
+      "speed": 0.98,
+      "pause": 0.26
+    },
+    {
+      "text": "Further down the coast, an open rival lighthouse beamed raw sunlight across its giant naked lenses before morning mist rolled in.",
+      "speed": 1.06,
+      "pause": 0.24
+    },
+    {
+      "text": "Minutes after sunrise, angled dawn rays focused straight through the unshuttered glass curved lens into a blinding white laser beam.",
+      "speed": 1.05,
+      "pause": 0.24
+    },
+    {
+      "text": "Superheated sunlight ignited the oil-soaked keeper floorboards inside the lantern room, burning the rival tower black while ships strayed.",
+      "speed": 1.06,
+      "pause": 0.24
+    },
+    {
+      "text": "His iron shutters shielded only a focused beam at night \u2014 which explains why the keeper covered polished mirrors before dawn.",
+      "speed": 1.02,
+      "pause": 0.16
+    }
+  ]
+}

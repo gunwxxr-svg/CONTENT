@@ -1,0 +1,47 @@
+{
+  "lang": "hi",
+  "voice": "fish:0de8162a9e384545a0106046b57488a7",
+  "fish_model": "s2.1-pro-free",
+  "lines": [
+    {
+      "text": "ek budhe sunar ne apni chandi ki tijori wale darwaze par gili mitti kyon pot di?",
+      "speed": 1.04,
+      "pause": 0.22
+    },
+    {
+      "text": "poore shahi bazaar mein luteron ka khauf tha aur har vyapari mehnge taale lagwa raha tha.",
+      "speed": 1.06,
+      "pause": 0.22
+    },
+    {
+      "text": "jab nagar ka zameendar chamakte ghode par aaya, usne taana mara \u2014 chandi pe kichad lagakar pagal ho gaya hai kya?",
+      "speed": 1.06,
+      "pause": 0.24
+    },
+    {
+      "text": "lekin budhe sunar ne shanti se ek aur mitti ki parat chadha di.",
+      "speed": 0.98,
+      "pause": 0.26
+    },
+    {
+      "text": "saamne ek lalchi seth ne apni dukan par sone ka chamakta taala aur mashalen lagwa di taaki sab darr jayein.",
+      "speed": 1.06,
+      "pause": 0.24
+    },
+    {
+      "text": "aadhi raat ko jab choron ki toli bazaar mein ghusi, toh unki nazar seedhi chamakte taale aur mashalon par padi.",
+      "speed": 1.05,
+      "pause": 0.24
+    },
+    {
+      "text": "khatarnak luteron ne seth ka chamakta taala tod diya, jabki mitti wali jhopdi ko gareeb samajh kar chhod diya.",
+      "speed": 1.06,
+      "pause": 0.24
+    },
+    {
+      "text": "asli taakat chhipne mein hoti hai, dikhave mein nahi \u2014 isliye budhe sunar ne chandi par mitti pot di thi.",
+      "speed": 1.02,
+      "pause": 0.16
+    }
+  ]
+}

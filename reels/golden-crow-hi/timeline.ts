@@ -1,0 +1,11 @@
+export const FPS = 30;
+export const OLD_TOTAL = 1290;
+export const WORDS: [string, number, number][] = [['story', 0.0, 0.3], ['end.', 42.50, 43.00]];
+export const CAPS: [number, number][] = [[0, 1]];
+export const SHOT_START: Record<string, number> = { hook: 0, stakes: 161, boss: 322, refuse: 484, rival: 645, raid: 806, loot: 968, loop: 1129 };
+export const SHOT_REAL: Record<string, number> = { hook: 0.0, stakes: 5.38, boss: 10.75, refuse: 16.12, rival: 21.5, raid: 26.88, loot: 32.25, loop: 37.62 };
+export const WORDS_REAL: [string, number, number][] = [['story', 0.0, 0.3], ['end.', 42.50, 43.00]];
+export const END_REAL = 43.00;
+export const VOICE_END = 43.00;
+export const WARP: [number, number][] = [[0, 0], [43.00, 43.00]];
+export const warp = (t: number) => t;
