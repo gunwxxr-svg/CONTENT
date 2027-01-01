@@ -3,8 +3,8 @@ import {T} from '../../engine/core/clock';
 import {SHOT_REAL as R} from './timeline';
 
 export const PROPS: Props = {
-  safeBox: [[-2.6, 1.2, -2.5], 1.4],
-  chromeBank: [[2.8, 1.8, -3.4], 1.6],
+  safeBox: [[-2.6, 1.2, -1.6], 1.2],
+  chromeBank: [[2.8, 1.5, -2.15], 1.2],
 };
 
 // Always set smooth: 0 on distant cuts so operator smoothing never drags camera across empty street!
@@ -25,7 +25,7 @@ export const TAKES: Take[] = [
   ]},
   {name: 'rival', why: 'wipe to flashy chrome bank', keys: [
     K(R.rival, ['client1', 'investor'], 'FS', 14, 7, 50, {smooth: 0, wipe: 'left', dissolve: 8, push: 1.05}),
-    K(T('rival', 'line'), 'prop:chromeBank', 'MS', -10, 6, 46, {smooth: 0, move: 'pullpush', lead: 0.2, dur: 0.6, push: 1.06}),
+    K(T('rival', 'line'), 'prop:chromeBank', 'FS', 0, 7, 50, {smooth: 0, move: 'dolly', lead: 0.2, dur: 0.6, push: 1.04}),
   ]},
   {name: 'blackout', why: 'grid snaps and lights die', keys: [
     K(R.blackout, ['client1', 'investor'], 'FS', -14, 8, 50, {smooth: 0, dissolve: 8, dissolveCol: '#09090b', push: 1.06}),

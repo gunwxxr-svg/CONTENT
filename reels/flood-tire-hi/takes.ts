@@ -3,8 +3,8 @@ import {T} from '../../engine/core/clock';
 import {SHOT_REAL as R} from './timeline';
 
 export const PROPS: Props = {
-  tireWall: [[-2.6, 1.0, -2.6], 1.3],
-  glassWall: [[2.6, 1.3, -2.8], 1.5],
+  tireWall: [[-2.6, 1.0, -1.75], 1.2],
+  glassWall: [[2.6, 1.3, -1.95], 1.2],
 };
 
 export const TAKES: Take[] = [
@@ -24,7 +24,7 @@ export const TAKES: Take[] = [
   ]},
   {name: 'rival', why: 'wipe to tall glass barrier', keys: [
     K(R.rival, ['cit', 'comm'], 'FS', 14, 7, 50, {smooth: 0, wipe: 'left', dissolve: 8, push: 1.05}),
-    K(T('rival', 'कांच'), 'prop:glassWall', 'MS', -10, 6, 46, {smooth: 0, move: 'pullpush', lead: 0.2, dur: 0.6, push: 1.06}),
+    K(T('rival', 'कांच'), 'prop:glassWall', 'FS', 0, 7, 50, {smooth: 0, move: 'dolly', lead: 0.2, dur: 0.6, push: 1.04}),
   ]},
   {name: 'storm', why: 'flood water surges during storm', keys: [
     K(R.storm, ['eng', 'comm'], 'FS', -14, 8, 50, {smooth: 0, dissolve: 8, dissolveCol: '#09090b', push: 1.06}),
