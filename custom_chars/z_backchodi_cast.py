@@ -68,11 +68,11 @@ def _bc_torso(c, wear):
         # Zipper bomber jacket stripes
         s += (
             P("M945,500 v320", "none", 5, "#232530")
-            + P("M825,525 l28,280 M1065,525 l-28,280", "none", 6, "#f7efe0", 0.75)
+            + P("M825,525 l28,280 M1065,525 l-28,280", "none", 6, "#f7efe0")
         )
     elif nm == "desimummy":
         # Gold saree pallu border
-        s += P("M1136,534 L758,686", "none", 10, "#e5b844", 0.9)
+        s += P("M1136,534 L758,686", "none", 10, "#e5b844")
     return s
 
 
