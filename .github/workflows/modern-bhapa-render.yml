@@ -18,6 +18,11 @@ on:
         required: false
         default: '8'
         type: string
+      reuse_run_id:
+        description: 'Optional run ID whose prep + shards should be assembled directly'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: write
@@ -27,6 +32,7 @@ jobs:
   prepare:
     name: Pure Punjabi VO, Trap Beat & Timing
     runs-on: ubuntu-latest
+    if: github.event.inputs.reuse_run_id == ''
     env:
       FISH_API_KEY: ${{ secrets.FISH_API_KEY || secrets.FISH_AUDIO_API_KEY }}
     steps:
@@ -59,6 +65,7 @@ jobs:
     name: Render Shard ${{ matrix.shard }}
     needs: prepare
     runs-on: ubuntu-latest
+    if: github.event.inputs.reuse_run_id == ''
     strategy:
       fail-fast: true
       matrix:
@@ -105,6 +112,7 @@ jobs:
     name: Assemble MP4 & Publish Release
     needs: [prepare, render-shard]
     runs-on: ubuntu-latest
+    if: always() && (github.event.inputs.reuse_run_id != '' || (needs.prepare.result == 'success' && needs.render-shard.result == 'success'))
     steps:
       - uses: actions/checkout@v4
         with:
@@ -117,16 +125,32 @@ jobs:
       - name: Ensure ffmpeg
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
 
-      - uses: actions/download-artifact@v4
+      - if: github.event.inputs.reuse_run_id == ''
+        uses: actions/download-artifact@v4
         with:
           name: bhapa-prep-${{ github.run_id }}
           path: build_prep
 
-      - uses: actions/download-artifact@v4
+      - if: github.event.inputs.reuse_run_id == ''
+        uses: actions/download-artifact@v4
         with:
           pattern: bhapa-shard-${{ github.run_id }}-*
           merge-multiple: true
           path: seg
+
+      - name: Download prep & shards from reuse_run_id
+        if: github.event.inputs.reuse_run_id != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          RID="${{ github.event.inputs.reuse_run_id }}"
+          mkdir -p build_prep seg
+          gh run download "$RID" -n "bhapa-prep-${RID}" -D build_prep
+          for s in 0 1 2 3 4 5 6 7; do
+            gh run download "$RID" -n "bhapa-shard-${RID}-${s}" -D seg
+          done
+          ls -la seg build_prep
 
       - name: Concatenate, mux H.264+AAC & build contact sheet
         run: |
