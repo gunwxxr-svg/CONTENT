@@ -118,7 +118,7 @@ def main() -> None:
             "silenceremove=start_periods=1:start_threshold=-46dB:start_silence=0.05,"
             "areverse,"
             "silenceremove=start_periods=1:start_threshold=-46dB:start_silence=0.08,"
-            "areverse"
+            "areverse,atempo=1.24"
         ),
         "-ar", "44100", "-ac", "1", vo_wav,
     ])

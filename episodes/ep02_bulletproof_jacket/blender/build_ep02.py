@@ -916,16 +916,23 @@ key_vis(melt_collar, F(f6_s + 0.4), False)
 
 
 # ---------------------------------------------------------------------------
-# 5. Seamless 7-Beat Camera Journey + Shallow DoF Focus Tracking!
-# ---------------------------------------------------------------------------
+# 5. TRACK_TO Locked Multi-Angle Orbital Camera Journey + DoF (Zero Euler Drift)!
 cam_data = bpy.data.cameras.new("MainCam")
 cam_data.lens = 35.0
+cam_data.sensor_fit = "AUTO"
 cam_obj = bpy.data.objects.new("MainCam", cam_data)
 scn.collection.objects.link(cam_obj)
 scn.camera = cam_obj
 
 tgt = bpy.data.objects.new("CamTarget", None)
+tgt.empty_display_type = "PLAIN_AXES"
 scn.collection.objects.link(tgt)
+
+trk = cam_obj.constraints.new(type="TRACK_TO")
+trk.target = tgt
+trk.track_axis = "TRACK_NEGATIVE_Z"
+trk.up_axis = "UP_Y"
+
 cam_data.dof.use_dof = True
 cam_data.dof.focus_object = tgt
 cam_data.dof.aperture_fstop = 3.2
@@ -934,11 +941,9 @@ cam_data.dof.aperture_fstop = 3.2
 def key_cam(sec, pos, target, lens=35.0):
     fr = F(sec)
     cam_obj.location = Vector(pos)
-    cam_obj.rotation_euler = (Vector(target) - Vector(pos)).to_track_quat("-Z", "Y").to_euler()
     cam_data.lens = lens
     tgt.location = Vector(target)
     cam_obj.keyframe_insert("location", frame=fr)
-    cam_obj.keyframe_insert("rotation_euler", frame=fr)
     cam_data.keyframe_insert("lens", frame=fr)
     tgt.keyframe_insert("location", frame=fr)
 
@@ -946,33 +951,33 @@ def key_cam(sec, pos, target, lens=35.0):
 OPEN_POS = (-0.34, -3.72, 1.48)
 OPEN_TGT = (-0.32, 0.18, 1.22)
 
-# Beat 0: Full establishing lab — Shooter, pistol, chrono, Host & rig ALL in frame!
+# Beat 0: Crane drop into firing range + follow bullet toward chrono
 key_cam(0.0, OPEN_POS, OPEN_TGT, lens=28)
-key_cam(t_fire + 0.35, (-0.30, -3.05, 1.44), (-0.22, 0.08, 1.24), lens=32)
-key_cam(f0_e, (0.14, -2.35, 1.38), (0.34, 0.06, 1.24), lens=38)
+key_cam(t_fire + 0.35, (-0.28, -3.00, 1.54), (-0.22, 0.08, 1.24), lens=32)
+key_cam(f0_e, (0.18, -2.28, 1.38), (0.34, 0.06, 1.24), lens=38)
 
-# Beat 1: Outer shell peels off & 4 Sculta layers fan apart (show Host MPFB2 + 4 layers!)
-key_cam(f1_s + 1.6, (0.30, -1.98, 1.42), (0.48, 0.14, 1.26), lens=38)
-key_cam(f1_e, (0.36, -1.42, 1.36), (0.54, 0.0, 1.24), lens=42)
+# Beat 1: Dolly-rotate right around 4 peeled layers
+key_cam(f1_s + 1.4, (0.52, -1.88, 1.46), (0.48, 0.12, 1.26), lens=40)
+key_cam(f1_e, (0.34, -1.35, 1.34), (0.54, 0.0, 1.24), lens=44)
 
-# Beat 2: Unobstructed macro dive into Ceramic hex impact & bullet deformation
-key_cam(f2_s + 1.2, (0.04, -0.82, 1.30), (0.29, 0.0, 1.24), lens=46)
-key_cam(f2_e, (0.30, -0.78, 1.28), (0.36, 0.0, 1.24), lens=46)
+# Beat 2: Left 3/4 macro orbit on Ceramic hex impact
+key_cam(f2_s + 1.0, (-0.12, -0.82, 1.36), (0.28, 0.0, 1.24), lens=48)
+key_cam(f2_e, (0.30, -0.78, 1.26), (0.36, 0.0, 1.24), lens=48)
 
-# Beat 3: Golden Aramid / Kevlar stretch & energy ripples (3/4 front-left angle!)
-key_cam(f3_s + 2.0, (0.20, -0.84, 1.32), (0.48, 0.0, 1.24), lens=45)
-key_cam(f3_e, (0.42, -0.80, 1.30), (0.52, 0.0, 1.24), lens=45)
+# Beat 3: Low-up sweep across Kevlar energy wave
+key_cam(f3_s + 1.2, (0.16, -0.86, 1.18), (0.48, 0.0, 1.24), lens=45)
+key_cam(f3_e, (0.54, -0.80, 1.38), (0.54, 0.0, 1.24), lens=46)
 
-# Beat 4: Vertex updated composite layer + cyan shockwave (crystal clear view!)
-key_cam(f4_s + 1.8, (0.38, -0.78, 1.30), (0.68, 0.0, 1.24), lens=46)
-key_cam(f4_e, (0.54, -0.76, 1.30), (0.72, 0.0, 1.24), lens=46)
+# Beat 4: Dynamic cross-angle onto Vertex composite cyan shockwave
+key_cam(f4_s + 1.2, (0.32, -0.74, 1.32), (0.68, 0.0, 1.24), lens=48)
+key_cam(f4_e, (0.62, -0.76, 1.22), (0.72, 0.0, 1.24), lens=48)
 
-# Beat 5: UHMWPE molten polyethylene capture & solid lock hero close-up
-key_cam(f5_s + 2.0, (0.60, -0.76, 1.30), (0.89, 0.0, 1.24), lens=48)
-key_cam(f5_e, (0.74, -0.78, 1.32), (0.89, 0.0, 1.24), lens=46)
+# Beat 5: Top-down 3/4 hero close-up on UHMWPE molten lock
+key_cam(f5_s + 1.4, (0.56, -0.74, 1.42), (0.89, 0.0, 1.24), lens=50)
+key_cam(f5_e, (0.82, -0.82, 1.30), (0.89, 0.0, 1.24), lens=46)
 
-# Beat 6: Seamless loop pull-back returning to EXACT opening frame!
-key_cam(f6_s + 1.0, (0.12, -2.55, 1.44), (0.04, 0.14, 1.24), lens=32)
+# Beat 6: Smooth crane pull-back returning to EXACT opening loop frame!
+key_cam(f6_s + 1.0, (0.08, -2.55, 1.52), (0.04, 0.14, 1.24), lens=32)
 key_cam(f6_e, OPEN_POS, OPEN_TGT, lens=28)
 
 os.makedirs(ARGS.out, exist_ok=True)
