@@ -871,16 +871,23 @@ key_vis(healed_bridge, F(f5_s + 2.6), False)
 key_vis(heal_aura, F(f5_s + 2.6), False)
 
 # ---------------------------------------------------------------------------
-# 5. Zack D Camera Journey + Shallow DoF Focus Tracking!
-# ---------------------------------------------------------------------------
+# 5. TRACK_TO Locked Multi-Angle Orbital Camera Journey + Shallow DoF!
 cam_data = bpy.data.cameras.new("MainCam")
 cam_data.lens = 36.0
+cam_data.sensor_fit = "AUTO"
 cam_obj = bpy.data.objects.new("MainCam", cam_data)
 scn.collection.objects.link(cam_obj)
 scn.camera = cam_obj
 
 tgt = bpy.data.objects.new("CamTarget", None)
+tgt.empty_display_type = "PLAIN_AXES"
 scn.collection.objects.link(tgt)
+
+trk = cam_obj.constraints.new(type="TRACK_TO")
+trk.target = tgt
+trk.track_axis = "TRACK_NEGATIVE_Z"
+trk.up_axis = "UP_Y"
+
 cam_data.dof.use_dof = True
 cam_data.dof.focus_object = tgt
 cam_data.dof.aperture_fstop = 3.2
@@ -888,27 +895,28 @@ cam_data.dof.aperture_fstop = 3.2
 def key_cam(sec, pos, target, lens=36.0):
     fr = F(sec)
     cam_obj.location = Vector(pos)
-    cam_obj.rotation_euler = (Vector(target) - Vector(pos)).to_track_quat("-Z", "Y").to_euler()
     cam_data.lens = lens
     tgt.location = Vector(target)
     cam_obj.keyframe_insert("location", frame=fr)
-    cam_obj.keyframe_insert("rotation_euler", frame=fr)
     cam_data.keyframe_insert("lens", frame=fr)
     tgt.keyframe_insert("location", frame=fr)
 
-key_cam(0.0, (-0.18, -2.55, 1.38), (0.12, 0.22, 1.15), lens=36)
-key_cam(f0_s + 2.1, (-0.04, -1.45, 1.16), (0.08, -0.04, 1.05), lens=40)
-key_cam(f0_e, (0.06, -1.05, 1.08), (0.06, -0.14, 1.04), lens=44)
-key_cam(f1_s + 1.8, (0.06, -0.72, 1.05), (0.06, -0.14, 1.04), lens=46)
-key_cam(f1_e, (0.06, -0.45, 1.04), (0.06, -0.14, 1.04), lens=48)
-key_cam(f2_s + 2.6, (-0.08, -0.42, 1.08), (0.06, -0.14, 1.04), lens=48)
+OPEN_POS = (-0.18, -2.55, 1.38)
+OPEN_TGT = (0.12, 0.22, 1.15)
+
+key_cam(0.0, OPEN_POS, OPEN_TGT, lens=34)
+key_cam(f0_s + 1.8, (-0.06, -1.48, 1.18), (0.08, -0.02, 1.06), lens=38)
+key_cam(f0_e, (0.04, -1.04, 1.09), (0.06, -0.14, 1.04), lens=44)
+key_cam(f1_s + 1.6, (0.20, -0.72, 1.14), (0.06, -0.14, 1.04), lens=46)
+key_cam(f1_e, (0.06, -0.46, 1.05), (0.06, -0.14, 1.04), lens=48)
+key_cam(f2_s + 2.2, (-0.12, -0.42, 1.09), (0.06, -0.14, 1.04), lens=48)
 key_cam(f2_e, (0.18, -0.42, 1.06), (0.06, -0.14, 1.04), lens=48)
-key_cam(f3_s + 2.6, (-0.10, -0.44, 1.07), (0.06, -0.14, 1.04), lens=46)
-key_cam(f3_e, (0.16, -0.46, 1.09), (0.06, -0.14, 1.04), lens=46)
-key_cam(f4_s + 2.8, (0.16, -0.48, 1.12), (0.06, -0.14, 1.04), lens=44)
-key_cam(f4_e, (-0.12, -0.76, 1.10), (0.06, -0.14, 1.04), lens=40)
-key_cam(f5_s + 1.5, (-0.16, -2.35, 1.36), (0.12, 0.20, 1.16), lens=36)
-key_cam(f5_e, (-0.12, -2.50, 1.38), (0.12, 0.22, 1.18), lens=36)
+key_cam(f3_s + 2.2, (-0.10, -0.44, 1.07), (0.06, -0.14, 1.04), lens=46)
+key_cam(f3_e, (0.16, -0.46, 1.10), (0.06, -0.14, 1.04), lens=46)
+key_cam(f4_s + 2.4, (0.16, -0.48, 1.13), (0.06, -0.14, 1.04), lens=44)
+key_cam(f4_e, (-0.14, -0.76, 1.11), (0.06, -0.14, 1.04), lens=40)
+key_cam(f5_s + 1.5, (-0.16, -2.25, 1.36), (0.12, 0.20, 1.15), lens=35)
+key_cam(f5_e, OPEN_POS, OPEN_TGT, lens=34)
 
 os.makedirs(ARGS.out, exist_ok=True)
 bpy.ops.file.pack_all()
