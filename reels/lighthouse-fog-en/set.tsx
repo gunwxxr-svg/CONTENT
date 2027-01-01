@@ -79,7 +79,7 @@ export const SetBefore: React.FC<P> = ({f, st}) => {
         )}
         {st.rivalBurn && (
           <group>
-            <CannonSmoke f={f} t0={st.burnFrame} p={[0, 6.6, 0]} dir={[0, 1, 0]} col="#1f2937" count={24} spread={1.4} dur={45} />
+            <CannonSmoke f={f} t0={st.burnFrame} p={[0, 6.6, 0]} dir={[0, 1, 0]} scale={1.35} dur={45} />
             <Particles mode="sparks" f={f} t0={st.burnFrame} p={[0, 6.4, 0]} count={32} spread={1.6} size={0.14} dur={30} />
             <ShockRing f={f} t0={st.burnFrame} p={[0, 6.4, 0]} col="#ef4444" rMax={2.8} dur={18} />
             <DiegeticLabel p={[0, 8.2, 0]} text="LENS FIRE!" col="#f87171" scale={0.85} />

@@ -11,9 +11,9 @@ export type Stage = {
 };
 export function stage(f: number): Stage {
   const s = shotAt(f), lf = s.lf, P: PersonP[] = [];
-  const keeperStyle = {outfit: 'coat' as const, main: '#115e59', second: '#fef3c7', accent: '#f59e0b', hair: '#d6d3d1', mustache: true, hat: 'beret' as const, hatCol: '#0f172a', item: 'lantern' as const, scale: 1.0};
-  const inspStyle = {outfit: 'tunic' as const, main: '#581c87', second: '#faf5ff', accent: '#fde047', hair: '#1e293b', glasses: true, hat: 'tophat' as const, hatCol: '#1e1b4b', item: 'cane' as const, scale: 1.04};
-  const crewStyle = {outfit: 'robe' as const, main: '#0c4a6e', second: '#e0f2fe', accent: '#38bdf8', hair: '#292524', hat: 'cap' as const, hatCol: '#0369a1', item: 'scroll' as const, scale: 0.96};
+  const keeperStyle = {outfit: 'coat' as const, main: '#115e59', second: '#fef3c7', accent: '#f59e0b', hair: '#d6d3d1', mustache: true, hat: 'beanie' as const, hatCol: '#0f172a', scale: 1.0};
+  const inspStyle = {outfit: 'tunic' as const, main: '#581c87', second: '#faf5ff', accent: '#fde047', hair: '#1e293b', glasses: true, hat: 'tophat' as const, hatCol: '#1e1b4b', scale: 1.04};
+  const crewStyle = {outfit: 'robe' as const, main: '#0c4a6e', second: '#e0f2fe', accent: '#38bdf8', hair: '#292524', hat: 'cap' as const, hatCol: '#0369a1', scale: 0.96};
 
   let skyMode: SkyMode = 'day';
   let shutterClosed = true;
@@ -23,7 +23,7 @@ export function stage(f: number): Stage {
 
   switch (s.name) {
     case 'hook':
-      P.push({id: 'keeper', who: 'boss', p: [-0.9, 0, 0.8], style: keeperStyle, ...seq(lf, [[0, 'idle', 'proud'], [14, 'point', 'grin']]), gaze: [-2.8, 3.8, -3.0]});
+      P.push({id: 'keeper', who: 'boss', p: [-0.9, 0, 0.8], style: keeperStyle, item: {kind: 'lantern', glow: true}, ...seq(lf, [[0, 'idle', 'proud'], [14, 'point', 'grin']]), gaze: [-2.8, 3.8, -3.0]});
       P.push({id: 'crew', who: 'youngman', p: [1.0, 0, 0.8], style: crewStyle, act: 'think', expr: 'surprised', gaze: [-2.8, 3.8, -3.0]});
       break;
     case 'stakes':
@@ -46,7 +46,7 @@ export function stage(f: number): Stage {
       break;
     case 'flare':
       skyMode = 'sunset'; beamActive = true;
-      P.push({id: 'insp', who: 'boss', p: [1.0, 0, 0.8], style: inspStyle, act: 'shock', expr: 'shock', gaze: [3.0, 4.8, -3.2]});
+      P.push({id: 'insp', who: 'boss', p: [1.0, 0, 0.8], style: inspStyle, act: 'holdChest', expr: 'shock', gaze: [3.0, 4.8, -3.2]});
       P.push({id: 'crew', who: 'youngman', p: [-1.0, 0, 0.8], style: crewStyle, act: 'holdChest', expr: 'surprised', gaze: [3.0, 4.8, -3.2]});
       break;
     case 'fire':
