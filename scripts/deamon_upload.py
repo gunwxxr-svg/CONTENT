@@ -285,6 +285,7 @@ def upload_instagram(args) -> dict:
     bucket, pub_base = load_r2_config()
 
     staged_key = None
+    staged_cover_key = None
     video_url = (args.video_url or "").strip()
     if not video_url:
         if not args.file or not os.path.isfile(args.file):
@@ -293,6 +294,14 @@ def upload_instagram(args) -> dict:
         staged_key = f"reels/{int(time.time())}_{uuid.uuid4().hex[:8]}{ext}"
         subprocess.check_call(["rclone", "copyto", args.file, f"r2:{bucket}/{staged_key}"])
         video_url = f"{pub_base}/{staged_key}"
+
+    cover_url = (getattr(args, "cover_url", "") or "").strip()
+    cover_file = (getattr(args, "cover", "") or "").strip()
+    if not cover_url and cover_file and os.path.isfile(cover_file):
+        c_ext = os.path.splitext(cover_file)[1] or ".jpg"
+        staged_cover_key = f"covers/{int(time.time())}_{uuid.uuid4().hex[:8]}{c_ext}"
+        subprocess.check_call(["rclone", "copyto", cover_file, f"r2:{bucket}/{staged_cover_key}"])
+        cover_url = f"{pub_base}/{staged_cover_key}"
 
     try:
         caption = (args.caption or args.description or args.title or "").strip()
@@ -303,7 +312,9 @@ def upload_instagram(args) -> dict:
             "share_to_feed": "true",
             "access_token": tok,
         }
-        if args.thumb_offset_ms:
+        if cover_url:
+            params["cover_url"] = cover_url
+        elif args.thumb_offset_ms:
             params["thumb_offset"] = str(args.thumb_offset_ms)
 
         create_req = urllib.request.Request(
@@ -350,11 +361,14 @@ def upload_instagram(args) -> dict:
             "ig_user_id": ig_id,
             "media_id": media_id,
             "creation_id": creation_id,
+            "cover_set": bool(cover_url),
             "r2_temp_cleaned": bool(staged_key and not args.keep_r2),
         }
     finally:
         if staged_key and not args.keep_r2:
             subprocess.run(["rclone", "deletefile", f"r2:{bucket}/{staged_key}"], capture_output=True)
+        if staged_cover_key and not args.keep_r2:
+            subprocess.run(["rclone", "deletefile", f"r2:{bucket}/{staged_cover_key}"], capture_output=True)
 
 
 def backup_to_drive(file_path: str, tag: str) -> str:
@@ -456,6 +470,8 @@ def main():
     p.add_argument("--publish-at", default="", help="RFC3339 schedule timestamp e.g. 2027-01-02T15:10:00Z")
     p.add_argument("--category", default="24")
     p.add_argument("--thumb", default="", help="Thumbnail image path for YouTube")
+    p.add_argument("--cover", default="", help="Custom vertical JPEG cover image path for Instagram Reel (cover_url)")
+    p.add_argument("--cover-url", default="", help="Optional public HTTPS JPEG URL for Instagram Reel cover_url")
     p.add_argument("--thumb-offset-ms", type=int, default=0)
     p.add_argument("--made-for-kids", action="store_true")
     p.add_argument("--keep-r2", action="store_true", help="Keep staged MP4 on Cloudflare R2 after IG publish")
