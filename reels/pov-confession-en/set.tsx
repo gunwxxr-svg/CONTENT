@@ -121,7 +121,7 @@ export const SetBefore: React.FC<P> = ({f, st}) => {
       ))}
 
       {/* Central Round Cafe Table + Glowing POV Phone Hologram Card! */}
-      <group position={[0, 0, -0.25]}>
+      <group position={[0, 0, -1.65]}>
         <mesh position={[0, 0.48, 0]} castShadow><cylinderGeometry args={[0.12, 0.16, 0.96, 12]} /><meshToonMaterial color="#1e293b" /></mesh>
         <mesh position={[0, 0.98, 0]} castShadow receiveShadow><cylinderGeometry args={[1.05, 1.05, 0.09, 24]} /><meshToonMaterial color="#78350f" /></mesh>
         <mesh position={[0, 1.05, 0]} rotation={[-Math.PI/2, 0, 0]}>
@@ -141,8 +141,8 @@ export const SetBefore: React.FC<P> = ({f, st}) => {
 
       {st.screenReveal && (
         <group>
-          <ShockRing f={f} t0={st.ringFrame} p={[0, 2.1, -0.2]} col="#ec4899" rMax={2.8} dur={20} />
-          <Particles mode="sparks" f={f} t0={st.ringFrame} p={[0, 2.1, -0.2]} count={26} spread={1.8} size={0.12} dur={28} />
+          <ShockRing f={f} t0={st.ringFrame} p={[0, 2.1, -1.65]} col="#ec4899" rMax={2.8} dur={20} />
+          <Particles mode="sparks" f={f} t0={st.ringFrame} p={[0, 2.1, -1.65]} count={26} spread={1.8} size={0.12} dur={28} />
         </group>
       )}
       <FlipCounter p={[-3.2, 2.4, -3.5]} label="PLAY STORE" value="POV APP" bg="#1e1036" cardCol="#ec4899" textCol="#ffffff" scale={0.76} />
