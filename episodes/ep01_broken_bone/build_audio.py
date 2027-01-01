@@ -74,7 +74,7 @@ def main() -> None:
 
     full_text = " ".join(str(x).strip() for x in lines if str(x).strip())
     api_key = os.environ.get("FISH_AUDIO_API_KEY", "").strip()
-    voice_id = os.environ.get("FISH_VOICE_ID", "").strip()
+    voice_id = os.environ.get("EP_VOICE_ID", "").strip() or "0873499c22e24d13b074fa76d27562e5"
 
     raw_mp3 = os.path.join(args.out_dir, "vo_single.mp3")
     used_model = "edge-tts-free"
