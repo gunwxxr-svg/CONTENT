@@ -17,7 +17,7 @@ jobs:
           ref: exoticmxsic
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: '3.12'
       - name: Install audio & Playwright Chromium deps
         run: |
           sudo apt-get update -qq
