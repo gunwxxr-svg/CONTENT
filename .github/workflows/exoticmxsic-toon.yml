@@ -1,0 +1,42 @@
+name: ExoticMxsic — Code-Drawn Toon Reel (Playwright)
+
+on:
+  workflow_dispatch:
+    inputs:
+      episode_dir:
+        type: string
+        default: "episodes/ep02_one_hit_ego"
+
+jobs:
+  produce:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: exoticmxsic
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install audio & Playwright Chromium deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          pip install -q numpy scipy edge-tts playwright
+          python3 -m playwright install --with-deps chromium
+      - name: Generate original trap beat + multi-voice comedy audio
+        env:
+          FISH_AUDIO_API_KEY: ${{ secrets.FISH_AUDIO_API_KEY }}
+        run: |
+          python3 "${{ inputs.episode_dir }}/generate_audio.py"
+      - name: Render vector chibi toon animation (1080x1920 @ 30fps)
+        run: |
+          python3 "${{ inputs.episode_dir }}/render_toon.py"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: exoticmxsic-ep02-${{ github.run_id }}
+          path: |
+            final/*.mp4
+            final/qc/*.jpg
+            build_audio/audio_meta.json
+          retention-days: 14
