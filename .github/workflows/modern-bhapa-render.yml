@@ -1,0 +1,163 @@
+name: Modern Bhapa — Pure Punjabi Animation Render
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: 'Branch containing Modern Bhapa studio & reel'
+        required: false
+        default: 'modern-bhapa'
+        type: string
+      slug:
+        description: 'Reel folder under reels/'
+        required: false
+        default: 'lv-de-shoe'
+        type: string
+      shards:
+        description: 'Parallel GitHub Cloud runners'
+        required: false
+        default: '8'
+        type: string
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  prepare:
+    name: Pure Punjabi VO, Trap Beat & Timing
+    runs-on: ubuntu-latest
+    env:
+      FISH_API_KEY: ${{ secrets.FISH_API_KEY || secrets.FISH_AUDIO_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.branch || 'modern-bhapa' }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Python audio deps & ffmpeg
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          python3 -m pip install -q numpy scipy
+
+      - name: Generate Pure Punjabi VO + Beat + SFX
+        run: python3 "reels/${{ github.event.inputs.slug || 'lv-de-shoe' }}/generate_audio.py" build_prep
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bhapa-prep-${{ github.run_id }}
+          path: |
+            build_prep/audio_mix.wav
+            build_prep/timings.json
+          retention-days: 1
+
+  render-shard:
+    name: Render Shard ${{ matrix.shard }}
+    needs: prepare
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.branch || 'modern-bhapa' }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Playwright Chromium & ffmpeg
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          python3 -m pip install -q playwright
+          python3 -m playwright install chromium
+          python3 -m playwright install-deps chromium
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: bhapa-prep-${{ github.run_id }}
+          path: build_prep
+
+      - name: Render vector SVG frames via Playwright
+        run: |
+          set -euo pipefail
+          mkdir -p seg
+          python3 "reels/${{ github.event.inputs.slug || 'lv-de-shoe' }}/build_video.py" \
+            --timings build_prep/timings.json \
+            --shard "${{ matrix.shard }}" \
+            --shards 8 \
+            --out "seg/shard_0${{ matrix.shard }}.mp4"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bhapa-shard-${{ github.run_id }}-${{ matrix.shard }}
+          path: seg/*.mp4
+          retention-days: 1
+
+  assemble:
+    name: Assemble MP4 & Publish Release
+    needs: [prepare, render-shard]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.branch || 'modern-bhapa' }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Ensure ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: bhapa-prep-${{ github.run_id }}
+          path: build_prep
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: bhapa-shard-${{ github.run_id }}-*
+          merge-multiple: true
+          path: seg
+
+      - name: Concatenate, mux H.264+AAC & build contact sheet
+        run: |
+          set -euo pipefail
+          SLUG="${{ github.event.inputs.slug || 'lv-de-shoe' }}"
+          python3 "reels/${SLUG}/build_video.py" \
+            --assemble \
+            --timings build_prep/timings.json \
+            --shards 8 \
+            --seg-dir seg \
+            --audio build_prep/audio_mix.wav \
+            --out "${SLUG}.mp4" \
+            --sheet "${SLUG}.sheet.jpg"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bhapa-sheet-${{ github.run_id }}
+          path: "*.sheet.jpg"
+          retention-days: 7
+
+      - name: Publish public direct-download Release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          SLUG="${{ github.event.inputs.slug || 'lv-de-shoe' }}"
+          TAG="bhapa-${SLUG}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${SLUG}.mp4" "${SLUG}.sheet.jpg" --clobber
+          else
+            gh release create "$TAG" "${SLUG}.mp4" "${SLUG}.sheet.jpg" \
+              --title "Modern Bhapa: ${SLUG}" \
+              --notes "Pure Punjabi voiceover + code-drawn Modern Bhapa vector animation (Run ${{ github.run_number }})"
+          fi
