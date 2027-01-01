@@ -68,7 +68,7 @@ def render_scene(t, meta):
     elif bid == "b1":
         bg = booth_bg(False, pulse)
         body = (
-            kit.figure("karan", 200, 965, 0.90, "idle", ts, style=CRIMSON_JKT, p={"expr": "shock", "look": 0.6})
+            kit.figure("karan", 200, 965, 0.90, "idle", ts, style=CRIMSON_JKT, p={"expr": "surprised", "look": 0.6})
             + kit.figure("gurinder", 510, 980, 1.05, "talk", ts, style=COBALT_VEST, p={"expr": "angry", "turn": -0.4, "look": -0.4})
         )
     elif bid == "b2":
@@ -78,7 +78,7 @@ def render_scene(t, meta):
         body = kit.figure("karan", 360, 980, 1.10, "dance", ts, style=CRIMSON_JKT, p={"expr": "happy", "look": 0.0})
     elif bid == "b3":
         bg = booth_bg(True, 0.0)
-        body = kit.figure("karan", 360, 975, 1.08, "idle", ts, style=CRIMSON_JKT, p={"expr": "shock", "look": -0.3})
+        body = kit.figure("karan", 360, 975, 1.08, "idle", ts, style=CRIMSON_JKT, p={"expr": "surprised", "look": -0.3})
     elif bid == "b4":
         bg = booth_bg(True, 0.0)
         body = (
