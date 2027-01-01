@@ -23,7 +23,7 @@
           "y": 655,
           "scale": 0.7,
           "anim": "explain",
-          "expr": "proud",
+          "expr": "smug",
           "mouth_": "talk"
         }
       ]
@@ -86,7 +86,7 @@
           "y": 665,
           "scale": 0.56,
           "anim": "facepalm",
-          "expr": "embarrassed"
+          "expr": "cry"
         },
         {
           "who": "monty",
