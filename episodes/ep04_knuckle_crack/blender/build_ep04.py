@@ -177,6 +177,19 @@ def build_mpfb_human(name):
         elif pants and os.path.basename(pants).split(".")[0].lower() in nl: tint_clothes(ch, (0.07, 0.09, 0.14))
     return rig, body
 
+# Real MPFB2 Character seated behind the study desk (subtle breathing + blink)
+char_rig, char_body = build_mpfb_human("Subject")
+char_rig.location = (-0.08, 0.55, -0.68)
+char_rig.rotation_euler = (0, 0, math.radians(-12))
+for fr in range(1, TOTAL_FRAMES + 1, max(8, FPS // 2)):
+    t = fr / FPS
+    pb = char_rig.pose.bones.get("spine_01")
+    if pb:
+        R = char_rig.data.bones["spine_01"].matrix_local.to_quaternion()
+        pb.rotation_mode = "QUATERNION"
+        pb.rotation_quaternion = R.inverted() @ Euler((0.015 * math.sin(t * 2.0), 0, 0.018 * math.sin(t * 0.9))).to_quaternion() @ R
+        pb.keyframe_insert("rotation_quaternion", frame=fr)
+
 # Warm lit study/lab room
 mat_desk = make_mat("OakDesk", (0.28, 0.16, 0.08), rough=0.36, noise_scale=22.0, bump_str=0.06)
 mat_wall = make_mat("StudyWall", (0.14, 0.18, 0.27), rough=0.78, noise_scale=35.0, bump_str=0.04)
@@ -206,18 +219,6 @@ add_area("KeyLight", (-0.85, -0.95, 0.92), (0, 0.1, 0.08), 55.0, 0.9, (1.0, 0.94
 add_area("CyanRim", (0.72, 0.48, 0.52), (0, 0.0, 0.04), 38.0, 0.7, (0.35, 0.88, 1.0))
 add_area("WarmFill", (0.55, -0.85, 0.30), (0, 0.1, 0.08), 18.0, 0.8, (1.0, 0.78, 0.60))
 
-# Real MPFB2 Character seated behind the study desk (subtle breathing + blink)
-char_rig, char_body = build_mpfb_human("Subject")
-char_rig.location = (-0.08, 0.55, -0.68)
-char_rig.rotation_euler = (0, 0, math.radians(-12))
-for fr in range(1, TOTAL_FRAMES + 1, max(8, FPS // 2)):
-    t = fr / FPS
-    pb = char_rig.pose.bones.get("spine_01")
-    if pb:
-        R = char_rig.data.bones["spine_01"].matrix_local.to_quaternion()
-        pb.rotation_mode = "QUATERNION"
-        pb.rotation_quaternion = R.inverted() @ Euler((0.015 * math.sin(t * 2.0), 0, 0.018 * math.sin(t * 0.9))).to_quaternion() @ R
-        pb.keyframe_insert("rotation_quaternion", frame=fr)
 
 # Detailed Hero Hand & Anatomical Cutaway at (0, 0, 0.02)
 def add_smooth_cyl(name, r1, r2, depth, loc, rot, mat):
