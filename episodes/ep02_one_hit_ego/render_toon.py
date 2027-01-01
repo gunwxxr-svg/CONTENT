@@ -133,7 +133,7 @@ def render_scene(t, meta):
         )
         return f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}">{get_font_css()}{bg}{body}</svg>'
 
-    return f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}">{get_font_css()}{bg}{body}{title_pill("POV: Dost Ne Ek Loop Bana Liya")}{caption_box(cap)}</svg>'
+    return f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}">{get_font_css()}{bg}{body}{caption_box(cap)}</svg>'
 
 def main():
     meta = json.load(open("build_audio/audio_meta.json"))
