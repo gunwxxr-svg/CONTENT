@@ -1,0 +1,230 @@
+{
+  "title": "Main Kab Se Soch Raha Tha Animation Karne Ka... Ab Sahi Time Hai!",
+  "shots": [
+    {
+      "scene": "adi_creator_den",
+      "speaker": "adi",
+      "say": "Bhai sach bataun? Main pichle teen saal se soch raha tha animation channel start karne ka!",
+      "sub": "3 saal se soch raha tha animation karne ka!",
+      "dur": 3.4,
+      "cam": [
+        1.0,
+        1.07,
+        650,
+        380
+      ],
+      "ones": true,
+      "sfx": "whoosh_whip.wav",
+      "sfx_vol": 0.35,
+      "chars": [
+        {
+          "who": "adi",
+          "x": 640,
+          "y": 655,
+          "scale": 0.7,
+          "anim": "explain",
+          "expr": "proud",
+          "mouth_": "talk"
+        }
+      ]
+    },
+    {
+      "scene": "tapri_dusk_addah",
+      "speaker": "adi",
+      "say": "Kal se roz banger stories dalunga! Script, voiceover, thumbnail sab akele phod dunga!",
+      "sub": "Kal se roz banger videos dalunga!",
+      "dur": 3.6,
+      "cam": [
+        1.0,
+        1.06,
+        620,
+        390
+      ],
+      "ones": true,
+      "sfx": "pop_ui.wav",
+      "sfx_vol": 0.35,
+      "chars": [
+        {
+          "who": "adi",
+          "x": 500,
+          "y": 655,
+          "scale": 0.62,
+          "anim": "proud",
+          "expr": "happy",
+          "mouth_": "talk"
+        },
+        {
+          "who": "monty",
+          "x": 815,
+          "y": 655,
+          "scale": 0.62,
+          "anim": "drink",
+          "expr": "smug"
+        }
+      ]
+    },
+    {
+      "scene": "tapri_dusk_addah",
+      "speaker": "monty",
+      "say": "Haan bhai, pichle mahine bhi yahi bola tha... tera New Folder Four abhi tak khaali pada hai!",
+      "sub": "Monty: Tera New Folder (4) abhi tak khaali hai!",
+      "dur": 3.5,
+      "cam": [
+        1.14,
+        1.22,
+        810,
+        360
+      ],
+      "shake": 14,
+      "ones": true,
+      "sfx": "impact_thud.wav",
+      "sfx_vol": 0.6,
+      "chars": [
+        {
+          "who": "adi",
+          "x": 450,
+          "y": 665,
+          "scale": 0.56,
+          "anim": "facepalm",
+          "expr": "embarrassed"
+        },
+        {
+          "who": "monty",
+          "x": 805,
+          "y": 655,
+          "scale": 0.68,
+          "anim": "laugh_point",
+          "expr": "smug",
+          "mouth_": "talk"
+        }
+      ]
+    },
+    {
+      "scene": "adi_3am_meltdown",
+      "speaker": "adi",
+      "say": "Are nahi yaar! Aaj raat teen baje tak baitha hun, bas yeh rendering zero point do par atki hai!",
+      "sub": "3:14 AM: Bas rendering thodi si atki hai!",
+      "dur": 3.8,
+      "cam": [
+        1.04,
+        1.12,
+        640,
+        385
+      ],
+      "shake": 10,
+      "ones": true,
+      "sfx": "heartbeat.wav",
+      "sfx_vol": 0.45,
+      "chars": [
+        {
+          "who": "adi",
+          "x": 640,
+          "y": 675,
+          "scale": 0.68,
+          "anim": "typing",
+          "expr": "scared",
+          "mouth_": "talk"
+        }
+      ]
+    },
+    {
+      "scene": "mummy_raid_doorway",
+      "speaker": "desimummy",
+      "say": "SUBAH SE COMPUTER MEIN GHUSA HAI! DHANIYA LEKE AA WARNA YE MOUSE TEKO HI MARUNGI!",
+      "sub": "Mummy: PEHLE DHANIYA LA WARNA YE MOUSE PADEGA!",
+      "dur": 4.0,
+      "cam": [
+        1.12,
+        1.2,
+        480,
+        370
+      ],
+      "tilt": -4,
+      "shake": 18,
+      "ones": true,
+      "sfx": "impact_thud.wav",
+      "sfx_vol": 0.72,
+      "chars": [
+        {
+          "who": "desimummy",
+          "x": 385,
+          "y": 670,
+          "scale": 0.7,
+          "anim": "rage",
+          "expr": "rage",
+          "mouth_": "talk"
+        },
+        {
+          "who": "adi",
+          "x": 860,
+          "y": 665,
+          "scale": 0.56,
+          "anim": "scared",
+          "expr": "scared"
+        }
+      ]
+    },
+    {
+      "scene": "hype_comeback_stage",
+      "speaker": "adi",
+      "say": "Mummy ko dhaniya deke wapas aa gaya! Par bhai sach mein, ab animation karne ka bilkul SAHI TIME aa gaya hai!",
+      "sub": "Dhaniya done! Ab animation ka SAHI TIME aa gaya!",
+      "dur": 4.4,
+      "cam": [
+        1.0,
+        1.1,
+        640,
+        375
+      ],
+      "ones": true,
+      "sfx": "riser_tension.wav",
+      "sfx_vol": 0.45,
+      "chars": [
+        {
+          "who": "adi",
+          "x": 540,
+          "y": 655,
+          "scale": 0.68,
+          "anim": "victory",
+          "expr": "happy",
+          "mouth_": "talk"
+        },
+        {
+          "who": "monty",
+          "x": 830,
+          "y": 660,
+          "scale": 0.6,
+          "anim": "shock",
+          "expr": "surprised"
+        }
+      ]
+    },
+    {
+      "scene": "hype_comeback_stage",
+      "speaker": "adi",
+      "say": "Toh subscribe thoko aur comment mein batao, tumne kab se plan banaya hua hai?",
+      "sub": "Comment karo: Tum kab se plan bana rahe ho?",
+      "dur": 3.4,
+      "cam": [
+        1.08,
+        1.16,
+        620,
+        360
+      ],
+      "ones": true,
+      "sfx": "ding_reveal.wav",
+      "sfx_vol": 0.55,
+      "chars": [
+        {
+          "who": "adi",
+          "x": 640,
+          "y": 655,
+          "scale": 0.72,
+          "anim": "thumbs_up",
+          "expr": "happy",
+          "mouth_": "talk"
+        }
+      ]
+    }
+  ]
+}
