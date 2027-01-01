@@ -63,7 +63,7 @@ export const SetBefore: React.FC<P> = ({f, st}) => (
     {st.blackoutSparks && (
       <group>
         <Particles mode="sparks" f={f} t0={st.sparksFrame} p={[2.8, 3.2, -2.5]} count={36} spread={1.8} size={0.12} dur={24} />
-        <ShockRing f={f} t0={st.sparksFrame} p={[2.8, 2.8, -2.4]} col="#f59e0b" maxR={2.8} dur={16} />
+        <ShockRing f={f} t0={st.sparksFrame} p={[2.8, 2.8, -2.4]} col="#f59e0b" rMax={2.8} dur={16} />
       </group>
     )}
   </group>

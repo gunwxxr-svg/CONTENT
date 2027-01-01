@@ -48,7 +48,7 @@ export const SetBefore: React.FC<P> = ({f, st}) => (
     {st.glassBroken && (
       <group>
         <Particles mode="splinters" f={f} t0={st.shatterFrame} p={[2.6, 1.4, -2.4]} count={36} spread={2.0} col="#bae6fd" size={0.14} dur={24} />
-        <ShockRing f={f} t0={st.shatterFrame} p={[2.6, 1.2, -2.4]} col="#38bdf8" maxR={3.0} dur={16} />
+        <ShockRing f={f} t0={st.shatterFrame} p={[2.6, 1.2, -2.4]} col="#38bdf8" rMax={3.0} dur={16} />
         <DiegeticLabel p={[2.6, 2.6, -2.4]} text="SHATTERED!" col="#f87171" scale={0.76} />
       </group>
     )}

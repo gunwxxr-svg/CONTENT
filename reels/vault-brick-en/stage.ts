@@ -17,7 +17,7 @@ const safeW = (shot: string, word: string, fb: number) => { try { return W(shot,
 
 export function stage(f: number): Stage {
   const s = shotAt(f), lf = s.lf, P: PersonP[] = [];
-  const grocerStyle = {outfit: 'vest' as const, main: '#9a3412', second: '#fef3c7', accent: '#f59e0b', hair: '#1c1917', hairStyle: 'short' as const, pants: '#1f2937', hat: null, scale: 1.0};
+  const grocerStyle = {outfit: 'vest' as const, main: '#9a3412', second: '#fef3c7', accent: '#f59e0b', hair: '#1c1917', hairStyle: 'slick' as const, pants: '#1f2937', hat: null, scale: 1.0};
   const invStyle = {outfit: 'suit' as const, main: '#1e293b', second: '#e2e8f0', accent: '#dc2626', hair: '#475569', pants: '#0f172a', scale: 1.05};
   const clientStyle = {outfit: 'dress' as const, main: '#0f766e', second: '#f0fdfa', accent: '#fbbf24', hair: '#292524', pants: '#134e4a', scale: 0.98};
 
@@ -34,20 +34,18 @@ export function stage(f: number): Stage {
     case 'hook': {
       show2tBadge = true;
       P.push({id: 'grocer', who: 'youngman', p: [-0.85, 0, 0.8], style: grocerStyle, ...seq(lf, [[0, 'idle', 'proud'], [14, 'point', 'grin']]), gaze: [-2.6, 1.2, -2.5]});
-      P.push({id: 'client1', who: 'woman', p: [0.95, 0, 0.85], style: clientStyle, act: 'think', expr: 'curious', gaze: [-2.6, 1.2, -2.5]});
+      P.push({id: 'client1', who: 'woman', p: [0.95, 0, 0.85], style: clientStyle, act: 'think', expr: 'surprised', gaze: [-2.6, 1.2, -2.5]});
       break;
     }
     case 'stakes': {
-      P.push({id: 'grocer', who: 'youngman', p: [-1.1, 0, 0.8], style: grocerStyle, act: 'talk', expr: 'normal', gaze: 'cam'});
+      P.push({id: 'grocer', who: 'youngman', p: [-1.1, 0, 0.8], style: grocerStyle, act: 'talk', expr: 'neutral', gaze: 'cam'});
       P.push({id: 'investor', who: 'boss', p: [1.0, 0, 0.8], style: invStyle, act: 'walk', expr: 'smug', gaze: 'cam'});
       break;
     }
     case 'boss': {
       show2tBadge = true;
-      P.push({id: 'grocer', who: 'youngman', p: [-1.1, 0, 0.8], style: grocerStyle, act: 'idle', expr: 'normal', gaze: [1.0, 1.4, 0.8]});
-      P.push({id: 'investor', who: 'boss', p: [0.95, 0, 0.8], style: invStyle, sweat: true, ...seq(lf, [[0, 'point', 'angry'], [15, 'shout' as any, 'furious']]), gaze: [-1.1, 1.4, 0.8]});
-      // Notice: keep act strictly in ActName! Swap 'shout' cleanly below via valid ActName 'shake'/'push'/'point'
-      P[1] = {id: 'investor', who: 'boss', p: [0.95, 0, 0.8], style: invStyle, sweat: true, ...seq(lf, [[0, 'point', 'angry'], [safeW('boss', 'mind', 20), 'push', 'shock']]), gaze: [-1.1, 1.4, 0.8]};
+      P.push({id: 'grocer', who: 'youngman', p: [-1.1, 0, 0.8], style: grocerStyle, act: 'idle', expr: 'neutral', gaze: [1.0, 1.4, 0.8]});
+      P.push({id: 'investor', who: 'boss', p: [0.95, 0, 0.8], style: invStyle, sweat: true, ...seq(lf, [[0, 'point', 'angry'], [safeW('boss', 'mind', 20), 'push', 'rage']]), gaze: [-1.1, 1.4, 0.8]});
       break;
     }
     case 'refuse': {
@@ -82,7 +80,7 @@ export function stage(f: number): Stage {
       doorOpen = Math.min(1.0, lf / 22);
       showLineup = true;
       P.push({id: 'grocer', who: 'youngman', p: [-0.9, 0, 0.8], style: grocerStyle, act: 'present', expr: 'grin', gaze: 'cam'});
-      P.push({id: 'client1', who: 'woman', p: [1.0, 0, 0.85], style: clientStyle, act: 'clap', expr: 'happy', gaze: [-2.6, 1.2, -2.5]});
+      P.push({id: 'client1', who: 'woman', p: [1.0, 0, 0.85], style: clientStyle, act: 'cheer', expr: 'happy', gaze: [-2.6, 1.2, -2.5]});
       break;
     }
   }
