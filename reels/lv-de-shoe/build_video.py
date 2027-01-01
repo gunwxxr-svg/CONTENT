@@ -20,7 +20,15 @@ TOON_DIR = ROOT / 'animation-style' / 'scripts' / 'toon'
 if str(TOON_DIR) not in sys.path:
     sys.path.insert(0, str(TOON_DIR))
 
-import kit  # noqa: E402
+kit = None
+
+
+def _ensure_kit():
+    global kit
+    if kit is None:
+        import kit as _k
+        kit = _k
+    return kit
 
 W, H = 720, 1280
 FPS = 30
@@ -261,6 +269,7 @@ def draw_end_card(t: float) -> str:
 
 
 def render_frame_svg(f: int, timings: dict) -> str:
+    _ensure_kit()
     t = f / FPS
     scenes = timings['scenes']
     cur = scenes[-1]
