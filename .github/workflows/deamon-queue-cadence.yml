@@ -1,0 +1,72 @@
+name: Content Queue Publisher & Daily Cadence
+
+on:
+  schedule:
+    # 08:15 UTC = 1:45 PM IST (right after YouTube daily 00:00 PST quota reset -> executes Wave 2!)
+    - cron: '15 8 * * *'
+    # 14:30 UTC = 8:00 PM IST (evening prime Shorts & Reels queue slot)
+    - cron: '30 14 * * *'
+    # 01:15 UTC = 6:45 AM IST (early morning discipline & US prime queue slot)
+    - cron: '15 1 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Validate credentials, queue items, and quota ledger without publishing"
+        type: boolean
+        default: false
+      max_yt_per_day:
+        description: "Safety cap on YouTube uploads per quota day (max 5 recommended inside 10k quota)"
+        type: string
+        default: "5"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deamon-queue-cadence
+  cancel-in-progress: false
+
+jobs:
+  process-queue:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout scripts from main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install rclone & curl
+        run: |
+          if ! command -v rclone >/dev/null 2>&1; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends rclone curl
+          fi
+
+      - name: Configure runtime credentials safely inside RUNNER_TEMP
+        run: |
+          set -euo pipefail
+          mkdir -p "${RUNNER_TEMP}/deamon_cfg"
+          chmod 700 "${RUNNER_TEMP}/deamon_cfg"
+          printf '%s' "$RCLONE_CONF_B64" | base64 -d > "${RUNNER_TEMP}/deamon_cfg/rclone.conf"
+          chmod 600 "${RUNNER_TEMP}/deamon_cfg/rclone.conf"
+          echo "RCLONE_CONFIG=${RUNNER_TEMP}/deamon_cfg/rclone.conf" >> "$GITHUB_ENV"
+        env:
+          RCLONE_CONF_B64: ${{ secrets.RCLONE_CONF_B64 }}
+
+      - name: Run quota-safe queue worker
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YOUTUBE_CHANNELS_JSON: ${{ secrets.YOUTUBE_CHANNELS_JSON }}
+          IG_PAGES_JSON: ${{ secrets.IG_PAGES_JSON }}
+          R2_BUCKET_NAME: ${{ secrets.R2_BUCKET_NAME }}
+          R2_PUBLIC_BASE_URL: ${{ secrets.R2_PUBLIC_BASE_URL }}
+          DRY_RUN: ${{ inputs.dry_run || 'false' }}
+          MAX_YT_PER_DAY: ${{ inputs.max_yt_per_day || '5' }}
+        run: python3 scripts/deamon_queue_worker.py
