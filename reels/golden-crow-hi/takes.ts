@@ -1,8 +1,8 @@
 import {K, type Take, type Kick, type Whip, type Flash, type Props} from '../../engine/camera/takes_api';
 import {SHOT_REAL as R} from './timeline';
 export const PROPS: Props = {
-  clayDoor: [[-2.8, 1.2, -1.8], 1.2],
-  goldHaveli: [[2.8, 1.4, -1.8], 1.2],
+  clayDoor: [[-2.8, 1.2, -1.6], 1.2],
+  goldHaveli: [[2.8, 1.4, -1.6], 1.2],
 };
 export const TAKES: Take[] = [
   {name: 'hook', why: 'sunar shows clay-covered safe door', keys: [

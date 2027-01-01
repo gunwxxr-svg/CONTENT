@@ -1,8 +1,8 @@
 import {K, type Take, type Kick, type Whip, type Flash, type Props} from '../../engine/camera/takes_api';
 import {SHOT_REAL as R} from './timeline';
 export const PROPS: Props = {
-  shutteredLantern: [[-2.8, 6.4, -3.1], 1.3],
-  rivalLantern: [[3.0, 6.4, -3.4], 1.3],
+  shutteredLantern: [[-2.8, 6.4, -2.1], 1.3],
+  rivalLantern: [[3.0, 6.4, -2.4], 1.3],
 };
 export const TAKES: Take[] = [
   {name: 'hook', why: 'keeper beneath iron-shuttered brass tower', keys: [
