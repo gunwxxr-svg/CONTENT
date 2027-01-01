@@ -163,6 +163,11 @@ def main() -> int:
                 thumb_local = os.path.join(td, f"{job_id}_thumb.jpg")
                 subprocess.check_call(["rclone", "copyto", job["drive_thumb"], thumb_local])
 
+            cover_local = None
+            if job.get("drive_cover"):
+                cover_local = os.path.join(td, f"{job_id}_cover.jpg")
+                subprocess.check_call(["rclone", "copyto", job["drive_cover"], cover_local])
+
             # 5. Execute deamon_upload.py cleanly
             cmd = ["python3", UP_SCRIPT, "--platform", plat, "--file", vid_local]
             if needs_yt:
@@ -171,6 +176,8 @@ def main() -> int:
                 cmd += ["--ig", job["ig_page"]]
             if thumb_local:
                 cmd += ["--thumb", thumb_local]
+            if cover_local:
+                cmd += ["--cover", cover_local]
             if job.get("title"):
                 cmd += ["--title", job["title"]]
             if job.get("description"):
