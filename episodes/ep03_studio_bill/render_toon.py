@@ -88,8 +88,8 @@ def render_scene(t, meta):
     else:
         bg = '<rect width="720" height="1280" fill="#121826"/>'
         body = (
-            '<circle cx="360" cy="480" r="105" fill="#ff3e6c" stroke="#111" stroke-width="6"/><circle cx="360" cy="480" r="34" fill="#121826"/>'
-            '<text x="360" y="685" font-family="AntonCustom, sans-serif" font-size="68" text-anchor="middle" fill="#ffffff" stroke="#ff3e6c" stroke-width="3">EXOTIC MXSIC</text>'
+            '<circle cx="360" cy="330" r="95" fill="#ff3e6c" stroke="#111" stroke-width="6"/><circle cx="360" cy="330" r="30" fill="#121826"/>'
+            '<text x="360" y="515" font-family="AntonCustom, sans-serif" font-size="68" text-anchor="middle" fill="#ffffff" stroke="#ff3e6c" stroke-width="3">EXOTIC MXSIC</text>'
             + kit.figure("karan", 255, 1020, 0.72, "talk", ts, style=CRIMSON_JKT, p={"expr": "happy"})
             + kit.figure("ikky", 465, 1020, 0.72, "talk", ts, style=EMERALD_TEE, p={"expr": "smug"})
         )
