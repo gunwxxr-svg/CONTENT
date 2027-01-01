@@ -6,34 +6,34 @@
   ],
   "voices": {
     "red": {
-      "fish_id": "0de8162a9e384545a0106046b57488a7",
-      "label": "Narration (Hindi public, 42k uses)",
+      "fish_id": "57d3b77e5746448db5ef44e0b3dc22df",
+      "label": "Senpaispider (Hindi energetic fast, 27k uses)",
       "edge_voice": "hi-IN-MadhurNeural",
-      "edge_rate": "+8%"
+      "edge_rate": "+10%"
     },
     "narrator": {
-      "fish_id": "0de8162a9e384545a0106046b57488a7",
-      "label": "Narration (Hindi public, 42k uses)",
+      "fish_id": "57d3b77e5746448db5ef44e0b3dc22df",
+      "label": "Senpaispider (Hindi narrator)",
       "edge_voice": "hi-IN-MadhurNeural",
-      "edge_rate": "+8%"
+      "edge_rate": "+10%"
     },
     "gyani": {
       "fish_id": "6366ea69a97d41ada9eb855a64e56fba",
-      "label": "Bunty (Hindi/English public, 29k uses)",
+      "label": "Bunty (Hindi lively friend, 31k uses)",
       "edge_voice": "hi-IN-MadhurNeural",
-      "edge_rate": "+14%"
+      "edge_rate": "+12%"
     },
     "principal": {
-      "fish_id": "7cccb9161ca24b13861f77f038aaa97a",
-      "label": "Amir (English/Hindi deep stern public, 21k uses)",
+      "fish_id": "94fc4065e6e04b9baf1aea2107e91d66",
+      "label": "Friendly Hindi Voice (stern Hindi)",
       "edge_voice": "hi-IN-MadhurNeural",
-      "edge_rate": "-4%"
+      "edge_rate": "+0%"
     },
     "papa": {
-      "fish_id": "7cccb9161ca24b13861f77f038aaa97a",
-      "label": "Amir (stern father)",
+      "fish_id": "528f686ef2154885b368dd4b93fb8728",
+      "label": "Gojo hindi (dramatic stern dad, 11k uses)",
       "edge_voice": "hi-IN-MadhurNeural",
-      "edge_rate": "-2%"
+      "edge_rate": "+2%"
     },
     "rocky": {
       "fish_id": "2f4654989a3147b0a775db4f9a13ae74",
@@ -43,21 +43,21 @@
     },
     "chotu": {
       "fish_id": "2f4654989a3147b0a775db4f9a13ae74",
-      "label": "janam (young cheeky boy)",
+      "label": "janam (Hindi playful boy, 18k uses)",
       "edge_voice": "hi-IN-MadhurNeural",
-      "edge_rate": "+18%"
+      "edge_rate": "+16%"
     },
     "teacher": {
       "fish_id": "4d7609058bd34213b1378b29efbde1f1",
-      "label": "Girl hindi (public, 17k uses)",
+      "label": "Girl hindi (strict teacher, 17k uses)",
       "edge_voice": "hi-IN-SwaraNeural",
       "edge_rate": "+4%"
     },
     "mummy": {
       "fish_id": "4d7609058bd34213b1378b29efbde1f1",
-      "label": "Girl hindi (public)",
+      "label": "Girl hindi (expressive desi mom, 17k uses)",
       "edge_voice": "hi-IN-SwaraNeural",
-      "edge_rate": "+2%"
+      "edge_rate": "+6%"
     },
     "peon": {
       "fish_id": "f35d20ad503146d0b6204ff9e28670aa",

@@ -28,7 +28,7 @@ import urllib.request
 FISH_TTS_URL = "https://api.fish.audio/v1/tts"
 DEFAULT_MODEL = "s3-pro-free"
 BACKUP_MODEL = "s2.1-pro-free"
-ALLOWED_FREE_MODELS = (BACKUP_MODEL, DEFAULT_MODEL)
+ALLOWED_FREE_MODELS = (DEFAULT_MODEL, BACKUP_MODEL)
 
 
 def synthesize_fish(text: str, out_path: str, api_key: str, model: str, voice_id: str, audio_format: str) -> None:

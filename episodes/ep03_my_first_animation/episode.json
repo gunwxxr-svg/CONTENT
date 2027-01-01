@@ -1,0 +1,738 @@
+{
+  "title": "Finally! My First Animation Video",
+  "shots": [
+    {
+      "scene": "spotlight_confession_stage",
+      "speaker": "red",
+      "say": "एक साल... जी हाँ! पूरा एक साल लगा दिया मैंने सिर्फ़ आलस करने में, तब जाकर यह पहला वीडियो बना है!",
+      "sub": "1 SAAL! Sirf aalas karne mein laga diya is video ke liye!",
+      "dur": 5.0,
+      "hold_after": 0.25,
+      "cam": [
+        1.0,
+        1.15,
+        640,
+        430
+      ],
+      "ones": true,
+      "sfx": "whoosh_whip.wav",
+      "sfx_vol": 0.35,
+      "chars": [
+        {
+          "who": "red",
+          "x": 640,
+          "y": 595,
+          "scale": 0.68,
+          "anim": "kneel_beg",
+          "expr": "normal",
+          "mouth_": "talk"
+        }
+      ]
+    },
+    {
+      "scene": "midnight_lazy_desk",
+      "speaker": "red",
+      "say": "मेरा बहुत बड़ा सपना था कि मैं एक तगड़ा एनिमेशन चैनल खोलूँ... लेकिन मेरी आलस के आगे किसी की नहीं चलती!",
+      "sub": "Sapna bada tha par mera aalas usse bhi bada nikla...",
+      "dur": 5.2,
+      "hold_after": 0.15,
+      "cam": [
+        1.02,
+        1.1,
+        620,
+        410
+      ],
+      "ones": true,
+      "chars": [
+        {
+          "who": "red",
+          "x": 620,
+          "y": 585,
+          "scale": 0.68,
+          "anim": "idle_yawn",
+          "expr": "normal",
+          "mouth_": "talk"
+        }
+      ]
+    },
+    {
+      "scene": "midnight_lazy_desk",
+      "speaker": "red",
+      "say": "रोज़ रात तीन बजे तक रील्स स्क्रॉल करके सोचता था — कल से पक्का कहानी लिखूँगा, कल पक्का अपलोड होगा!",
+      "sub": "Roz 3 AM reels scroll aur dialouge: Kal se pakka!",
+      "dur": 5.0,
+      "hold_after": 0.15,
+      "cam": [
+        1.08,
+        1.18,
+        600,
+        390
+      ],
+      "ones": true,
+      "chars": [
+        {
+          "who": "red",
+          "x": 580,
+          "y": 580,
+          "scale": 0.72,
+          "anim": "phone_scroll",
+          "expr": "smug",
+          "mouth_": "talk"
+        }
+      ]
+    },
+    {
+      "scene": "midnight_lazy_desk",
+      "speaker": "red",
+      "say": "और ऊपर से दिमाग़ में सौ सवाल — पापा क्या कहेंगे? दोस्त क्या मज़ाक उड़ाएँगे?",
+      "sub": "Dimag mein 100 sawaal: Papa kya kahenge? Dost kya bolenge?",
+      "dur": 4.8,
+      "hold_after": 0.15,
+      "cam": [
+        1.0,
+        1.12,
+        660,
+        400
+      ],
+      "ones": true,
+      "sfx": "boom.wav",
+      "sfx_vol": 0.3,
+      "chars": [
+        {
+          "who": "red",
+          "x": 640,
+          "y": 585,
+          "scale": 0.7,
+          "anim": "nervous",
+          "expr": "normal",
+          "mouth_": "talk"
+        }
+      ]
+    },
+    {
+      "scene": "rooftop_sky_confession",
+      "speaker": "red",
+      "say": "कॉलेज और मोहल्ले में भी क्या बातें होंगी मेरे बारे में... पर अब और नहीं भाई! आज बोल के रहूँगा!",
+      "sub": "Log kya kahenge soch liya... ab aur wait nahi hoga!",
+      "dur": 4.8,
+      "hold_after": 0.2,
+      "cam": [
+        1.0,
+        1.08,
+        640,
+        380
+      ],
+      "ones": true,
+      "sfx": "whoosh_whip.wav",
+      "sfx_vol": 0.28,
+      "chars": [
+        {
+          "who": "red",
+          "x": 640,
+          "y": 590,
+          "scale": 0.66,
+          "anim": "talk_angry",
+          "expr": "talk",
+          "mouth_": "talk"
+        }
+      ]
+    },
+    {
+      "scene": "rooftop_sky_confession",
+      "speaker": "red",
+      "say": "अरे हाँ! मैंने अपना नाम तो बताया ही नहीं! तो मेरा नाम है... रॉन! वो लाल हुडी वाला रॉन!",
+      "sub": "Wait! Naam toh bataya hi nahi — Red Hoodie wala Ron!",
+      "dur": 5.0,
+      "hold_after": 0.18,
+      "cam": [
+        1.05,
+        1.18,
+        640,
+        385
+      ],
+      "ones": true,
+      "chars": [
+        {
+          "who": "red",
+          "x": 640,
+          "y": 595,
+          "scale": 0.72,
+          "anim": "wave_both",
+          "expr": "talk",
+          "mouth_": "grin"
+        }
+      ]
+    },
+    {
+      "scene": "rooftop_sky_confession",
+      "speaker": "gyani",
+      "say": "ओए रॉन! तू लाल स्वेटर पहन के आयरन मैन बनता है या टमाटर?!",
+      "sub": "Gyani: Tu laal hoodie mein Tamatar zyada lagta hai!",
+      "dur": 4.0,
+      "hold_after": 0.25,
+      "cam": [
+        1.0,
+        1.08,
+        660,
+        400
+      ],
+      "ones": true,
+      "sfx": "pop.wav",
+      "sfx_vol": 0.4,
+      "chars": [
+        {
+          "who": "red",
+          "x": 450,
+          "y": 595,
+          "scale": 0.66,
+          "anim": "shock",
+          "expr": "normal",
+          "mouth_": "O"
+        },
+        {
+          "who": "gyani",
+          "x": 850,
+          "y": 595,
+          "scale": 0.66,
+          "anim": "laugh_point",
+          "expr": "smug",
+          "mouth_": "grin"
+        }
+      ]
+    },
+    {
+      "scene": "spotlight_confession_stage",
+      "speaker": "red",
+      "say": "भाई इसी घटिया जोक ने मेरा पूरा बचपन ख़राब कर दिया है! जब भी कोई नाम पूछता है...",
+      "sub": "Isi ghatiya joke ne poora bachpan kharab kar diya!",
+      "dur": 4.8,
+      "hold_after": 0.15,
+      "cam": [
+        1.08,
+        1.22,
+        640,
+        400
+      ],
+      "ones": true,
+      "shake": 6,
+      "chars": [
+        {
+          "who": "red",
+          "x": 640,
+          "y": 595,
+          "scale": 0.72,
+          "anim": "facepalm",
+          "expr": "normal",
+          "mouth_": "talk"
+        }
+      ]
+    },
+    {
+      "scene": "spotlight_confession_stage",
+      "speaker": "red",
+      "say": "अंतरात्मा को पहले ही एहसास हो जाता है कि सामने से कौन-सा सस्ता डायलॉग आने वाला है!",
+      "sub": "Antaratma ko pehle hi pata chal jata hai kaunsa joke aayega!",
+      "dur": 4.8,
+      "hold_after": 0.2,
+      "cam": [
+        1.14,
+        1.05,
+        640,
+        390
+      ],
+      "ones": true,
+      "chars": [
+        {
+          "who": "red",
+          "x": 640,
+          "y": 595,
+          "scale": 0.72,
+          "anim": "idle_sleepy",
+          "pose": "panic",
+          "expr": "evil",
+          "mouth_": "talk"
+        }
+      ]
+    },
+    {
+      "scene": "desi_living_room_chaos",
+      "speaker": "chotu",
+      "say": "भैया भैया! आप लाल मिर्च हो या यूट्यूब का लाल बटन?! ही ही ही!",
+      "sub": "Chotu: Bhaiya aap Laal Mirch ho ya Subscribe button?!",
+      "dur": 4.2,
+      "hold_after": 0.22,
+      "cam": [
+        1.0,
+        1.12,
+        620,
+        410
+      ],
+      "ones": true,
+      "sfx": "pop.wav",
+      "sfx_vol": 0.35,
+      "chars": [
+        {
+          "who": "red",
+          "x": 460,
+          "y": 590,
+          "scale": 0.66,
+          "anim": "rage",
+          "expr": "evil",
+          "mouth_": "O"
+        },
+        {
+          "who": "chotu",
+          "x": 830,
+          "y": 600,
+          "scale": 0.56,
+          "anim": "giggle",
+          "expr": "smug",
+          "mouth_": "grin"
+        }
+      ]
+    },
+    {
+      "scene": "school_backbench_doodles",
+      "speaker": "red",
+      "say": "स्कूल में जब सर बोर्ड पर फ़ॉर्मूला लिखते थे, तब भी मेरी कॉपी के पीछे कार्टून बन रहे होते थे!",
+      "sub": "School mein bhi notebook ke peeche cartoons chalte the!",
+      "dur": 5.0,
+      "hold_after": 0.15,
+      "cam": [
+        1.0,
+        1.1,
+        620,
+        400
+      ],
+      "ones": true,
+      "chars": [
+        {
+          "who": "red",
+          "x": 490,
+          "y": 590,
+          "scale": 0.64,
+          "anim": "write",
+          "expr": "smug",
+          "mouth_": "talk"
+        },
+        {
+          "who": "teacher",
+          "x": 880,
+          "y": 590,
+          "scale": 0.66,
+          "anim": "idle_hips",
+          "expr": "evil",
+          "mouth_": "rest"
+        }
+      ]
+    },
+    {
+      "scene": "school_backbench_doodles",
+      "speaker": "teacher",
+      "say": "रॉन! ये कॉपी में किस बंदर का चित्र बना रहे हो?! बाहर निकलो क्लास से अभी!",
+      "sub": "Teacher: Notebook mein kis bandar ka chitra bana rahe ho?!",
+      "dur": 4.5,
+      "hold_after": 0.22,
+      "cam": [
+        1.1,
+        1.24,
+        720,
+        390
+      ],
+      "ones": true,
+      "sfx": "impact.wav",
+      "sfx_vol": 0.45,
+      "shake": 10,
+      "chars": [
+        {
+          "who": "red",
+          "x": 430,
+          "y": 590,
+          "scale": 0.64,
+          "anim": "terrified",
+          "expr": "normal",
+          "mouth_": "O"
+        },
+        {
+          "who": "teacher",
+          "x": 830,
+          "y": 590,
+          "scale": 0.68,
+          "anim": "shout",
+          "expr": "evil",
+          "mouth_": "talk"
+        }
+      ]
+    },
+    {
+      "scene": "spotlight_confession_stage",
+      "speaker": "red",
+      "say": "तो इसलिए मैंने अपनी क़िस्मत और ताने दोनों से समझौता कर ही लिया! सच बताऊँ मैं कौन हूँ?",
+      "sub": "Sach bataun? Kismat se samjhauta kar liya... main kaun hoon?",
+      "dur": 4.8,
+      "hold_after": 0.22,
+      "cam": [
+        1.0,
+        1.14,
+        640,
+        390
+      ],
+      "ones": true,
+      "chars": [
+        {
+          "who": "red",
+          "x": 640,
+          "y": 595,
+          "scale": 0.68,
+          "anim": "shrug",
+          "expr": "normal",
+          "mouth_": "talk"
+        }
+      ]
+    },
+    {
+      "scene": "rooftop_sky_confession",
+      "speaker": "red",
+      "say": "मैं हूँ एक एनिमेटर, स्टोरीटेलर, और कंटेंट क्रिएटर...",
+      "sub": "Main hoon Animator, Storyteller, Content Creator...",
+      "dur": 3.8,
+      "hold_after": 0.35,
+      "cam": [
+        1.04,
+        1.18,
+        640,
+        370
+      ],
+      "ones": true,
+      "sfx": "boom.wav",
+      "sfx_vol": 0.32,
+      "chars": [
+        {
+          "who": "red",
+          "x": 640,
+          "y": 595,
+          "scale": 0.72,
+          "anim": "proud",
+          "expr": "smug",
+          "mouth_": "talk"
+        }
+      ]
+    },
+    {
+      "scene": "midnight_lazy_desk",
+      "speaker": "red",
+      "say": "मतलब सीधी भाषा में बोलूँ तो एक बेरोज़गार कॉलेज स्टूडेंट जिसको बस ड्राइंग और नौटंकी करना पसंद है!",
+      "sub": "Seedhi bhasha mein: Berozgaar college student jisko drawing pasand hai!",
+      "dur": 5.2,
+      "hold_after": 0.25,
+      "cam": [
+        1.14,
+        1.0,
+        640,
+        410
+      ],
+      "ones": true,
+      "sfx": "pop.wav",
+      "sfx_vol": 0.35,
+      "chars": [
+        {
+          "who": "red",
+          "x": 640,
+          "y": 590,
+          "scale": 0.7,
+          "anim": "laugh_hard",
+          "expr": "talk",
+          "mouth_": "grin"
+        }
+      ]
+    },
+    {
+      "scene": "desi_living_room_chaos",
+      "speaker": "mummy",
+      "say": "अरे कमबख़्त! चार घंटे से कंप्यूटर में घुसा है, बाहर से एक किलो आलू और धनिया लेकर आ पहले!",
+      "sub": "Mummy: Computer chhod aur jaake aalu-dhaniya la pehle!",
+      "dur": 5.0,
+      "hold_after": 0.2,
+      "cam": [
+        1.0,
+        1.12,
+        660,
+        400
+      ],
+      "ones": true,
+      "sfx": "impact.wav",
+      "sfx_vol": 0.42,
+      "shake": 8,
+      "chars": [
+        {
+          "who": "mummy",
+          "x": 830,
+          "y": 590,
+          "scale": 0.68,
+          "anim": "point_left",
+          "expr": "evil",
+          "mouth_": "talk"
+        },
+        {
+          "who": "red",
+          "x": 450,
+          "y": 590,
+          "scale": 0.66,
+          "anim": "scared",
+          "expr": "normal",
+          "mouth_": "O"
+        }
+      ]
+    },
+    {
+      "scene": "desi_living_room_chaos",
+      "speaker": "papa",
+      "say": "बेटा, इन कार्टूनों से घर का बिजली का बिल नहीं भरता! जाके नौकरी का फ़ॉर्म भर!",
+      "sub": "Papa: In cartoons se bijli ka bill nahi bharta beta!",
+      "dur": 4.6,
+      "hold_after": 0.22,
+      "cam": [
+        1.04,
+        1.16,
+        610,
+        400
+      ],
+      "ones": true,
+      "chars": [
+        {
+          "who": "papa",
+          "x": 440,
+          "y": 590,
+          "scale": 0.7,
+          "anim": "lecture",
+          "expr": "evil",
+          "mouth_": "talk"
+        },
+        {
+          "who": "red",
+          "x": 820,
+          "y": 590,
+          "scale": 0.66,
+          "anim": "sad",
+          "expr": "normal",
+          "mouth_": "rest"
+        }
+      ]
+    },
+    {
+      "scene": "rooftop_sky_confession",
+      "speaker": "gyani",
+      "say": "सच्ची बता भाई, तीन व्यूज आएँगे — एक तेरा, एक मम्मी का, और एक मेरा मज़ाक उड़ाने वाला!",
+      "sub": "Gyani: 3 views aayenge, teenon ghar ke honge!",
+      "dur": 4.8,
+      "hold_after": 0.24,
+      "cam": [
+        1.0,
+        1.1,
+        640,
+        395
+      ],
+      "ones": true,
+      "chars": [
+        {
+          "who": "gyani",
+          "x": 460,
+          "y": 590,
+          "scale": 0.66,
+          "anim": "talk_happy",
+          "expr": "smug",
+          "mouth_": "talk"
+        },
+        {
+          "who": "red",
+          "x": 830,
+          "y": 595,
+          "scale": 0.68,
+          "anim": "sit_think",
+          "expr": "normal",
+          "mouth_": "rest"
+        }
+      ]
+    },
+    {
+      "scene": "spotlight_confession_stage",
+      "speaker": "red",
+      "say": "लेकिन सुनो! मेरे दिमाग़ में हज़ारों पागलपन वाले क़िस्से और स्कूल-कॉलेज की कहानियाँ भरी पड़ी हैं!",
+      "sub": "Par suno! Dimag mein hazaaron stories bhari padi hain!",
+      "dur": 5.0,
+      "hold_after": 0.16,
+      "cam": [
+        1.0,
+        1.15,
+        640,
+        390
+      ],
+      "ones": true,
+      "sfx": "whoosh_whip.wav",
+      "sfx_vol": 0.34,
+      "chars": [
+        {
+          "who": "red",
+          "x": 640,
+          "y": 595,
+          "scale": 0.7,
+          "anim": "excited",
+          "expr": "talk",
+          "mouth_": "grin"
+        }
+      ]
+    },
+    {
+      "scene": "spotlight_confession_stage",
+      "speaker": "red",
+      "say": "असली प्रॉब्लम ये थी कि मेरे पास कोई था ही नहीं जिससे मैं अपनी ये कहानियाँ शेयर कर सकूँ!",
+      "sub": "Problem bas yeh thi ki share karne ke liye koi tha hi nahi!",
+      "dur": 4.8,
+      "hold_after": 0.2,
+      "cam": [
+        1.14,
+        1.05,
+        640,
+        385
+      ],
+      "ones": true,
+      "chars": [
+        {
+          "who": "red",
+          "x": 640,
+          "y": 595,
+          "scale": 0.7,
+          "anim": "talk_sad",
+          "expr": "normal",
+          "mouth_": "talk"
+        }
+      ]
+    },
+    {
+      "scene": "midnight_lazy_desk",
+      "speaker": "red",
+      "say": "तो मैंने सोचा — क्यों न अपने खाली दिमाग़ का सारा रॉ कंटेंट यूट्यूब पर डालूँ और तुम लोगों के साथ हँसूँ!",
+      "sub": "Toh socha apne dimaag ka raw content yahin daal doon!",
+      "dur": 5.2,
+      "hold_after": 0.16,
+      "cam": [
+        1.0,
+        1.12,
+        620,
+        405
+      ],
+      "ones": true,
+      "chars": [
+        {
+          "who": "red",
+          "x": 630,
+          "y": 585,
+          "scale": 0.7,
+          "anim": "explain_count",
+          "expr": "talk",
+          "mouth_": "talk"
+        }
+      ]
+    },
+    {
+      "scene": "rooftop_sky_confession",
+      "speaker": "red",
+      "say": "भाई, अगली बार हॉस्टल का भूत, स्कूल का फेक मेडिकल सर्टिफिकेट, और टपरी के कांड सब आने वाले हैं!",
+      "sub": "Agli baar Hostel Ghost, Fake Medical, aur Tapri Kaand sab aayenge!",
+      "dur": 5.2,
+      "hold_after": 0.18,
+      "cam": [
+        1.02,
+        1.15,
+        640,
+        380
+      ],
+      "ones": true,
+      "sfx": "whoosh_whip.wav",
+      "sfx_vol": 0.3,
+      "chars": [
+        {
+          "who": "red",
+          "x": 640,
+          "y": 595,
+          "scale": 0.72,
+          "anim": "explain",
+          "expr": "smug",
+          "mouth_": "grin"
+        }
+      ]
+    },
+    {
+      "scene": "rooftop_sky_confession",
+      "speaker": "red",
+      "say": "तो हाँ! अगर तुम्हें देसी स्टोरीज़, पागलपन और बिना फ़िल्टर वाली नौटंकी पसंद है...",
+      "sub": "Agar tumhe desi stories, pagalpan aur nautanki pasand hai...",
+      "dur": 4.8,
+      "hold_after": 0.25,
+      "cam": [
+        1.05,
+        1.18,
+        640,
+        375
+      ],
+      "ones": true,
+      "chars": [
+        {
+          "who": "red",
+          "x": 640,
+          "y": 595,
+          "scale": 0.72,
+          "anim": "point_me",
+          "expr": "talk",
+          "mouth_": "talk"
+        }
+      ]
+    },
+    {
+      "scene": "spotlight_confession_stage",
+      "speaker": "red",
+      "say": "तो तुम बिल्कुल सही चैनल पर आए हो! चलो लाल बटन दबाओ — करोगे ना सब्सक्राइब?!",
+      "sub": "Toh bilkul sahi channel par ho! Karoge na Subscribe?!",
+      "dur": 5.2,
+      "hold_after": 0.6,
+      "cam": [
+        1.02,
+        1.2,
+        640,
+        380
+      ],
+      "ones": true,
+      "sfx": "cheer.wav",
+      "sfx_vol": 0.45,
+      "chars": [
+        {
+          "who": "red",
+          "x": 640,
+          "y": 595,
+          "scale": 0.74,
+          "anim": "dance_jump",
+          "expr": "talk",
+          "mouth_": "grin"
+        },
+        {
+          "who": "gyani",
+          "x": 280,
+          "y": 600,
+          "scale": 0.56,
+          "anim": "clap",
+          "expr": "normal",
+          "mouth_": "grin"
+        },
+        {
+          "who": "chotu",
+          "x": 990,
+          "y": 605,
+          "scale": 0.5,
+          "anim": "victory",
+          "expr": "normal",
+          "mouth_": "grin"
+        }
+      ]
+    }
+  ]
+}
