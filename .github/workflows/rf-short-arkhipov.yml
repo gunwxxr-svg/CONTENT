@@ -1,0 +1,62 @@
+name: RelateFiles — 1080x1920 Short (New Host Outfit + 2D Documentary)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  produce:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: relatedfiles
+      - name: Install system deps & Playwright Chromium
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends curl unzip xz-utils ffmpeg xvfb python3-pip fonts-dejavu-core libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libsm6 libice6 libfontconfig1 libgl1 libegl1 libgl1-mesa-dri
+          python3 -m pip install -q --break-system-packages pillow numpy edge-tts playwright
+          python3 -m playwright install --with-deps chromium
+      - uses: actions/cache@v4
+        id: cache-blender
+        with:
+          path: ~/.local/blender-5.2.6
+          key: blender-linux-x64-5.2.6
+      - if: steps.cache-blender.outputs.cache-hit != 'true'
+        run: |
+          curl -fL --retry 3 -o "$RUNNER_TEMP/blender.tar.xz" "https://download.blender.org/release/Blender5.2/blender-5.2.6-linux-x64.tar.xz"
+          mkdir -p "$HOME/.local/blender-5.2.6"
+          tar -xf "$RUNNER_TEMP/blender.tar.xz" -C "$HOME/.local/blender-5.2.6" --strip-components=1
+      - uses: actions/cache@v4
+        id: cache-mpfb
+        with:
+          path: |
+            ~/.config/blender
+            ~/.cache/mpfb_packs
+          key: mpfb2-v2.0.18-blender-5.2.6-studio
+      - if: steps.cache-mpfb.outputs.cache-hit != 'true'
+        run: |
+          python3 scripts/install_mpfb_packs.py --blender "$HOME/.local/blender-5.2.6/blender" --version 5.2 --profile studio
+      - name: Give Host brand-new Peacock Emerald-Teal Blazer & vertical 9:16 plates
+        run: |
+          python3 - <<'PY'
+          src = open("studio/build_studio.py", encoding="utf-8").read()
+          src = src.replace("shirt_col=(0.48, 0.25, 0.17)", "shirt_col=(0.05, 0.28, 0.36)")
+          src = src.replace('cam_a = add_camera("Cam_A_Desk_Front", eye_a + Vector((0.04, -1.86, -0.02)), eye_a + Vector((0.0, 0.0, -0.14)), focus_a, lens=35.0, fstop=2.8)', 'cam_a = add_camera("Cam_A_Desk_Front", eye_a + Vector((0.02, -1.52, -0.04)), eye_a + Vector((0.0, 0.0, -0.10)), focus_a, lens=40.0, fstop=2.6)')
+          open("studio/build_studio.py", "w", encoding="utf-8").write(src)
+          PY
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a "$HOME/.local/blender-5.2.6/blender" -b --python-exit-code 1 --python studio/build_studio.py -- --out out/studio_v2 --mode blend_only --res-x 1080 --res-y 1920 --samples 8 --fps 24 --duration 6.0
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a "$HOME/.local/blender-5.2.6/blender" -b out/studio_v2/relatefiles_studio.blend --python-exit-code 1 --python studio/render_host_plates.py -- --cam Cam_A_Desk_Front --out-dir out/plates_v2 --res-x 1080 --res-y 1920 --samples 8 --frame 45
+      - name: Assemble 1080x1920 Cold War Arkhipov Short (Single-take Devang VO)
+        env:
+          FISH_AUDIO_API_KEY: ${{ secrets.FISH_AUDIO_API_KEY }}
+        run: |
+          python3 episodes/ep03_arkhipov_short/build_short.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rf-short-arkhipov-${{ github.run_id }}
+          path: |
+            out/short_ep03/relatefiles_short_arkhipov_1080x1920.mp4
+            out/short_ep03/contact_sheet.jpg
+            out/plates_v2/Cam_A_Desk_Front_rest.png
+          retention-days: 14
