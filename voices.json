@@ -1,6 +1,9 @@
 {
   "_policy": "STRICT FREE-ONLY Fish Audio models: s3-pro-free (default), s2.1-pro-free (backup), edge-tts Hindi fallback. Public generic Hindi voices only.",
-  "models": ["s3-pro-free", "s2.1-pro-free"],
+  "models": [
+    "s3-pro-free",
+    "s2.1-pro-free"
+  ],
   "voices": {
     "red": {
       "fish_id": "0de8162a9e384545a0106046b57488a7",
@@ -61,6 +64,24 @@
       "label": "motu (comedic Hindi public, 22k uses)",
       "edge_voice": "hi-IN-MadhurNeural",
       "edge_rate": "-6%"
+    },
+    "adi": {
+      "fish_id": "0de8162a9e384545a0106046b57488a7",
+      "label": "Narration Hindi public (energetic guy)",
+      "edge_voice": "hi-IN-MadhurNeural",
+      "edge_rate": "+10%"
+    },
+    "monty": {
+      "fish_id": "6366ea69a97d41ada9eb855a64e56fba",
+      "label": "Bunty Hindi public (sarcastic friend)",
+      "edge_voice": "hi-IN-MadhurNeural",
+      "edge_rate": "+14%"
+    },
+    "desimummy": {
+      "fish_id": "4d7609058bd34213b1378b29efbde1f1",
+      "label": "Hindi female voice (stern desi mom)",
+      "edge_voice": "hi-IN-SwaraNeural",
+      "edge_rate": "+4%"
     }
   }
 }
