@@ -1,0 +1,326 @@
+name: RelateFiles Case 03 Full Documentary — Live Lip-Synced 3D Studio + Joshila Devanagari
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: "Branch"
+        type: string
+        default: "relatedfiles"
+      voice_id_override:
+        description: "Optional Fish Audio voice reference_id (defaults to Joshila Hindi Senpaispider 57d3b77e...)"
+        type: string
+        default: "57d3b77e5746448db5ef44e0b3dc22df"
+      samples:
+        description: "EEVEE render samples per animated Studio frame"
+        type: string
+        default: "8"
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  prepare:
+    name: "Prepare VO, Rhubarb LipSync, Forced Align & Studio v6 Blend"
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch }}
+
+      - name: Install Blender/GL libs, ffmpeg, xvfb, Python AI align + TTS
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            curl unzip xz-utils ffmpeg xvfb fonts-dejavu-core fonts-liberation \
+            libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 \
+            libsm6 libice6 libfontconfig1 libgl1 libegl1 libgl1-mesa-dri
+          python3 -m pip install -q --break-system-packages pillow numpy edge-tts
+          python3 -m pip install -q --break-system-packages torch --extra-index-url https://download.pytorch.org/whl/cpu
+          python3 -m pip install -q --break-system-packages stable-ts
+
+      - name: Cache Blender 5.2.6
+        id: cache-blender
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/blender-5.2.6
+          key: blender-linux-x64-5.2.6
+
+      - name: Download Blender 5.2.6
+        if: steps.cache-blender.outputs.cache-hit != 'true'
+        run: |
+          curl -fL --retry 3 -o "$RUNNER_TEMP/blender.tar.xz" \
+            "https://download.blender.org/release/Blender5.2/blender-5.2.6-linux-x64.tar.xz"
+          mkdir -p "$HOME/.local/blender-5.2.6"
+          tar -xf "$RUNNER_TEMP/blender.tar.xz" -C "$HOME/.local/blender-5.2.6" --strip-components=1
+          rm -f "$RUNNER_TEMP/blender.tar.xz"
+
+      - name: Cache MPFB2 Studio Packs
+        id: cache-mpfb
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.config/blender
+            ~/.cache/mpfb_packs
+          key: mpfb2-v2.0.18-blender-5.2.6-studio
+
+      - name: Install MPFB2 Studio Packs
+        if: steps.cache-mpfb.outputs.cache-hit != 'true'
+        run: |
+          python3 scripts/install_mpfb_packs.py --blender "$HOME/.local/blender-5.2.6/blender" --version 5.2 --profile studio
+
+      - name: Cache Rhubarb Lip Sync v1.14.0
+        id: cache-rhubarb
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/rhubarb
+          key: rhubarb-lip-sync-v1.14.0-linux-x64
+
+      - name: Download Rhubarb Lip Sync v1.14.0
+        if: steps.cache-rhubarb.outputs.cache-hit != 'true'
+        run: |
+          curl -fL --retry 3 -o "$RUNNER_TEMP/rhubarb.zip" \
+            "https://github.com/DanielSWolf/rhubarb-lip-sync/releases/download/v1.14.0/Rhubarb-Lip-Sync-1.14.0-Linux.zip"
+          mkdir -p "$HOME/.local/rhubarb"
+          unzip -oq "$RUNNER_TEMP/rhubarb.zip" -d "$RUNNER_TEMP/rh_unp"
+          RH_BIN="$(find "$RUNNER_TEMP/rh_unp" -type f -name rhubarb | head -n 1)"
+          cp -r "$(dirname "$RH_BIN")"/* "$HOME/.local/rhubarb/"
+          chmod +x "$HOME/.local/rhubarb/rhubarb"
+
+      - name: Build Joshila Pure Devanagari Single-Take VO + Forced Alignment
+        env:
+          FISH_AUDIO_API_KEY: ${{ secrets.FISH_AUDIO_API_KEY }}
+          VID: ${{ inputs.voice_id_override }}
+        run: |
+          mkdir -p out/ep03_audio
+          python3 episodes/ep03_eiffel_heist/build_ep03_storyboard.py \
+            --text-file episodes/ep03_eiffel_heist/script.txt \
+            --out-dir out/ep03_audio \
+            --voice-id "${VID:-57d3b77e5746448db5ef44e0b3dc22df}" \
+            --audio-file audio/vo_mix_ep03.m4a \
+            --fps 24
+          cat out/ep03_audio/meta.json
+
+      - name: Extract Full Phonetic Rhubarb Lip-Sync Cues
+        run: |
+          python3 scripts/lip_sync_rhubarb.py \
+            --audio out/ep03_audio/vo_ep03_single.mp3 \
+            --out-json out/ep03_audio/vo_ep03.rhubarb.json \
+            --recognizer phonetic
+
+      - name: Build Untouched Studio v6 Blend (with faceunits01 + Set A & Set B)
+        run: |
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a "$HOME/.local/blender-5.2.6/blender" -b \
+            --python-exit-code 1 \
+            --python studio/build_studio.py -- \
+            --out out/studio_v6 --mode blend_only --res-x 1280 --res-y 720 --samples 8 --fps 24 --duration 12.0
+          ls -lh out/studio_v6/relatefiles_studio.blend
+
+      - name: Upload Ep03 Prep Bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: ep03-prep-${{ github.run_id }}
+          path: |
+            out/ep03_audio
+            out/studio_v6/relatefiles_studio.blend
+          retention-days: 3
+
+  render-studio:
+    name: "Render Live Animated Studio Host Shot (${{ matrix.beat_idx }})"
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        beat_idx: [0, 1, 2, 3]
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch }}
+
+      - name: Install Blender GL libs, ffmpeg, xvfb
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            curl xz-utils ffmpeg xvfb \
+            libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 \
+            libsm6 libice6 libfontconfig1 libgl1 libegl1 libgl1-mesa-dri
+
+      - name: Cache Blender 5.2.6
+        id: cache-blender
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/blender-5.2.6
+          key: blender-linux-x64-5.2.6
+
+      - name: Download Blender 5.2.6 fallback
+        if: steps.cache-blender.outputs.cache-hit != 'true'
+        run: |
+          curl -fL --retry 3 -o "$RUNNER_TEMP/blender.tar.xz" \
+            "https://download.blender.org/release/Blender5.2/blender-5.2.6-linux-x64.tar.xz"
+          mkdir -p "$HOME/.local/blender-5.2.6"
+          tar -xf "$RUNNER_TEMP/blender.tar.xz" -C "$HOME/.local/blender-5.2.6" --strip-components=1
+          rm -f "$RUNNER_TEMP/blender.tar.xz"
+
+      - name: Download Prep Bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: ep03-prep-${{ github.run_id }}
+          path: prep
+
+      - name: Animate & Render Living Lip-Synced Studio Host Shot ${{ matrix.beat_idx }}
+        env:
+          SAMPLES: ${{ inputs.samples }}
+        run: |
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a "$HOME/.local/blender-5.2.6/blender" -b \
+            prep/studio_v6/relatefiles_studio.blend \
+            --python-exit-code 1 \
+            --python scripts/animate_studio_dialogue.py -- \
+            --props prep/ep03_audio/props_ep03.json \
+            --rhubarb-json prep/ep03_audio/vo_ep03.rhubarb.json \
+            --out-dir studio_shots \
+            --beat-idx "${{ matrix.beat_idx }}" \
+            --fps 24 --res-x 1280 --res-y 720 --samples "$SAMPLES"
+          ls -lh studio_shots/
+
+      - name: Upload Animated Studio Shot MP4
+        uses: actions/upload-artifact@v4
+        with:
+          name: ep03-studio-${{ github.run_id }}-${{ matrix.beat_idx }}
+          path: studio_shots/*.mp4
+          retention-days: 3
+
+  assemble:
+    name: "Assemble Full 16:9 Case 03 Documentary (Remotion + Dynamic Mix)"
+    needs: [prepare, render-studio]
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch }}
+
+      - name: Setup Node 22 + pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Chrome & ffmpeg deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            ffmpeg fonts-dejavu-core fonts-liberation \
+            libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 \
+            libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64 libpango-1.0-0 libcairo2
+          python3 -m pip install -q --break-system-packages pillow numpy
+
+      - name: Download Prep & All Animated Studio Shots
+        run: mkdir -p prep remotion-v4/public/studio remotion-v4/public/photos remotion-v4/public/bgs remotion-v4/public/broll remotion-v4/public/audio
+      - uses: actions/download-artifact@v4
+        with:
+          name: ep03-prep-${{ github.run_id }}
+          path: prep
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ep03-studio-${{ github.run_id }}-*
+          merge-multiple: true
+          path: remotion-v4/public/studio
+
+      - name: Fetch CC0 BGs, BGM, Pro SFX, Wikimedia Historical Photos & Archive B-Roll
+        run: |
+          python3 scripts/fetch_creator_backgrounds.py --out assets/creator_backgrounds || true
+          python3 scripts/build_bgm_pack.py --out assets/bgm_pack
+          python3 scripts/build_pro_sfx.py --out assets/sfx_pro
+          python3 scripts/fetch_topic_photos.py --queries episodes/ep03_eiffel_heist/photos.json --out assets/ep03_photos
+          python3 scripts/fetch_archive_broll.py --out assets/broll_ep03 --res-x 1280 --res-y 720 --fps 24 || true
+          python3 - <<'PY'
+          import json, os, shutil, subprocess
+          from PIL import Image
+          man = json.load(open("assets/ep03_photos/photo_manifest.json"))
+          first_ok = None
+          for k, v in man.items():
+              p = v["path"]
+              if os.path.isfile(p):
+                  dst = f"remotion-v4/public/photos/{k}.jpg"
+                  Image.open(p).convert("RGB").save(dst, "JPEG", quality=90)
+                  if not first_ok: first_ok = dst
+          q = json.load(open("episodes/ep03_eiffel_heist/photos.json"))
+          fb = "remotion-v4/public/photos/eiffel_tower.jpg" if os.path.isfile("remotion-v4/public/photos/eiffel_tower.jpg") else first_ok
+          for k in q:
+              dst = f"remotion-v4/public/photos/{k}.jpg"
+              if not os.path.isfile(dst) and fb:
+                  shutil.copy2(fb, dst)
+          for src_bg in ["bg_deep_wood.jpg", "bg_newsprint.jpg", "bg_cream_graph.jpg"]:
+              sp = os.path.join("assets/creator_backgrounds", src_bg)
+              if os.path.isfile(sp):
+                  shutil.copy2(sp, f"remotion-v4/public/bgs/{src_bg}")
+          PY
+          cp assets/broll_ep03/*.mp4 remotion-v4/public/broll/ 2>/dev/null || true
+          if [ ! -f remotion-v4/public/broll/broll_newyork_vintage.mp4 ]; then
+            ffmpeg -y -v error -loop 1 -i remotion-v4/public/photos/eiffel_tower.jpg -t 10 -vf "scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,zoompan=z='min(zoom+0.0012,1.15)':d=240:s=1280x720:fps=24,hue=s=0.15,format=yuv420p" -c:v libx264 -preset veryfast -crf 18 -an remotion-v4/public/broll/broll_newyork_vintage.mp4
+          fi
+
+      - name: Master Audio Mix (-14 LUFS Ducking + Foley SFX)
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess
+          vo = "prep/ep03_audio/vo_ep03_single.mp3"
+          dur = float(subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1",vo],text=True).strip())
+          plan = json.load(open("prep/ep03_audio/sfx_plan_ep03.json"))
+          bgm = "assets/bgm_pack/dark_mystery_drone.wav"
+          inputs = ["-i", vo]
+          idx, fc, labels = 1, [], ["[0:a]"]
+          if os.path.isfile(bgm):
+              inputs += ["-stream_loop", "-1", "-i", bgm]
+              fc.append(f"[{idx}:a]volume=0.12[bgmr];[bgmr][0:a]sidechaincompress=threshold=0.04:ratio=6:attack=80:release=420[bgmd]")
+              labels.append("[bgmd]")
+              idx += 1
+          for ev in plan:
+              sp = os.path.join("assets/sfx_pro", ev["sfx"])
+              if os.path.isfile(sp) and 0 <= ev["t"] < dur:
+                  inputs += ["-i", sp]
+                  ms = int(round(ev["t"] * 1000))
+                  fc.append(f"[{idx}:a]volume={ev['vol']:.2f},adelay={ms}|{ms}[s{idx}]")
+                  labels.append(f"[s{idx}]")
+                  idx += 1
+          fc.append(f"{''.join(labels)}amix=inputs={len(labels)}:duration=first:dropout_transition=2,loudnorm=I=-14:TP=-1.5:LRA=11[aout]")
+          subprocess.check_call(["ffmpeg","-y","-v","error",*inputs,"-filter_complex",";".join(fc),"-map","[aout]","-t",f"{dur:.3f}","-c:a","aac","-b:a","192k","remotion-v4/public/audio/vo_mix_ep03.m4a"])
+          print("[AUDIO MIX EP03 OK]", dur)
+          PY
+
+      - name: Render Full 16:9 Case 03 Documentary (Remotion + Live Animated Studio Shots!)
+        working-directory: remotion-v4
+        run: |
+          pnpm install --no-frozen-lockfile
+          npx remotion browser ensure
+          mkdir -p ../out/ep03_final
+          npx remotion render src/index.ts TeslaPart1V4 "../out/ep03_final/relatefiles_ep03_eiffel_heist.mp4" \
+            --props="../prep/ep03_audio/props_ep03.json" \
+            --codec=h264 --crf=19 --concurrency=2
+          DUR="$(ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 ../out/ep03_final/relatefiles_ep03_eiffel_heist.mp4)"
+          FPS_S="$(python3 -c "print(f'{max(0.03, 16.0 / max(1.0, float($DUR))):.4f}')")"
+          ffmpeg -y -v error -i ../out/ep03_final/relatefiles_ep03_eiffel_heist.mp4 \
+            -vf "fps=${FPS_S},scale=480:-1,tile=4x4:margin=6:padding=6:color=0x161616" \
+            -frames:v 1 -q:v 2 ../out/ep03_final/ep03_contact_sheet.jpg
+          ls -lh ../out/ep03_final/
+
+      - name: Upload Final Case 03 Documentary + Studio Host Preview Sheet
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatefiles-ep03-eiffel-${{ github.run_id }}
+          path: |
+            out/ep03_final/relatefiles_ep03_eiffel_heist.mp4
+            out/ep03_final/ep03_contact_sheet.jpg
+            prep/ep03_audio/meta.json
+            prep/ep03_audio/props_ep03.json
+          retention-days: 14
