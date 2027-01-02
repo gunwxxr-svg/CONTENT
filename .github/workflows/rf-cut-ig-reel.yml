@@ -32,7 +32,7 @@ jobs:
       - name: Install rclone, ffmpeg & Pillow Raqm
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends rclone ffmpeg libraqm2 libraqm-dev
+          sudo apt-get install -y -qq --no-install-recommends rclone ffmpeg libraqm0 libfribidi0 libharfbuzz0b
           python3 -m pip install -q --break-system-packages pillow
 
       - name: Configure rclone
