@@ -133,11 +133,12 @@ def clear_rig_and_shape_anim(rig, body):
         body.data.shape_keys.animation_data.action = None
 
 
-def animate_and_render_beat(beat_idx: int, beat: dict, cues: list, out_dir: str, fps: int, res_x: int, res_y: int, samples: int):
+def animate_and_render_beat(beat_idx: int, beat: dict, cues: list, out_dir: str, fps: int, res_x: int, res_y: int, samples: int, shard_idx: int = 0, num_shards: int = 1):
     props = beat.get("props") or {}
     cam_name = props.get("cam") or "Cam_A_Desk_Front"
     vrel = props.get("videoFile") or f"studio/host_shot_{beat_idx:02d}.mp4"
-    out_mp4 = os.path.join(out_dir, os.path.basename(vrel))
+    stem, ext = os.path.splitext(os.path.basename(vrel))
+    out_mp4 = os.path.join(out_dir, f"{stem}_s{shard_idx:02d}{ext}" if num_shards > 1 else f"{stem}{ext}")
     t0 = float(beat["startSec"])
     t1 = float(beat["endSec"])
     dur = max(1.2, t1 - t0 + 0.35)  # slight pad covers transition crossfade cleanly
@@ -152,6 +153,25 @@ def animate_and_render_beat(beat_idx: int, beat: dict, cues: list, out_dir: str,
     body = bpy.data.objects.get("Host_Couch_Body" if is_couch else "Host_Desk_Body")
     if not rig or not body:
         raise SystemExit(f"Missing rig/body for {cam_name}")
+
+    # Hide inactive Studio Set & second MPFB2 rig completely to avoid wasting 50%+ shadow/mesh CPU cost
+    off_prefixes = ("SetA_", "Host_Desk") if is_couch else ("SetB_", "Host_Couch")
+    on_prefixes = ("SetB_", "Host_Couch") if is_couch else ("SetA_", "Host_Desk")
+    for obj in bpy.data.objects:
+        if obj.name.startswith(off_prefixes):
+            obj.hide_render = True
+            obj.hide_viewport = True
+            if obj.type == "LIGHT" and hasattr(obj.data, "use_shadow"):
+                obj.data.use_shadow = False
+        elif obj.name.startswith(on_prefixes):
+            obj.hide_render = False
+            obj.hide_viewport = False
+            if obj is not body:
+                for mod in obj.modifiers:
+                    if mod.type == "SUBSURF":
+                        mod.render_levels = 0
+        if obj.type == "CAMERA" and hasattr(obj.data, "dof"):
+            obj.data.dof.use_dof = False
 
     clear_rig_and_shape_anim(rig, body)
     if not rig.animation_data:
@@ -227,9 +247,16 @@ def animate_and_render_beat(beat_idx: int, beat: dict, cues: list, out_dir: str,
                 kb.keyframe_insert("value", frame=fe - 1)
         local_cues += 1
 
+    chunk = max(1, (n_frames + num_shards - 1) // num_shards) if num_shards > 1 else n_frames
+    f_start = shard_idx * chunk + 1 if num_shards > 1 else 1
+    f_end = min(n_frames, f_start + chunk - 1) if num_shards > 1 else n_frames
+    if f_start > f_end:
+        print(f"[STUDIO SHARD SKIP] beat={beat_idx} shard={shard_idx}/{num_shards} empty range {f_start}..{f_end}", flush=True)
+        return
+
     scn.camera = cam
-    scn.frame_start = 1
-    scn.frame_end = n_frames
+    scn.frame_start = f_start
+    scn.frame_end = f_end
     scn.render.fps = fps
     scn.render.resolution_x = res_x
     scn.render.resolution_y = res_y
@@ -240,22 +267,28 @@ def animate_and_render_beat(beat_idx: int, beat: dict, cues: list, out_dir: str,
             break
         except Exception:
             pass
-    if hasattr(scn, "eevee") and hasattr(scn.eevee, "taa_render_samples"):
-        scn.eevee.taa_render_samples = samples
-    if hasattr(scn, "eevee") and hasattr(scn.eevee, "use_raytracing"):
-        scn.eevee.use_raytracing = False
+    if hasattr(scn, "eevee"):
+        for k, v in (
+            ("taa_render_samples", samples),
+            ("use_raytracing", False),
+            ("shadow_ray_count", 1),
+            ("shadow_step_count", 3),
+            ("use_jitter_shadows", False),
+        ):
+            if hasattr(scn.eevee, k):
+                setattr(scn.eevee, k, v)
 
     os.makedirs(out_dir, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix=f"rf_shot_{beat_idx:02d}_") as td:
+    with tempfile.TemporaryDirectory(prefix=f"rf_shot_{beat_idx:02d}_s{shard_idx:02d}_") as td:
         scn.render.image_settings.file_format = "PNG"
         scn.render.image_settings.color_mode = "RGB"
         scn.render.image_settings.compression = 15
         scn.render.filepath = os.path.join(td, "f_")
-        print(f"[STUDIO LIVE] beat={beat_idx} cam={cam_name} f1..{n_frames} ({dur:.2f}s) cues={local_cues}", flush=True)
+        print(f"[STUDIO LIVE] beat={beat_idx} shard={shard_idx}/{num_shards} cam={cam_name} f{f_start}..{f_end}/{n_frames} ({dur:.2f}s) cues={local_cues}", flush=True)
         bpy.ops.render.render(animation=True)
         subprocess.check_call([
             "ffmpeg", "-y", "-v", "error",
-            "-framerate", str(fps), "-start_number", "1", "-i", os.path.join(td, "f_%04d.png"),
+            "-framerate", str(fps), "-start_number", str(f_start), "-i", os.path.join(td, "f_%04d.png"),
             "-c:v", "libx264", "-preset", "medium", "-crf", "17", "-pix_fmt", "yuv420p", "-an", out_mp4,
         ])
     print(f"[STUDIO LIVE DONE] -> {out_mp4} ({os.path.getsize(out_mp4)/1024/1024:.2f} MB)", flush=True)
@@ -268,10 +301,12 @@ def main():
     p.add_argument("--rhubarb-json", required=True)
     p.add_argument("--out-dir", required=True)
     p.add_argument("--beat-idx", type=int, default=-1, help="-1 renders all studio beats sequentially")
-    p.add_argument("--fps", type=int, default=24)
-    p.add_argument("--res-x", type=int, default=1280)
-    p.add_argument("--res-y", type=int, default=720)
-    p.add_argument("--samples", type=int, default=8)
+    p.add_argument("--shard-idx", type=int, default=0)
+    p.add_argument("--num-shards", type=int, default=1)
+    p.add_argument("--fps", type=int, default=20)
+    p.add_argument("--res-x", type=int, default=960)
+    p.add_argument("--res-y", type=int, default=540)
+    p.add_argument("--samples", type=int, default=4)
     args = p.parse_args(argv)
 
     props = json.load(open(args.props, "r", encoding="utf-8"))
@@ -282,7 +317,11 @@ def main():
     indices = [args.beat_idx] if args.beat_idx >= 0 else list(range(len(beats)))
     for idx in indices:
         if 0 <= idx < len(beats):
-            animate_and_render_beat(idx, beats[idx], cues, args.out_dir, args.fps, args.res_x, args.res_y, args.samples)
+            animate_and_render_beat(
+                idx, beats[idx], cues, args.out_dir,
+                args.fps, args.res_x, args.res_y, args.samples,
+                args.shard_idx, args.num_shards,
+            )
 
 
 if __name__ == "__main__":
