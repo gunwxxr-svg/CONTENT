@@ -250,15 +250,15 @@ ZC = 1.15
 MX = 0.24  # macro zone offset on right edge of desk mat, out of Subject torso!
 MY = -0.18
 
-mat_head_shell = make_mat("CraniumShell", (0.78, 0.56, 0.44), rough=0.45, alpha=0.22, coat=0.4)
-mat_palate = make_mat("PalateTissue", (0.86, 0.38, 0.42), rough=0.48, noise_scale=34.0, bump_str=0.08)
-mat_bone_cut = make_mat("SkullCutBone", (0.92, 0.88, 0.78), rough=0.40, alpha=0.55)
-mat_vessel = make_mat("PalatineArtery", (0.88, 0.08, 0.12), rough=0.28, emit=(0.95, 0.12, 0.14), emit_str=0.6, coat=0.8)
-mat_nerve = make_mat("TrigeminalNerve", (0.98, 0.72, 0.10), rough=0.22, emit=(1.0, 0.68, 0.08), emit_str=2.4)
-mat_pulse = make_mat("NervePulse", (0.20, 0.95, 1.0), rough=0.05, emit=(0.25, 0.98, 1.0), emit_str=11.0)
-mat_ice = make_mat("IcyColdDrop", (0.38, 0.92, 1.0), rough=0.08, alpha=0.86, emit=(0.22, 0.86, 1.0), emit_str=2.2)
-mat_pain_lobe = make_mat("BrainPainZone", (0.98, 0.28, 0.10), rough=0.35, alpha=0.68, emit=(1.0, 0.22, 0.06), emit_str=1.2)
-mat_tongue = make_mat("WarmTongue", (0.92, 0.32, 0.38), rough=0.38, emit=(0.95, 0.38, 0.18), emit_str=0.4, coat=0.6)
+mat_head_shell = make_mat("CraniumShell", (0.72, 0.50, 0.40), rough=0.45, alpha=0.11, coat=0.3)
+mat_palate = make_mat("PalateTissue", (0.72, 0.24, 0.28), rough=0.52, noise_scale=34.0, bump_str=0.08)
+mat_bone_cut = make_mat("SkullCutBone", (0.88, 0.84, 0.72), rough=0.42, alpha=0.45)
+mat_vessel = make_mat("PalatineArtery", (0.78, 0.03, 0.06), rough=0.25, emit=(0.95, 0.05, 0.08), emit_str=0.8, coat=0.8)
+mat_nerve = make_mat("TrigeminalNerve", (0.98, 0.65, 0.05), rough=0.22, emit=(1.0, 0.58, 0.04), emit_str=2.8)
+mat_pulse = make_mat("NervePulse", (0.10, 0.92, 1.0), rough=0.05, emit=(0.15, 0.96, 1.0), emit_str=12.0)
+mat_ice = make_mat("IcyColdDrop", (0.28, 0.88, 1.0), rough=0.08, alpha=0.88, emit=(0.18, 0.80, 1.0), emit_str=2.4)
+mat_pain_lobe = make_mat("BrainPainZone", (0.92, 0.18, 0.06), rough=0.35, alpha=0.78, emit=(0.98, 0.16, 0.04), emit_str=1.6)
+mat_tongue = make_mat("WarmTongue", (0.85, 0.24, 0.30), rough=0.40, emit=(0.92, 0.28, 0.12), emit_str=0.5, coat=0.6)
 
 # Room & Cozy Table Setup
 bpy.ops.mesh.primitive_cube_add(size=1, location=(0, -0.02, 0.78)); dsk = bpy.context.active_object; dsk.scale = (2.6, 1.05, 0.08); dsk.data.materials.append(mat_desk)
@@ -279,9 +279,9 @@ def add_area(name, loc, tgt_p, energy, size, col):
     lo.rotation_euler = (Vector(tgt_p) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
 
 
-add_area("KeyLight", (-0.95, -1.15, 1.85), (0, 0.1, 1.10), 46.0, 1.0, (1.0, 0.94, 0.86))
-add_area("CoolIceRim", (0.85, 0.60, 1.55), (0, 0.0, 1.05), 32.0, 0.9, (0.28, 0.84, 1.0))
-add_area("MacroSpot", (MX - 0.18, MY - 0.35, ZC + 0.12), (MX, MY, ZC), 14.0, 0.35, (1.0, 0.96, 0.92))
+add_area("KeyLight", (-0.95, -1.15, 1.85), (0, 0.1, 1.10), 42.0, 1.0, (1.0, 0.94, 0.86))
+add_area("CoolIceRim", (0.85, 0.60, 1.55), (0, 0.0, 1.05), 26.0, 0.9, (0.24, 0.82, 1.0))
+add_area("MacroSpot", (MX - 0.18, MY - 0.35, ZC + 0.12), (MX, MY, ZC), 5.0, 0.35, (0.95, 0.92, 0.88))
 
 # Build Detailed Cranial/Palate Anatomical Cutaway Model (kept hidden during wide open/close, revealed cleanly during macro Beat 1..5!)
 macro_objs = []
@@ -372,7 +372,7 @@ tongue.location = (MX + 0.012, MY - 0.026, ZC - 0.068); tongue.keyframe_insert("
 for mo in macro_objs:
     key_vis(mo, 1, False)
     key_vis(mo, F(f1_s - 0.15), True)
-    key_vis(mo, F(f5_e - 0.75), False)
+    key_vis(mo, F(f5_s + 1.8), False)
 
 # TRACK_TO Multi-Angle Camera: Cafe Subject + Cup -> Dive Into Palate Cutaway -> Pull Out To Forehead Relief!
 cam_data = bpy.data.cameras.new("MainCam")
