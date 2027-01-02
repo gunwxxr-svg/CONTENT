@@ -1,0 +1,61 @@
+name: Cloud Artifact to Drive Sync
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Source GitHub Actions run ID"
+        required: true
+        type: string
+      artifact_name:
+        description: "Artifact name"
+        required: true
+        type: string
+      file_glob:
+        description: "Source file inside artifact"
+        required: true
+        type: string
+      drive_dest:
+        description: "Destination gdrive:... path"
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Install rclone
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends rclone
+
+      - name: Configure rclone from secret
+        env:
+          RCLONE_CONF_B64: ${{ secrets.RCLONE_CONF_B64 }}
+        run: |
+          mkdir -p "${RUNNER_TEMP}/rc"
+          printf '%s' "$RCLONE_CONF_B64" | base64 -d > "${RUNNER_TEMP}/rc/rclone.conf"
+          chmod 600 "${RUNNER_TEMP}/rc/rclone.conf"
+          echo "RCLONE_CONFIG=${RUNNER_TEMP}/rc/rclone.conf" >> "$GITHUB_ENV"
+
+      - name: Download artifact from workflow run
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ inputs.run_id }}
+          name: ${{ inputs.artifact_name }}
+          path: dl
+
+      - name: Upload file cleanly to Google Drive
+        env:
+          GLOB: ${{ inputs.file_glob }}
+          DEST: ${{ inputs.drive_dest }}
+        run: |
+          SRC=$(find dl -type f -name "$GLOB" | head -n 1)
+          test -n "$SRC"
+          ls -lh "$SRC"
+          rclone copyto "$SRC" "$DEST"
+          rclone lsl "$(dirname "$DEST")/" || true
