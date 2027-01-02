@@ -15,9 +15,9 @@ on:
         type: boolean
         default: false
       max_yt_per_day:
-        description: "Safety cap on YouTube uploads per quota day (max 5 recommended inside 10k quota)"
+        description: "Safety cap on YouTube uploads per quota day (max 6 fits 9,900/10k units with thumbs)"
         type: string
-        default: "5"
+        default: "6"
 
 permissions:
   contents: read

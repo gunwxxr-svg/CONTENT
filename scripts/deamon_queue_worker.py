@@ -16,8 +16,8 @@ import urllib.parse
 import urllib.request
 
 QUEUE_ROOT = os.environ.get("DEAMON_QUEUE_ROOT", "gdrive:DEAMON/launch_queue")
-MAX_YT_PER_DAY = int(os.environ.get("MAX_YT_PER_DAY", "5"))
-MAX_YT_UNITS_PER_DAY = int(os.environ.get("MAX_YT_UNITS_PER_DAY", "8400"))
+MAX_YT_PER_DAY = int(os.environ.get("MAX_YT_PER_DAY", "6"))
+MAX_YT_UNITS_PER_DAY = int(os.environ.get("MAX_YT_UNITS_PER_DAY", "9900"))
 DRY_RUN = os.environ.get("DRY_RUN", "false").lower() in ("1", "true", "yes")
 UP_SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "deamon_upload.py")
 
