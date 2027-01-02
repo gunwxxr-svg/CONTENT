@@ -28,19 +28,28 @@ export const OpeningTitleScene: React.FC<{kicker: string; title: string; subtitl
   );
 };
 
-// 2. REAL moving V1 3D Studio v6 clip (holds entire first-person thought cleanly!)
-export const StudioHostScene: React.FC<{label?: string; zoomStart?: number; zoomEnd?: number}> = ({zoomStart = 1.0, zoomEnd = 1.045}) => {
+// 2. REAL animated 3D Studio v6 shot (bespoke Rhubarb lip-synced + mocap gesture clip when videoFile is set!)
+export const StudioHostScene: React.FC<{videoFile?: string; label?: string; zoomStart?: number; zoomEnd?: number}> = ({videoFile, zoomStart = 1.0, zoomEnd = 1.03}) => {
   const frame = useCurrentFrame();
-  const zoom = interpolate(frame, [0, 260], [zoomStart, zoomEnd], {extrapolateRight: "clamp"});
+  const zoom = interpolate(frame, [0, 360], [zoomStart, zoomEnd], {extrapolateRight: "clamp"});
+  const src = staticFile(videoFile || "studio/v1_studio_pingpong.mp4");
   return (
     <AbsoluteFill style={{backgroundColor: "#141210"}}>
-      <Loop durationInFrames={160}>
+      {videoFile ? (
         <OffthreadVideo
-          src={staticFile("studio/v1_studio_pingpong.mp4")}
+          src={src}
           style={{width: "100%", height: "100%", objectFit: "cover", transform: `scale(${zoom})`}}
           muted
         />
-      </Loop>
+      ) : (
+        <Loop durationInFrames={160}>
+          <OffthreadVideo
+            src={src}
+            style={{width: "100%", height: "100%", objectFit: "cover", transform: `scale(${zoom})`}}
+            muted
+          />
+        </Loop>
+      )}
       <Vignette strength={0.38} />
     </AbsoluteFill>
   );
