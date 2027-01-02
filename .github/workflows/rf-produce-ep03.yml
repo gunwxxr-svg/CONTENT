@@ -14,7 +14,7 @@ on:
       samples:
         description: "EEVEE render samples per animated Studio frame"
         type: string
-        default: "8"
+        default: "4"
 
 permissions:
   contents: read
@@ -101,7 +101,7 @@ jobs:
             --out-dir out/ep03_audio \
             --voice-id "${VID:-57d3b77e5746448db5ef44e0b3dc22df}" \
             --audio-file audio/vo_mix_ep03.m4a \
-            --fps 24
+            --fps 20
           cat out/ep03_audio/meta.json
 
       - name: Extract Full Phonetic Rhubarb Lip-Sync Cues
@@ -116,7 +116,7 @@ jobs:
           LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a "$HOME/.local/blender-5.2.6/blender" -b \
             --python-exit-code 1 \
             --python studio/build_studio.py -- \
-            --out out/studio_v6 --mode blend_only --res-x 1280 --res-y 720 --samples 8 --fps 24 --duration 12.0
+            --out out/studio_v6 --mode blend_only --res-x 960 --res-y 540 --samples 4 --fps 20 --duration 12.0
           ls -lh out/studio_v6/relatefiles_studio.blend
 
       - name: Upload Ep03 Prep Bundle
@@ -129,7 +129,7 @@ jobs:
           retention-days: 3
 
   render-studio:
-    name: "Render Live Animated Studio Host Shot (${{ matrix.beat_idx }})"
+    name: "Render Live Studio Host (Shot ${{ matrix.beat_idx }} · Part ${{ matrix.shard_idx }})"
     needs: prepare
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -137,6 +137,7 @@ jobs:
       fail-fast: false
       matrix:
         beat_idx: [0, 1, 2, 3]
+        shard_idx: [0, 1, 2, 3]
 
     steps:
       - uses: actions/checkout@v4
@@ -173,7 +174,7 @@ jobs:
           name: ep03-prep-${{ github.run_id }}
           path: prep
 
-      - name: Animate & Render Living Lip-Synced Studio Host Shot ${{ matrix.beat_idx }}
+      - name: Animate & Render Studio Shot ${{ matrix.beat_idx }} Part ${{ matrix.shard_idx }}
         env:
           SAMPLES: ${{ inputs.samples }}
         run: |
@@ -185,13 +186,14 @@ jobs:
             --rhubarb-json prep/ep03_audio/vo_ep03.rhubarb.json \
             --out-dir studio_shots \
             --beat-idx "${{ matrix.beat_idx }}" \
-            --fps 24 --res-x 1280 --res-y 720 --samples "$SAMPLES"
+            --shard-idx "${{ matrix.shard_idx }}" --num-shards 4 \
+            --fps 20 --res-x 960 --res-y 540 --samples "$SAMPLES"
           ls -lh studio_shots/
 
-      - name: Upload Animated Studio Shot MP4
+      - name: Upload Animated Studio Shot Part MP4
         uses: actions/upload-artifact@v4
         with:
-          name: ep03-studio-${{ github.run_id }}-${{ matrix.beat_idx }}
+          name: ep03-studio-${{ github.run_id }}-${{ matrix.beat_idx }}-${{ matrix.shard_idx }}
           path: studio_shots/*.mp4
           retention-days: 3
 
@@ -235,6 +237,25 @@ jobs:
           pattern: ep03-studio-${{ github.run_id }}-*
           merge-multiple: true
           path: remotion-v4/public/studio
+      - name: Concat Sharded Studio Shot Parts cleanly into host_shot_00..03.mp4
+        run: |
+          python3 - <<'PY'
+          import glob, os, subprocess
+          sdir = "remotion-v4/public/studio"
+          for idx in range(4):
+              parts = sorted(glob.glob(f"{sdir}/host_shot_{idx:02d}_s*.mp4"))
+              assert parts, f"No studio parts found for host_shot_{idx:02d}"
+              lst = f"{sdir}/concat_{idx:02d}.txt"
+              with open(lst, "w") as f:
+                  for p in parts:
+                      f.write(f"file '{os.path.abspath(p)}'\n")
+              out = f"{sdir}/host_shot_{idx:02d}.mp4"
+              subprocess.check_call(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", out])
+              for p in parts:
+                  os.remove(p)
+              os.remove(lst)
+              print(f"[CONCAT STUDIO] {out} ({os.path.getsize(out)/1024/1024:.2f} MB) from {len(parts)} shards")
+          PY
 
       - name: Fetch CC0 BGs, BGM, Pro SFX, Wikimedia Historical Photos & Archive B-Roll
         run: |
@@ -242,7 +263,7 @@ jobs:
           python3 scripts/build_bgm_pack.py --out assets/bgm_pack
           python3 scripts/build_pro_sfx.py --out assets/sfx_pro
           python3 scripts/fetch_topic_photos.py --queries episodes/ep03_eiffel_heist/photos.json --out assets/ep03_photos
-          python3 scripts/fetch_archive_broll.py --out assets/broll_ep03 --res-x 1280 --res-y 720 --fps 24 || true
+          python3 scripts/fetch_archive_broll.py --out assets/broll_ep03 --res-x 1280 --res-y 720 --fps 20 || true
           python3 - <<'PY'
           import json, os, shutil, subprocess
           from PIL import Image
@@ -267,7 +288,7 @@ jobs:
           PY
           cp assets/broll_ep03/*.mp4 remotion-v4/public/broll/ 2>/dev/null || true
           if [ ! -f remotion-v4/public/broll/broll_newyork_vintage.mp4 ]; then
-            ffmpeg -y -v error -loop 1 -i remotion-v4/public/photos/eiffel_tower.jpg -t 10 -vf "scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,zoompan=z='min(zoom+0.0012,1.15)':d=240:s=1280x720:fps=24,hue=s=0.15,format=yuv420p" -c:v libx264 -preset veryfast -crf 18 -an remotion-v4/public/broll/broll_newyork_vintage.mp4
+            ffmpeg -y -v error -loop 1 -i remotion-v4/public/photos/eiffel_tower.jpg -t 10 -vf "scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,zoompan=z='min(zoom+0.0012,1.15)':d=200:s=1280x720:fps=20,hue=s=0.15,format=yuv420p" -c:v libx264 -preset veryfast -crf 18 -an remotion-v4/public/broll/broll_newyork_vintage.mp4
           fi
 
       - name: Master Audio Mix (-14 LUFS Ducking + Foley SFX)
