@@ -1,0 +1,120 @@
+name: RelateFiles — 9:16 IG Reel Cut From Master Documentary
+
+on:
+  workflow_dispatch:
+    inputs:
+      drive_src:
+        description: "Source 16:9 Drive video"
+        default: "gdrive:DEAMON/relatefiles/ready_ep03/relatefiles_ep03_eiffel_heist.mp4"
+        type: string
+      drive_out_mp4:
+        description: "Destination 9:16 Drive MP4"
+        default: "gdrive:DEAMON/therelatefiles/ready_ep03/rf_ep03_eiffel_reel_ig.mp4"
+        type: string
+      drive_out_cover:
+        description: "Destination 1080x1920 Drive cover JPG"
+        default: "gdrive:DEAMON/therelatefiles/ready_ep03/rf_ep03_eiffel_reel_cover.jpg"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  cut-reel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout relatedfiles for Khand/Anton fonts
+        uses: actions/checkout@v4
+        with:
+          ref: relatedfiles
+
+      - name: Install rclone, ffmpeg & Pillow Raqm
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends rclone ffmpeg libraqm2 libraqm-dev
+          python3 -m pip install -q --break-system-packages pillow
+
+      - name: Configure rclone
+        env:
+          RCLONE_CONF_B64: ${{ secrets.RCLONE_CONF_B64 }}
+        run: |
+          mkdir -p "${RUNNER_TEMP}/rc"
+          printf '%s' "$RCLONE_CONF_B64" | base64 -d > "${RUNNER_TEMP}/rc/rclone.conf"
+          chmod 600 "${RUNNER_TEMP}/rc/rclone.conf"
+          echo "RCLONE_CONFIG=${RUNNER_TEMP}/rc/rclone.conf" >> "$GITHUB_ENV"
+
+      - name: Download 16:9 master & render 9:16 Reel + Cover
+        env:
+          SRC: ${{ inputs.drive_src }}
+          OUT_MP4: ${{ inputs.drive_out_mp4 }}
+          OUT_COV: ${{ inputs.drive_out_cover }}
+        run: |
+          mkdir -p out
+          rclone copyto "$SRC" out/master.mp4
+          # Extract 0:01..0:49 (Intro + Studio Host + Fake Money Box + Newspaper Opportunity)
+          # + 2:34..3:14 (Silence Round Two Studio Host + Sold A Second Time + Al Capone teaser -> 88s reel)
+          ffmpeg -y -v error -ss 00:00:01.2 -t 48 -i out/master.mp4 -c:v libx264 -preset fast -crf 18 -c:a aac -b:a 192k out/p1.mp4
+          ffmpeg -y -v error -ss 00:02:34.8 -t 36 -i out/master.mp4 -c:v libx264 -preset fast -crf 18 -c:a aac -b:a 192k out/p2.mp4
+          printf "file '%s'\nfile '%s'\n" "$(pwd)/out/p1.mp4" "$(pwd)/out/p2.mp4" > out/list.txt
+          ffmpeg -y -v error -f concat -safe 0 -i out/list.txt -af "afade=t=out:st=81:d=2.5" -c:v copy -c:a aac -b:a 192k out/cut_16x9.mp4
+
+          # Build tactile dark-walnut 1080x1920 background canvas with crisp Khand + Anton typography
+          python3 - <<'PY'
+          import os, subprocess
+          from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont
+
+          khand = "scripts/fonts/Khand-Bold.ttf"
+          anton = "scripts/fonts/Anton-Regular.ttf"
+          pop   = "scripts/fonts/Poppins-ExtraBold.ttf"
+
+          W, H = 1080, 1920
+          bg = Image.new("RGB", (W, H), (24, 18, 14))
+          d = ImageDraw.Draw(bg)
+          for y in range(H):
+              v = int(16 + 14 * (1 - abs(y / H - 0.5) * 2))
+              d.line((0, y, W, y), fill=(v + 12, v + 5, v + 1))
+          # Crimson editorial top & bottom framing accent lines
+          d.rectangle((64, 644, 1016, 1184), outline=(220, 48, 36), width=5)
+
+          f_kicker = ImageFont.truetype(pop, 32)
+          f_eng    = ImageFont.truetype(anton, 92)
+          f_hin    = ImageFont.truetype(khand, 96)
+          f_cta    = ImageFont.truetype(khand, 56)
+
+          d.text((W // 2, 235), "RELATE FILES · CASE 03", font=f_kicker, fill=(220, 62, 46), anchor="mm")
+          d.text((W // 2, 335), "EIFFEL TOWER", font=f_eng, fill=(248, 198, 66), anchor="mm")
+          d.text((W // 2, 465), "2 बार बेच दिया?!", font=f_hin, fill=(255, 255, 255), anchor="mm")
+
+          d.text((W // 2, 1345), "1925 का सबसे बड़ा असली स्कैम", font=f_cta, fill=(245, 228, 196), anchor="mm")
+          d.rounded_rectangle((170, 1420, W - 170, 1505), radius=14, fill=(208, 34, 28), outline=(255, 224, 150), width=3)
+          d.text((W // 2, 1463), "FULL CASE ON YOUTUBE · RELATE FILES", font=ImageFont.truetype(anton, 38), fill=(255, 248, 230), anchor="mm")
+          bg.save("out/canvas.png")
+
+          # Build crisp 1080x1920 IG cover with Studio + Newspaper hero frame embedded cleanly
+          subprocess.check_call(["ffmpeg", "-y", "-v", "error", "-ss", "5", "-i", "out/cut_16x9.mp4", "-frames:v", "1", "out/hero.png"])
+          hero = ImageEnhance.Contrast(Image.open("out/hero.png").convert("RGB")).enhance(1.12).resize((940, 528), Image.Resampling.LANCZOS)
+          cov = bg.copy()
+          cov.paste(hero, (70, 650))
+          cov.save("out/ig_cover.jpg", quality=93)
+          PY
+
+          ffmpeg -y -v error -loop 1 -i out/canvas.png -i out/cut_16x9.mp4 \
+            -filter_complex "[1:v]scale=940:528:flags=lanczos[fg];[0:v][fg]overlay=70:650:shortest=1,format=yuv420p[v]" \
+            -map "[v]" -map "1:a" -c:v libx264 -preset fast -crf 19 -c:a copy -movflags +faststart out/rf_ep03_eiffel_reel_ig.mp4
+
+          # Contact sheet for QA
+          ffmpeg -y -v error -i out/rf_ep03_eiffel_reel_ig.mp4 -vf "fps=0.14,scale=360:-1,tile=3x4:margin=6:padding=6:color=0x161616" -frames:v 1 -q:v 2 out/reel_sheet.jpg
+
+          rclone copyto out/rf_ep03_eiffel_reel_ig.mp4 "$OUT_MP4"
+          rclone copyto out/ig_cover.jpg "$OUT_COV"
+          rclone lsl "$(dirname "$OUT_MP4")/"
+
+      - name: Upload preview sheet & cover
+        uses: actions/upload-artifact@v4
+        with:
+          name: rf-ep03-reel-${{ github.run_id }}
+          path: |
+            out/reel_sheet.jpg
+            out/ig_cover.jpg
+          retention-days: 3
